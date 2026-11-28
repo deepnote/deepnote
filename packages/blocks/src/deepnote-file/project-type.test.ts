@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { getProjectType } from './project-type'
+import { PROJECT_TYPES } from './deepnote-file-schema'
+import { getProjectType, isSingleNotebookProjectType } from './project-type'
 
 describe('getProjectType', () => {
   it.each(['standard', 'notebook', 'agent', 'data_app', 'streamlit_app'])(
@@ -16,5 +17,11 @@ describe('getProjectType', () => {
     ['an unknown', { type: 'future_kind' }],
   ])('returns standard for %s type', (_, project) => {
     expect(getProjectType(project)).toBe('standard')
+  })
+})
+
+describe('isSingleNotebookProjectType', () => {
+  it('treats standard as the only type that can hold several notebooks', () => {
+    expect(PROJECT_TYPES.filter(type => !isSingleNotebookProjectType(type))).toEqual(['standard'])
   })
 })
