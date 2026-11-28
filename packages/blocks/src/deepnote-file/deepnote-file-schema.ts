@@ -578,6 +578,7 @@ export const deepnoteFileSchema = z.object({
 
   project: z.object({
     id: z.string(),
+    type: z.string().optional(),
 
     initNotebookId: z.string().optional(),
     integrations: z
@@ -617,10 +618,6 @@ export const deepnoteFileSchema = z.object({
         sqlCacheMaxAge: z.number().optional(),
       })
       .optional(),
-    type: z
-      .string()
-      .optional()
-      .describe(`The Deepnote project type, one of ${PROJECT_TYPES.join(', ')}. Absent means standard.`),
   }),
   version: z.string(),
 })

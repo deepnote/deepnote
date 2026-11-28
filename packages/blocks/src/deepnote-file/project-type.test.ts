@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { getProjectType, isSingleNotebookProjectType } from './project-type'
+import { getProjectType } from './project-type'
 
 describe('getProjectType', () => {
   it.each(['standard', 'notebook', 'agent', 'data_app', 'streamlit_app'])(
@@ -16,17 +16,5 @@ describe('getProjectType', () => {
     ['an unknown', { type: 'future_kind' }],
   ])('returns standard for %s type', (_, project) => {
     expect(getProjectType(project)).toBe('standard')
-  })
-})
-
-describe('isSingleNotebookProjectType', () => {
-  it.each([
-    ['standard', false],
-    ['notebook', true],
-    ['agent', true],
-    ['data_app', true],
-    ['streamlit_app', true],
-  ] as const)('%s is a single-notebook type: %s', (type, expected) => {
-    expect(isSingleNotebookProjectType(type)).toBe(expected)
   })
 })

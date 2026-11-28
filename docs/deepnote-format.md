@@ -37,6 +37,7 @@ project:
   id: "project-uuid"
   name: "My Data Analysis Project"
   initNotebookId: "notebook-uuid"
+  type: "standard"
 
   notebooks:
     - id: "notebook-uuid"
@@ -59,8 +60,6 @@ project:
       - "pandas>=2.0.0"
       - "numpy>=1.24.0"
     sqlCacheMaxAge: 3600
-
-  type: "standard"
 ```
 
 ## Key components
