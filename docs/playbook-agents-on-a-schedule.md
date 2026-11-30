@@ -103,8 +103,10 @@ Runs the notebook every Monday and posts what changed since last week. Suits a C
 Deepnote runs the notebook on its own [schedule](/docs/scheduling), and the agent only reads the result. Use this for notebooks that write data, or when the run must happen at an exact time. Schedule the agent a little after the notebook usually finishes.
 
 ```text
-Find the most recent run of the Deepnote notebook https://deepnote.com/workspace/acme/project/Revenue-1234/notebook/Daily-close-5678. If it finished successfully today, read its outputs and write a short summary for the finance team: total revenue, the three largest movements by region and anything that looks unusual. If it failed, explain the first actionable error and the likely cause. If it hasn't run today, say so. Don't start a new run.
+The Deepnote notebook https://deepnote.com/workspace/acme/project/Revenue-1234/notebook/Daily-close-5678 is scheduled to run every day at 06:00 Europe/Prague. Find today's run that started at about that time, and ignore runs that started at any other time. If it finished successfully, read its outputs and write a short summary for the finance team: total revenue, the three largest movements by region and anything that looks unusual. If it failed, explain the first actionable error and the likely cause. If there is no run from about that time today, say so. Don't start a new run.
 ```
+
+The prompt picks the run by its start time because the run history an agent reads doesn't say whether a run was scheduled or started by hand. Asking for the most recent run instead would let a manual rerun later in the day hide a scheduled run that failed.
 
 **Deepnote access:** give the account view access to the project and nothing more. The prompt tells the agent not to start a run, but only view-only access guarantees it can't run or edit anything.
 
