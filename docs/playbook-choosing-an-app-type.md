@@ -11,7 +11,7 @@ Deepnote has two kinds of app project for putting an analysis in front of other 
 
 | Option                                                | What you build                                                   | Who builds it                      | Best for                                                    |
 | ----------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------- |
-| [Data app project](/docs/data-app-projects)           | An HTML page backed by one notebook                              | Deepnote Agent, from a description | Dashboards and self-serve tools with a polished interface   |
+| [Data app project](/docs/data-apps)                   | An HTML page backed by one notebook                              | Deepnote Agent, from a description | Dashboards and self-serve tools with a polished interface   |
 | [Streamlit app project](/docs/streamlit-app-projects) | A Streamlit app in `app.py`, hosted by Deepnote, with a notebook | Deepnote Agent, or you in Python   | Python-heavy interactive tools                              |
 | [Embedded blocks](/docs/sharing-and-embedding-blocks) | Single charts or tables placed in another tool                   | Anyone who can edit the notebook   | Live numbers inside Notion, Confluence or a website         |
 | [Deepnote API](/docs/deepnote-api)                    | Your own product or service calling a notebook                   | Developers                         | Showing a notebook's results inside an app you already have |
@@ -30,7 +30,7 @@ Then:
 
 ## What they have in common
 
-- **Access.** Both are shared with people who have access to the project: **App user** can use the app, **View** can also open the notebook and the app's code, and **Edit** can change them. People outside the workspace can use an app once they're invited to the project and signed in. A data app can go further and be [made public](/docs/data-app-projects#sharing-an-app-publicly), so anyone with its link can open it without a Deepnote account; a Streamlit app can't be shared by link at all.
+- **Access.** Both are shared with people who have access to the project: **App user** can use the app, **View** can also open the notebook and the app's code, and **Edit** can change them. People outside the workspace can use an app once they're invited to the project and signed in. A data app can go further and be [made public](/docs/data-apps#sharing-an-app-publicly), so anyone with its link can open it without a Deepnote account; a Streamlit app can't be shared by link at all.
 - **Integrations.** Queries run against the integrations connected to the project, and credentials stay on the server. With integrations that use per-user OAuth, such as [Snowflake OAuth](/docs/snowflake-oauth) or [BigQuery with Google OAuth](/docs/bigquery-oauth), queries run with each viewer's own account. Embedded blocks are different: they show the block's saved output to anyone with the link, without querying again as the viewer.
 - **Built with the agent.** Deepnote Agent writes both, checks them for errors and fixes what it finds. You refine them in chat.
 
@@ -66,7 +66,7 @@ Greek islands — are built that way: a custom page, with the notebook behind it
 
 ## Related
 
-- [Data app projects](/docs/data-app-projects)
+- [Data apps](/docs/data-apps)
 - [Streamlit app projects](/docs/streamlit-app-projects)
 - [Self-serve tools for non-technical teams](/docs/playbook-self-serve-tools)
 - [Sharing and embedding blocks](/docs/sharing-and-embedding-blocks)

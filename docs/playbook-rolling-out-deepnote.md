@@ -51,7 +51,7 @@ Decide what people see by default before the number of projects grows.
 
 1. **Publish shared definitions.** Put the company's core metrics in [modules](/docs/modules), so new teams don't start from scratch and Deepnote Agent can use them.
 2. **Connect Slack.** Scheduled notebooks can then notify channels, and people can ask the Slack agent to run notebooks. See [Slack](/docs/slack).
-3. **Show people how to share results.** Build dashboards and self-serve tools as [data app projects](/docs/data-app-projects), or as [Streamlit app projects](/docs/streamlit-app-projects) when the tool is mostly Python. See [Choosing how to build an app](/docs/playbook-choosing-an-app-type).
+3. **Show people how to share results.** Build dashboards and self-serve tools as [data app projects](/docs/data-apps), or as [Streamlit app projects](/docs/streamlit-app-projects) when the tool is mostly Python. See [Choosing how to build an app](/docs/playbook-choosing-an-app-type).
 
 ## Keep spending predictable
 

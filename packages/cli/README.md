@@ -552,7 +552,7 @@ deepnote open my-project.deepnote -o json
 
 ### `publish <dir>`
 
-Publish a data app to a [data app project](https://deepnote.com/docs/data-app-projects). A
+Publish a data app to a [data app project](https://deepnote.com/docs/data-apps). A
 **data app** is an HTML page, with its CSS, JavaScript, and assets, hosted by Deepnote and backed by the
 project's notebook; it can call the Deepnote API as its viewer. To serve a Python file already in the
 project as a Streamlit app, use [`streamlit publish`](#streamlit-publish-entrypoint).
