@@ -26,15 +26,15 @@ A scheduled agent run counts against the agent's own usage, and each notebook ru
 
 ## What you'll combine
 
-| Feature                                                      | Role in this playbook                                   |
-| ------------------------------------------------------------ | ------------------------------------------------------- |
-| [Deepnote MCP](/docs/deepnote-mcp)                           | Lets the agent find, run and read notebooks             |
-| [Deepnote plugin](https://github.com/deepnote/agent-plugins) | Teaches the agent how to run notebooks and read results |
-| [Scheduling](/docs/scheduling)                               | Runs notebooks that should run the same way every time  |
-| [Input blocks](/docs/input-blocks)                           | Let the agent run one notebook for different values     |
-| [Several schedules per notebook](/docs/scheduling)           | Run one notebook on several clocks or input values      |
-| [Run snapshots](/docs/run-snapshots)                         | The results the agent reads                             |
-| A scheduled agent task                                       | Claude Code, Claude in Slack or Codex                   |
+| Feature                                                                               | Role in this playbook                                   |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| [Deepnote MCP](/docs/deepnote-mcp)                                                    | Lets the agent find, run and read notebooks             |
+| [Deepnote plugin](https://github.com/deepnote/agent-plugins)                          | Teaches the agent how to run notebooks and read results |
+| [Scheduling](/docs/scheduling)                                                        | Runs notebooks that should run the same way every time  |
+| [Input blocks](/docs/input-blocks)                                                    | Let the agent run one notebook for different values     |
+| [Several schedules per notebook](/docs/scheduling#several-schedules-for-one-notebook) | Run one notebook on several clocks or input values      |
+| [Run snapshots](/docs/run-snapshots)                                                  | The results the agent reads                             |
+| A scheduled agent task                                                                | Claude Code, Claude in Slack or Codex                   |
 
 ## 1. Prepare the notebook
 
@@ -62,9 +62,9 @@ How the agent connects depends on where it runs. Each host has its own schedulin
 
 [Claude Tag](https://claude.com/docs/claude-tag/overview) runs [routines](https://claude.com/docs/claude-tag/users/proactivity) set up in a channel. A routine uses the channel's connections, never a member's personal connectors, so an admin has to give Claude access to Deepnote first:
 
-1. Create a dedicated Deepnote account for Claude with access to only the projects its channels should reach. Everyone in a channel where the connection applies can use it through Claude, so give it the least access that works.
+1. Create a dedicated Deepnote account for Claude with access to only the projects its channels should reach. Everyone in a channel where the connection applies can use it through Claude, so give it the least access that works. Channels that should reach different projects need separate accounts, each with its own connection.
 2. In [**Organization settings > Claude Tag**](https://claude.ai/admin-settings/claude-tag), add the Deepnote plugin from [deepnote/agent-plugins](https://github.com/deepnote/agent-plugins) to your organization's plugins and attach it where Claude should use Deepnote. Claude Tag syncs only private repositories, so upload the plugin or sync a private fork.
-3. Add a [custom connector](https://claude.com/docs/claude-tag/admins/connections/custom) with **Allowed websites** set to `deepnote.com`: either **Bearer** with an API key created by the dedicated account, or **MCP Connector** signed in as that account, which needs Deepnote added as a connector for your organization on claude.ai first. The MCP server takes `POST` requests, so don't limit the credential to read-only methods; limit what the account can access in Deepnote instead.
+3. Add a [custom connector](https://claude.com/docs/claude-tag/admins/connections/custom) from the channel's or workspace's page on the **Channels** tab, so it applies only there. A connector added on the **Claude's connectors** tab for a new host is on in every workspace and channel as soon as you save it. Set **Allowed websites** to `deepnote.com` and choose either **Bearer** with an API key created by that channel's dedicated account, or **MCP Connector** signed in as that account, which needs Deepnote added as a connector for your organization on claude.ai first. The MCP server takes `POST` requests, so don't limit the credential to read-only methods; limit what the account can access in Deepnote instead.
 
 Then set the routine up in the channel by mentioning `@Claude` with the schedule and the work in one message. Name the time zone: routines run in UTC and can't run more often than once an hour. Anyone in the channel can list routines with `@Claude !scheduled` and pause or stop them.
 
@@ -132,7 +132,7 @@ Run the Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1
 
 ### 5. Set the schedules up, once
 
-Run this one in a chat rather than on a schedule: the agent creates Deepnote's own schedules, and Deepnote runs them from then on. A notebook can have [several schedules](/docs/scheduling), each carrying its own input values, so one notebook covers every region.
+Run this one in a chat rather than on a schedule: the agent creates Deepnote's own schedules, and Deepnote runs them from then on. A notebook can have [several schedules](/docs/scheduling#several-schedules-for-one-notebook), each carrying its own input values, so one notebook covers every region.
 
 ```text
 The Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1234/notebook/Forecast-5678 has a region input. Show me its current schedules first. Then add one schedule per region for EMEA, North America and APAC, each running every weekday at 06:00 Europe/Prague, named after its region, with the region input set to that region. Don't change or delete any schedule that already exists.

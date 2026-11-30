@@ -717,9 +717,9 @@ availability depends on the workspace plan.
 `--remove` deletes the notebook's schedule. It never creates a project, works on any plan, and exits
 `0` when there is nothing to remove.
 
-The command and `--remove` exit `1` for a notebook that has more than one schedule. `--list` shows its schedules and their ids, `--schedule-id <id>`
-changes or removes one, `--add` adds another, and `--input` sets values for a schedule's runs. None
-of them creates a project.
+The command and `--remove` exit `1` for a notebook that has more than one schedule. `--list` shows
+its schedules and their ids, `--schedule-id <id>` changes or removes one, `--add` adds another, and
+`--input` sets values for a schedule's runs. None of them creates a project.
 
 With `--schedule-id` and `--add`, `--hourly`, `--daily`, `--weekly` and `--monthly` need `--at`, and
 `--cron` takes none. With `--schedule-id`, an omitted `--timezone` keeps the schedule's own, and a
