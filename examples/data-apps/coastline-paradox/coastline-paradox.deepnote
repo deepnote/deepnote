@@ -2,6 +2,7 @@ metadata:
   createdAt: 2026-11-12T16:55:28.243Z
 project:
   id: c7ae2dc4-f62e-4081-9d1e-d64b683c1625
+  type: data_app
   integrations: []
   name: The coastline paradox
   notebooks:
