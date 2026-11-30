@@ -140,7 +140,7 @@ The Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1234/
 
 Ask to see the existing schedules first, as the prompt does: changing a schedule resumes it if it was paused and makes the agent's account its owner, so its later runs use that account's access. Schedules the agent adds don't write their results back into the notebook, and a schedule with its own input values never does; everything a run produces stays in the [run history](/docs/run-snapshots).
 
-**Deepnote access:** the account needs to be able to schedule the notebook, on a plan that includes [scheduling](/docs/scheduling). A weekday schedule is a custom cron schedule, which is available on Team and Enterprise; on Pro, ask for a daily schedule instead. Deleting a schedule works on any plan.
+**Deepnote access:** the account needs to be able to schedule the notebook, on a plan that includes [scheduling](/docs/scheduling). A weekday schedule is a custom cron schedule, which is available on Team and Enterprise, but not during a Team trial; on Pro or a trial, ask for a daily schedule instead. Deleting a schedule works on any plan.
 
 ## Plan requirements
 
