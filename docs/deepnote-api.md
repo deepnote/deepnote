@@ -75,7 +75,7 @@ page if it is exposed.
 
 ## Apps that call the API as their viewer
 
-[Data apps](/docs/data-app-projects) and
+[Data apps](/docs/data-apps) and
 [Streamlit apps](/docs/streamlit-app-projects#running-the-notebook-from-the-app) call the API as the
 person viewing them rather than with your key. Deepnote hands the app a short-lived viewer token that
 can read a notebook's inputs, start detached runs, read that viewer's own runs and their
