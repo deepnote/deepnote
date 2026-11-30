@@ -68,8 +68,8 @@ timezone, or with `--schedule-id` the schedule's own.
 Without `--schedule-id`, the command manages the notebook's schedule. Running it again updates that
 schedule; scheduling another notebook adds a schedule rather than moving the existing one. To move a
 schedule, schedule the new notebook and `--remove` the old one. Scheduling availability depends on
-the workspace plan. Where the workspace allows several schedules per notebook, a notebook can have
-more than one; see [Several Schedules](#several-schedules).
+the workspace plan. A notebook can have more than one schedule; see
+[Several Schedules](#several-schedules).
 
 The plain command uses `POST /v2/notebooks/{id}/schedule`, which accepts `cron` and `timezone` and
 nothing else; `--add` and `--schedule-id` can also set a name and input values. Settings the product
@@ -96,8 +96,8 @@ of guessing.
 
 ## Several Schedules
 
-Where the workspace allows several schedules per notebook, the plain command and `--remove` refuse a
-notebook that has more than one and exit `1` with:
+The plain command and `--remove` refuse a notebook that has more than one schedule and exit `1`
+with:
 
 ```text
 This notebook has 3 schedules. Use --list to choose one, then pass --schedule-id <id>.
@@ -125,10 +125,8 @@ deepnote schedule report.deepnote --add --daily --at 18:00 --name Evening -i reg
 - `--add` adds a schedule next to the others, with the same `--at` rule; an omitted `--timezone` uses
   the system timezone. A notebook that is not in Deepnote Cloud exits `2`. When a schedule with the
   same timing, name, and inputs exists, nothing is added, the output says `already exists`, and the
-  command exits `0`. Where the workspace allows only one schedule per notebook, a second one exits
-  `1` and points to `--schedule-id`.
-- `--input` values are typed by the notebook's input blocks, as with `run --input`, and need a
-  workspace that allows several schedules per notebook; elsewhere the command exits `2`. With
+  command exits `0`.
+- `--input` values are typed by the notebook's input blocks, as with `run --input`. With
   `--schedule-id` they are merged into the schedule's own, and `--clear-inputs` removes them. An
   unknown name, a value the block can't take, or an empty `--name` also exits `2`.
 - Added schedules don't update the notebook's outputs, and input values stop a schedule from
