@@ -19,11 +19,13 @@ Use the CLI when you want to:
 - **Convert** between `.ipynb`, `.py`, `.qmd` and `.deepnote`.
 - **Mirror your Deepnote Cloud workspace locally** with [`deepnote sync`](/docs/deepnote-cli-sync)
   and push edits back.
-- **Publish an app or a Streamlit app** to a project with [`deepnote publish`](/docs/deepnote-cli-publish)
+- **Publish a data app or a Streamlit app** to a project with [`deepnote publish`](/docs/deepnote-cli-publish)
   or `deepnote streamlit publish`.
 - **Give AI coding agents the Deepnote skill.** `deepnote install-skills` gives Claude Code, Codex,
   Cursor, Gemini CLI and other agents the `.deepnote` format and CLI reference, so they can write
-  notebooks and check their work with `deepnote lint` and `deepnote run -o llm`.
+  notebooks and check their work with `deepnote lint` and `deepnote run -o llm`. Agents that read a
+  single instructions file instead of discovering skills also get a pointer to it written into
+  `AGENTS.md`, `GEMINI.md` or `.github/copilot-instructions.md`.
 
 <Callout status="info">
 The CLI is under active development. Commands and output formats may change between minor
@@ -54,7 +56,7 @@ automatically, or point it at an interpreter with `--python`.
 ## Authentication
 
 Commands that talk to Deepnote Cloud (`run --cloud`, `schedule`, `sync`, `publish`,
-`static-site access`, `streamlit publish`, `integrations pull`) need an API key. Create one in your workspace under
+`unpublish`, `streamlit publish`, `integrations pull`) need an API key. Create one in your workspace under
 **Settings & members → Security → API keys** (see the [Deepnote API docs](/docs/deepnote-api)) and
 pass it in one of three ways:
 
@@ -87,10 +89,10 @@ Deepnote Cloud and open it in your browser, where you sign in; they need no toke
 | `deepnote convert <path>`                              | Convert between `.ipynb`, `.py`, `.qmd` and `.deepnote`                                        |
 | `deepnote split <path>`                                | Split a multi-notebook `.deepnote` file into one file per notebook                             |
 | `deepnote open <path>`                                 | Upload a `.deepnote` file to Deepnote Cloud and open it in the browser                         |
-| `deepnote schedule <path>`                             | Create or update a recurring run in Deepnote Cloud                                             |
+| `deepnote schedule <path>`                             | Create, update, list, add or remove recurring runs in Deepnote Cloud                           |
 | [`deepnote sync [dir]`](/docs/deepnote-cli-sync)       | Mirror your workspace to a local directory and push notebook edits back                        |
-| [`deepnote publish <dir>`](/docs/deepnote-cli-publish) | Publish a local build directory as an app hosted by a project                                  |
-| `deepnote static-site access`                          | Enable or disable access to a published app without redeploying                                |
+| [`deepnote publish <dir>`](/docs/deepnote-cli-publish) | Publish a local build directory as a data app                                                  |
+| `deepnote unpublish`                                   | Make a data app editor-only again without changing its files                                   |
 | `deepnote streamlit publish <entrypoint>`              | Serve a Python file already in the project as a Streamlit app                                  |
 | `deepnote integrations pull\|add\|edit`                | Manage the local database integrations file used by `run`                                      |
 | `deepnote install-skills`                              | Install the Deepnote skill for Claude Code, Cursor and other AI coding assistants              |
@@ -120,7 +122,7 @@ deepnote schedule report.deepnote --daily --at 09:00
 # Mirror your whole workspace to ./workspace
 deepnote sync ./workspace
 
-# Publish a Vite build to a project
+# Publish a Vite build as a data app
 deepnote publish ./dist --project-id <project-id>
 ```
 
@@ -142,8 +144,12 @@ The CLI is built for scripts and AI agents.
 deepnote lint my-project.deepnote -o json || exit 1
 ```
 
+To run notebooks in GitHub Actions or another CI system, on the runner or in Deepnote Cloud, see
+[Running notebooks in CI with the Deepnote CLI](/docs/deepnote-cli-ci).
+
 ## Related
 
+- [Running notebooks in CI with the Deepnote CLI](/docs/deepnote-cli-ci)
 - [Syncing a workspace with the Deepnote CLI](/docs/deepnote-cli-sync)
 - [Publishing apps and Streamlit apps with the Deepnote CLI](/docs/deepnote-cli-publish)
 - [Deepnote file format](/docs/deepnote-format) — what is inside a `.deepnote` file

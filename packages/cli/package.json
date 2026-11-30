@@ -1,6 +1,6 @@
 {
   "name": "@deepnote/cli",
-  "version": "0.10.0",
+  "version": "0.14.0",
   "description": "Command-line interface for running Deepnote projects locally and on Deepnote Cloud",
   "keywords": [
     "cli",
@@ -47,6 +47,7 @@
     "@deepnote/cloud-sync": "workspace:*",
     "@deepnote/convert": "workspace:*",
     "@deepnote/database-integrations": "workspace:*",
+    "@deepnote/federated-auth": "workspace:*",
     "@deepnote/local-runner": "workspace:*",
     "@deepnote/reactivity": "workspace:*",
     "@deepnote/runtime-core": "workspace:*",
@@ -65,6 +66,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@deepnote/cloud-mock": "workspace:*",
     "@inquirer/testing": "^3.1.1",
     "json-schema-to-typescript": "^15.0.4",
     "tsx": "^4.23.12"

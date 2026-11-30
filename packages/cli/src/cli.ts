@@ -14,6 +14,7 @@ import { createInspectAction } from './commands/inspect'
 import { createInstallSkillsAction } from './commands/install-skills'
 import { createIntegrationsPullAction } from './commands/integrations'
 import { createIntegrationsAddAction } from './commands/integrations/add-integration'
+import { createIntegrationsAuthAction } from './commands/integrations/auth-integration'
 import { createIntegrationsEditAction } from './commands/integrations/edit-integration'
 import { createLintAction } from './commands/lint'
 import { createOpenAction } from './commands/open'
@@ -21,15 +22,16 @@ import { createPublishAction } from './commands/publish'
 import { createRunAction } from './commands/run'
 import { createScheduleAction } from './commands/schedule'
 import { createSplitAction } from './commands/split'
-import { createStaticSiteAccessAction } from './commands/static-site-access'
 import { createStatsAction } from './commands/stats'
 import { createStreamlitPublishAction } from './commands/streamlit-publish'
 import { CONFLICT_MODES, createSyncAction, DEFAULT_SYNC_CONCURRENCY, parseSyncConcurrency } from './commands/sync'
+import { createUnpublishAction } from './commands/unpublish'
 import { createValidateAction } from './commands/validate'
 import { generateCompletionScript } from './completions'
 import { DEEPNOTE_TOKEN_ENV } from './constants'
 import { ExitCode } from './exit-codes'
 import { getChalk, getOutputConfig, OUTPUT_FORMATS, output, setOutputConfig, shouldDisableColor } from './output'
+import { DEFAULT_DOMAIN } from './utils/deepnote-api'
 import { createFormatValidator, JSON_LLM_RESOLUTION, TOON_LLM_RESOLUTION } from './utils/format-validator'
 import { parseTimeoutSeconds } from './utils/parse-timeout'
 import { version } from './version'
@@ -476,7 +478,21 @@ ${c.bold('Exit Codes:')}
     .option('--url <url>', 'Deepnote API base URL', DEFAULT_API_URL)
     .option('--no-create', 'Do not create the project in Deepnote Cloud when it is missing')
     .option('--open', 'Open the scheduled notebook in your default browser')
-    .option('--remove', "Remove the notebook's schedule")
+    .option('--remove', "Remove the notebook's schedule, or the one named by --schedule-id")
+    .option('--list', "List the notebook's schedules and their ids")
+    .option('--schedule-id <id>', 'Change or remove one schedule of a notebook that has several')
+    .option('--add', 'Add another schedule to the notebook')
+    .option('--name <name>', 'Name of the schedule, with --add or --schedule-id')
+    .option(
+      '-i, --input <key=value>',
+      "Input value for the schedule's runs, with --add or --schedule-id (repeatable)",
+      (val, prev: string[]) => {
+        prev.push(val)
+        return prev
+      },
+      []
+    )
+    .option('--clear-inputs', "Remove the schedule's input values, with --schedule-id")
     .option('-o, --output <format>', 'Output format: json', createFormatValidator(['json']))
     .addHelpText('after', () => {
       const c = getChalk()
@@ -486,10 +502,17 @@ ${c.bold('Description:')}
   Other notebooks' schedules are not affected.
   If the local project is not in Deepnote yet, it is created without running it.
   Use --remove to delete the schedule instead.
+  When the notebook has several schedules, pick one with --schedule-id; --list shows them.
+  With --schedule-id, --hourly, --daily, --weekly and --monthly need --at, and an omitted
+  --timezone keeps the schedule's own. A change resumes a paused schedule and makes you its owner.
+  Where the workspace allows several schedules per notebook, --add adds another, with the same
+  --at rule as --schedule-id, and --input sets values for a schedule's runs, typed by the
+  notebook's input blocks and merged into the schedule's own. Added schedules and schedules with
+  input values don't update the notebook's outputs until you turn that on in Deepnote.
 
 ${c.bold('Examples:')}
   ${c.dim('# Run every day at 09:00 in your local timezone')}
-  $ deepnote schedule report.deepnote --daily
+  $ deepnote schedule report.deepnote --daily --at 09:00
 
   ${c.dim('# Run every Monday at 08:30 in London')}
   $ deepnote schedule report.deepnote --weekly Monday --at 08:30 --timezone Europe/London
@@ -506,15 +529,31 @@ ${c.bold('Examples:')}
   ${c.dim("# Remove one notebook's schedule")}
   $ deepnote schedule project.deepnote --notebook "Daily report" --remove
 
+  ${c.dim("# List the notebook's schedules and their ids")}
+  $ deepnote schedule report.deepnote --list
+
+  ${c.dim('# Move schedule 15 to 09:00 every day, keeping its timezone')}
+  $ deepnote schedule report.deepnote --schedule-id 15 --daily --at 09:00
+
+  ${c.dim('# Remove only schedule 15')}
+  $ deepnote schedule report.deepnote --schedule-id 15 --remove
+
+  ${c.dim('# Add an evening schedule with its own input value')}
+  $ deepnote schedule report.deepnote --add --daily --at 18:00 --name Evening -i region=EU
+
+  ${c.dim('# Rename schedule 15 and change one of its input values')}
+  $ deepnote schedule report.deepnote --schedule-id 15 --name Morning -i region=US
+
 ${c.bold('Authentication:')}
   Set ${c.dim(DEEPNOTE_TOKEN_ENV)} in your environment or in a .env file next to the notebook.
   You can also pass ${c.dim('--token')}. Scheduling availability depends on your Deepnote plan;
   --remove works on any plan.
 
 ${c.bold('Exit Codes:')}
-  ${c.dim('0')}  Success, including --remove with nothing to remove
-  ${c.dim('1')}  API or network failure
-  ${c.dim('2')}  Invalid usage, authentication, or plan permissions
+  ${c.dim('0')}  Success, including --remove with nothing to remove and --add of a schedule that exists
+  ${c.dim('1')}  API or network failure, or several schedules and no --schedule-id
+  ${c.dim('2')}  Invalid usage, authentication, plan permissions, an unknown --schedule-id,
+     or --add for a notebook that is not in Deepnote
 `
     })
     .action(createScheduleAction(program))
@@ -594,18 +633,14 @@ ${c.bold('Exit Codes:')}
 
   program
     .command('publish')
-    .description('Publish a local app directory to a Deepnote project')
+    .description('Publish a local build directory as a Deepnote data app')
     .argument('<dir>', 'Directory containing the app files to publish')
-    .requiredOption('--project-id <uuid>', 'Deepnote project ID to publish to')
+    .option('--project-id <uuid>', 'Data app project to publish to')
+    .option('--create <name>', 'Create a new data app project with this name and publish to it')
+    .option('--folder-id <uuid>', 'Workspace folder for the project made by --create (default: workspace root)')
     .option('--url <url>', 'API base URL', DEFAULT_API_URL)
     .option('--token <token>', `Bearer token for the Deepnote API (or use ${DEEPNOTE_TOKEN_ENV} env var)`)
     .option('--path <prefix>', `Target directory under ${PROJECT_STATIC_ROOT}`, PROJECT_STATIC_ROOT)
-    .addOption(
-      new Option('--api-access <state>', 'Allow the published app to call Deepnote APIs').choices([
-        'enabled',
-        'disabled',
-      ])
-    )
     .option('--prune', 'Delete remote files below --path that are absent locally')
     .option('--sync-root <dir>', 'Sync workspace whose mirror to update (default: search upwards from <dir>)')
     .option('--no-sync-root', 'Publish without looking for or updating a sync workspace')
@@ -613,17 +648,20 @@ ${c.bold('Exit Codes:')}
     .addHelpText('after', () => {
       const c = getChalk()
       return `
-${c.bold('Apps:')}
-  Apps are HTML, CSS, and JavaScript hosted by Deepnote and run in the browser. They can be
-  interactive and call Deepnote APIs. The command uploads a local build directory to
-  ${c.dim('_deepnote_static/')}, replaces matching files, and enables sharing after every upload
-  succeeds. API access is left unchanged unless explicitly set. To serve a Python file already
-  in the project as a Streamlit app, use ${c.dim('deepnote streamlit publish')} instead.
+${c.bold('Data apps:')}
+  A data app is an HTML page hosted by Deepnote and backed by a notebook in the same project.
+  The command publishes to an existing data app project (${c.dim('--project-id')}), or creates one first
+  (${c.dim('--create <name>')}). It checks the local build before creating anything, uploads it to
+  ${c.dim('_deepnote_static/')}, replaces matching files, and publishes
+  the app after every upload succeeds, so people with access to the project can open it. Other
+  project types are refused before anything is uploaded. To take the app down again, use
+  ${c.dim('deepnote unpublish')}. To serve a Python file already in the project as a Streamlit app,
+  use ${c.dim('deepnote streamlit publish')} instead.
 
 ${c.bold('App viewer API access:')}
-  With API access enabled, the embedded app uses a viewer token that expires after
-  15 minutes. It can read notebook inputs and block metadata (no source) and start detached
-  runs in the hosting project or other projects in the same workspace where the viewer has
+  A published data app calls Deepnote with a viewer token that expires after
+  15 minutes. It can read notebook inputs, block metadata (no source) and app data, and start
+  detached runs in the hosting project or other projects in the same workspace where the viewer has
   direct access. Runs in other projects also require execute permission. It can poll the
   viewer's own runs for ${c.dim('snapshotBlocks')}. Every other endpoint answers 403, so features
   built against a local preview with a personal token can fail when embedded.
@@ -651,14 +689,14 @@ ${c.bold('Examples:')}
   ${c.dim('# Publish a build directory to a project')}
   $ deepnote publish ./dist --project-id 0f1e2d3c-4b5a-6789-abcd-ef0123456789
 
+  ${c.dim('# First publish: create the data app project, then reuse the printed project ID')}
+  $ deepnote publish ./dist --create "Revenue review"
+
   ${c.dim('# Publish with an explicit token')}
   $ deepnote publish ./build --project-id <uuid> --token <token>
 
   ${c.dim('# Publish to a custom path prefix')}
   $ deepnote publish ./out --project-id <uuid> --path _deepnote_static/v2
-
-  ${c.dim('# Let the published app call Deepnote APIs')}
-  $ deepnote publish ./dist --project-id <uuid> --api-access enabled
 
   ${c.dim('# Remove remote files that are no longer in the local build')}
   $ deepnote publish ./dist --project-id <uuid> --prune
@@ -670,52 +708,39 @@ ${c.bold('Examples:')}
   $ deepnote publish ./dist --project-id <uuid> --no-sync-root
 
 ${c.bold('Exit Codes:')}
-  ${c.dim('0')}  Files uploaded and app sharing enabled
-  ${c.dim('1')}  Upload, pruning, or settings update failed, or Deepnote holds unsynced changes
-  ${c.dim('2')}  Invalid usage (bad path, directory not found, missing token, bad --sync-root)
+  ${c.dim('0')}  Files uploaded and the app published
+  ${c.dim('1')}  Project creation, upload, pruning, or publishing failed, or Deepnote holds unsynced changes
+  ${c.dim('2')}  Invalid usage (neither or both of --project-id and --create, not a data app project,
+     bad path, directory not found, missing token, bad --sync-root)
 `
     })
     .action(createPublishAction(program))
 
-  const staticSite = program.command('static-site').description('Manage a published app')
-
-  staticSite
-    .command('access')
-    .description('Change app sharing and viewer API access without changing files')
-    .requiredOption('--project-id <uuid>', 'Deepnote project ID')
+  program
+    .command('unpublish')
+    .description('Unpublish a data app so only project editors can open it')
+    .requiredOption('--project-id <uuid>', 'Deepnote data app project ID')
     .option('--url <url>', 'API base URL', DEFAULT_API_URL)
     .option('--token <token>', `Bearer token for the Deepnote API (or use ${DEEPNOTE_TOKEN_ENV} env var)`)
-    .addOption(
-      new Option('--sharing <state>', 'Make the app available to project viewers').choices(['enabled', 'disabled'])
-    )
-    .addOption(
-      new Option('--api-access <state>', 'Allow the app to call Deepnote APIs').choices(['enabled', 'disabled'])
-    )
     .addHelpText('after', () => {
       const c = getChalk()
       return `
 ${c.bold('Description:')}
-  Changes access settings only. It does not upload, delete, or otherwise modify files below
-  ${c.dim('_deepnote_static/')}. Disabling sharing also disables viewer API access. Re-enabling
-  sharing later serves the files already stored in the project.
+  Unpublishes a data app project. It does not upload, delete, or otherwise modify files below
+  ${c.dim('_deepnote_static/')}. Project editors can still open the app, and ${c.dim('deepnote publish')}
+  publishes it again.
 
 ${c.bold('Examples:')}
-  ${c.dim('# Stop serving the app without deleting its files')}
-  $ deepnote static-site access --project-id <uuid> --sharing disabled
-
-  ${c.dim('# Share the existing app and allow viewer-scoped API calls')}
-  $ deepnote static-site access --project-id <uuid> --sharing enabled --api-access enabled
-
-  ${c.dim('# Revoke viewer API access while preserving the current sharing setting')}
-  $ deepnote static-site access --project-id <uuid> --api-access disabled
+  ${c.dim('# Stop serving the app to viewers without deleting its files')}
+  $ deepnote unpublish --project-id <uuid>
 
 ${c.bold('Exit Codes:')}
-  ${c.dim('0')}  Access settings updated
-  ${c.dim('1')}  Project settings update failed
-  ${c.dim('2')}  Invalid usage (missing token, no setting, or contradictory settings)
+  ${c.dim('0')}  App unpublished
+  ${c.dim('1')}  The update failed, for example because the project is not a data app
+  ${c.dim('2')}  Invalid usage (missing token)
 `
     })
-    .action(createStaticSiteAccessAction(program))
+    .action(createUnpublishAction(program))
 
   const streamlit = program.command('streamlit').description('Manage Streamlit apps')
 
@@ -1087,6 +1112,16 @@ ${c.bold('Detection:')}
   If none are detected, defaults to Claude Code.
   Use --agent to target a specific agent regardless of detection.
 
+${c.bold('Instruction files:')}
+  Agents that do not discover skills on their own also get a managed pointer block
+  written into the instructions file they do read, so the skill is actually loaded:
+
+  Codex, Amp, Kimi, OpenCode   AGENTS.md
+  Gemini CLI                   GEMINI.md
+  GitHub Copilot               .github/copilot-instructions.md
+
+  The block is replaced in place on the next install; the rest of the file is kept.
+
 ${c.bold('Examples:')}
   ${c.dim('# Install for all detected agents in current project')}
   $ deepnote install-skills
@@ -1158,6 +1193,7 @@ ${c.bold('Subcommands:')}
   pull        Pull integrations from Deepnote API and merge with local file
   add         Add a new database integration interactively
   edit        Edit an existing database integration interactively
+  auth        Authenticate a big-query integration using Google OAuth
 
 ${c.bold('Examples:')}
   ${c.dim('# Pull integrations from Deepnote API')}
@@ -1177,6 +1213,12 @@ ${c.bold('Examples:')}
 
   ${c.dim('# Edit a specific integration by ID')}
   $ deepnote integrations edit <integration-id>
+
+  ${c.dim('# Authenticate a big-query (Google OAuth) integration')}
+  $ deepnote integrations auth <integration-id>
+
+  ${c.dim('# Authenticate a local integration against a custom Deepnote domain')}
+  $ deepnote integrations auth <integration-id> --domain deepnote.example.com
 `
     })
 
@@ -1203,6 +1245,17 @@ ${c.bold('Examples:')}
     .option('--file <path>', 'Path to integrations file', DEFAULT_INTEGRATIONS_FILE)
     .option('--env-file <path>', 'Path to .env file for storing secrets', DEFAULT_ENV_FILE)
     .action(createIntegrationsEditAction(program))
+
+  integrationsCmd
+    .command('auth')
+    .argument('[id]', 'Integration ID to authenticate (skips interactive selection)')
+    .description('Authenticate a big-query integration using Google OAuth')
+    .option('--file <path>', 'Path to integrations file', DEFAULT_INTEGRATIONS_FILE)
+    .option('--env-file <path>', 'Path to .env file for storing secrets', DEFAULT_ENV_FILE)
+    .option('--domain <domain>', 'Deepnote domain', DEFAULT_DOMAIN)
+    .option('--url <url>', 'API base URL', DEFAULT_API_URL)
+    .option('--token <token>', `Bearer token for authentication (or use ${DEEPNOTE_TOKEN_ENV} env var)`)
+    .action(createIntegrationsAuthAction(program))
 }
 
 /**

@@ -36,7 +36,7 @@ _deepnote_completions() {
     subcommand=""
     for word in "\${COMP_WORDS[@]:1}"; do
         case "\${word}" in
-            inspect|cat|run|open|schedule|validate|convert|split|completion|help|dag|stats|analyze|lint|show|vars|downstream|diff|integrations|pull)
+            inspect|cat|run|open|schedule|validate|convert|split|completion|help|dag|stats|analyze|lint|show|vars|downstream|diff|integrations|pull|auth)
                 subcommand="\${word}"
                 break
                 ;;
@@ -144,7 +144,7 @@ _deepnote_completions() {
         schedule)
             # Complete .deepnote files and scheduling flags
             if [[ "\${cur}" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--hourly --daily --weekly --monthly --cron --at --timezone --notebook --token --url --no-create --open --remove -o --output" -- "\${cur}") )
+                COMPREPLY=( $(compgen -W "--hourly --daily --weekly --monthly --cron --at --timezone --notebook --token --url --no-create --open --remove --list --schedule-id --add --name --input -i --clear-inputs -o --output" -- "\${cur}") )
             else
                 COMPREPLY=( $(compgen -f -X '!*.deepnote' -- "\${cur}") $(compgen -d -- "\${cur}") )
             fi
@@ -238,7 +238,7 @@ _deepnote_completions() {
             return 0
             ;;
         integrations)
-            COMPREPLY=( $(compgen -W "pull" -- "\${cur}") )
+            COMPREPLY=( $(compgen -W "pull auth" -- "\${cur}") )
             return 0
             ;;
         pull)
@@ -246,6 +246,16 @@ _deepnote_completions() {
             if [[ "\${subcommand}" == "integrations" || "\${subcommand}" == "pull" ]]; then
                 if [[ "\${cur}" == -* ]]; then
                     COMPREPLY=( $(compgen -W "--url --token --file --env-file" -- "\${cur}") )
+                else
+                    COMPREPLY=( $(compgen -f -- "\${cur}") $(compgen -d -- "\${cur}") )
+                fi
+                return 0
+            fi
+            ;;
+        auth)
+            if [[ "\${subcommand}" == "integrations" || "\${subcommand}" == "auth" ]]; then
+                if [[ "\${cur}" == -* ]]; then
+                    COMPREPLY=( $(compgen -W "--file --env-file --domain --url --token" -- "\${cur}") )
                 else
                     COMPREPLY=( $(compgen -f -- "\${cur}") $(compgen -d -- "\${cur}") )
                 fi
@@ -392,6 +402,12 @@ ${commandEntries}
                         '--no-create[Do not create a missing cloud project]' \\
                         '--open[Open the scheduled notebook in a browser]' \\
                         '--remove[Remove the notebook schedule]' \\
+                        '--list[List the notebook schedules and their ids]' \\
+                        '--schedule-id[Change or remove one schedule of the notebook]:schedule id:' \\
+                        '--add[Add another schedule to the notebook]' \\
+                        '--name[Name of the schedule]:name:' \\
+                        '*'{-i,--input}'[Input value for the schedule runs]:key=value:' \\
+                        '--clear-inputs[Remove the schedule input values]' \\
                         '(-o --output)'{-o,--output}'[Output format]:format:(json)' \\
                         '*:deepnote file:_files -g "*.deepnote"'
                     ;;
@@ -487,20 +503,34 @@ ${commandEntries}
                     local -a subcommands
                     subcommands=(
                         'pull:Pull integrations from Deepnote API and merge with local file'
+                        'auth:Authenticate a big-query integration using Google OAuth'
                     )
+                    # The outer '*:: :->args' re-bases $words, so the subcommand is argument 1 here, not 2.
                     _arguments \\
-                        '2: :->subcommand' \\
+                        '1: :->subcommand' \\
                         '*:: :->args'
                     case $state in
                         subcommand)
                             _describe -t subcommands 'integrations subcommands' subcommands
                             ;;
                         args)
-                            _arguments \\
-                                '--url[API base URL]:url:' \\
-                                '--token[Bearer token for authentication]:token:' \\
-                                '--file[Path to integrations file]:file path:_files' \\
-                                '--env-file[Path to .env file for storing secrets]:env file path:_files'
+                            case $words[1] in
+                                auth)
+                                    _arguments \\
+                                        '--url[API base URL]:url:' \\
+                                        '--token[Bearer token for authentication]:token:' \\
+                                        '--file[Path to integrations file]:file path:_files' \\
+                                        '--env-file[Path to .env file for storing secrets]:env file path:_files' \\
+                                        '--domain[Deepnote domain]:domain:'
+                                    ;;
+                                *)
+                                    _arguments \\
+                                        '--url[API base URL]:url:' \\
+                                        '--token[Bearer token for authentication]:token:' \\
+                                        '--file[Path to integrations file]:file path:_files' \\
+                                        '--env-file[Path to .env file for storing secrets]:env file path:_files'
+                                    ;;
+                            esac
                             ;;
                     esac
                     ;;
@@ -619,6 +649,12 @@ complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l url -d 'API ba
 complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l no-create -d 'Do not create a missing cloud project'
 complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l open -d 'Open the scheduled notebook in a browser'
 complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l remove -d 'Remove the notebook schedule'
+complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l list -d 'List the notebook schedules and their ids'
+complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l schedule-id -d 'Change or remove one schedule of the notebook'
+complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l add -d 'Add another schedule to the notebook'
+complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l name -d 'Name of the schedule'
+complete -c deepnote -n '__fish_seen_subcommand_from schedule' -s i -l input -d 'Input value for the schedule runs (can be repeated)'
+complete -c deepnote -n '__fish_seen_subcommand_from schedule' -l clear-inputs -d 'Remove the schedule input values'
 complete -c deepnote -n '__fish_seen_subcommand_from schedule' -s o -l output -d 'Output format' -xa 'json'
 complete -c deepnote -n '__fish_seen_subcommand_from schedule' -F -a '*.deepnote'
 
@@ -677,6 +713,12 @@ complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_se
 complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from pull' -l token -d 'Bearer token for authentication'
 complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from pull' -l file -d 'Path to integrations file' -F
 complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from pull' -l env-file -d 'Path to .env file for storing secrets' -F
+complete -c deepnote -n '__fish_seen_subcommand_from integrations' -a auth -d 'Authenticate a big-query integration using Google OAuth'
+complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from auth' -l file -d 'Path to integrations file' -F
+complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from auth' -l env-file -d 'Path to .env file for storing secrets' -F
+complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from auth' -l domain -d 'Deepnote domain'
+complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from auth' -l url -d 'API base URL'
+complete -c deepnote -n '__fish_seen_subcommand_from integrations; and __fish_seen_subcommand_from auth' -l token -d 'Bearer token for authentication'
 
 # completion subcommand
 complete -c deepnote -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'

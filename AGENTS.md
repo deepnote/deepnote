@@ -9,9 +9,11 @@ This is a TypeScript monorepo for Deepnote's open-source packages, managed with 
 - **packages/blocks** - Core package for working with Deepnote blocks and notebook files
 - **packages/cli** - Command-line interface for running Deepnote projects locally and on Deepnote Cloud
 - **packages/cloud** - Client for the Deepnote Cloud runs API (trigger a run, poll it, fetch its snapshot)
+- **packages/cloud-mock** - Local mock of the Deepnote Cloud Public API v2 for testing sync clients
 - **packages/cloud-sync** - Node-only workflows between a local folder and Deepnote Cloud (sync manifest, sync engine, app publishing)
 - **packages/convert** - Bidirectional converter between Jupyter Notebook files (`.ipynb`) and Deepnote project files (`.deepnote`)
 - **packages/database-integrations** - Database integration definitions, schemas, and authentication methods
+- **packages/federated-auth** - Node-only Google OAuth client for federated database integrations (PKCE, Deepnote proxy URLs, loopback callback server, token endpoint)
 - **packages/local-runner** - Local Python-backed runner and static UI for Deepnote notebooks
 - **packages/mcp** - MCP server for AI-assisted Deepnote notebook creation and manipulation
 - **packages/reactivity** - Reactivity and dependency graph for Deepnote notebooks
@@ -29,9 +31,11 @@ Start with the owning package and its README before searching broadly. Avoid tra
 | MCP tools and resources                                        | `packages/mcp/`                                       |
 | Deepnote Cloud runs and schedules API clients                  | `packages/cloud/`                                     |
 | Syncing and publishing local folders with Deepnote Cloud       | `packages/cloud-sync/`                                |
+| Mocking the Deepnote Cloud API in tests                        | `packages/cloud-mock/`                                |
 | Local notebook execution and serving                           | `packages/local-runner/` and `packages/runtime-core/` |
 | Dependency and reactivity analysis                             | `packages/reactivity/`                                |
 | Database integration definitions                               | `packages/database-integrations/`                     |
+| Google OAuth for federated database integrations               | `packages/federated-auth/`                            |
 | Shared test data                                               | `test-fixtures/`                                      |
 | Agent-facing format, CLI, and MCP references                   | `skills/deepnote/references/`                         |
 
@@ -237,7 +241,7 @@ The `skills/deepnote/` directory contains reference documentation used by AI age
 - **`.deepnote` file format** (block types, metadata, schema) — update `skills/deepnote/references/blocks-*.md` and `skills/deepnote/references/schema.ts`
 - **CLI commands** (options, output formats, exit codes, new commands) — update the corresponding `skills/deepnote/references/cli-*.md`
 - **Local `@deepnote/mcp`** (tool names, parameters, behavior) — update `packages/mcp/README.md` and any local-MCP skill reference that describes it. Do not record local MCP behavior in the CLI references: the local MCP server is its own surface, not a mirror of the CLI
-- **Hosted MCP** (`https://deepnote.com/mcp`) — update `docs/deepnote-mcp.md`, and coordinate the separate codex-plugin consumer, which is not maintained in this repository
+- **Hosted MCP** (`https://deepnote.com/mcp`) — update `docs/deepnote-mcp.md`, and coordinate the [Deepnote agent plugin](https://github.com/deepnote/agent-plugins) for Claude Code and Codex, whose skills describe the hosted MCP tools and which is not maintained in this repository
 - **App types, publishing ownership, runtime choices, or token boundaries** — update `skills/deepnote/references/apps.md`
 
 Update more than one reference only when the underlying behavior actually crosses those surfaces.

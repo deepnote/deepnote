@@ -69,10 +69,17 @@ export {
   type Workspace,
 } from './projects'
 export {
+  type CreateScheduleBody,
+  createSchedule,
   deleteNotebookSchedule,
+  deleteSchedule,
+  listSchedules,
   type NotebookSchedule,
+  type Schedule,
   type ScheduleRequestOptions,
+  type UpdateScheduleBody,
   type UpsertNotebookScheduleBody,
+  updateSchedule,
   upsertNotebookSchedule,
 } from './schedules'
 export {
@@ -88,6 +95,8 @@ export {
   waitForStreamlitApp,
 } from './streamlit-apps'
 export {
+  type CreatedDataAppProject,
+  createDataAppProject,
   deleteProjectFile,
   downloadProjectFile,
   type ExportedNotebookFile,
@@ -100,15 +109,14 @@ export {
   listAllProjects,
   MAX_BUFFERED_PROJECT_FILE_BYTES,
   PROJECT_STATIC_ROOT,
+  type ProjectDataAppSettings,
   type ProjectDetail,
   type ProjectFileEntry,
   type ProjectFileTransferOptions,
   type ProjectFolder,
   type ProjectFolderPathSegment,
-  type ProjectStaticFilesSettings,
-  type ProjectStaticFilesUpdate,
   type SyncProject,
+  setDataAppPublished,
   type UploadedFile,
-  updateProjectStaticFiles,
   uploadProjectFile,
 } from './sync'
