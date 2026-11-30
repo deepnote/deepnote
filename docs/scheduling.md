@@ -29,9 +29,7 @@ Each notebook in a project can have its own schedule, and one notebook can have 
 
 ### Several schedules for one notebook
 
-Several schedules for one notebook aren't available in every workspace yet. To tell whether yours has them, open the scheduling dialog for a notebook that is already scheduled: where they are available it lists the notebook's schedules, with **Add schedule** below the list; where they aren't, it opens that one schedule's settings.
-
-**Add schedule** creates another schedule for the notebook. Each schedule keeps its own frequency, input values, notifications and auto-pause settings, and runs independently of the others: a schedule skips a run while its own previous run is still going, but sibling schedules never block each other.
+Opening the scheduling dialog for a notebook that is already scheduled lists its schedules, and **Add schedule** below the list creates another one. Each schedule keeps its own frequency, input values, notifications and auto-pause settings, and runs independently of the others: a schedule skips a run while its own previous run is still going, but sibling schedules never block each other.
 
 - **Name.** An optional label of up to 100 characters that tells a notebook's schedules apart. It shows in the schedule list, in the project's run history and in Slack and email notifications about the run. Without a name, a run is labelled by its frequency, and in run history also by its input values. Input values stay out of notifications, since Slack channels and email recipients may not have access to the project.
 - **Use different input values.** Give a schedule its own values for the notebook's [input blocks](/docs/input-blocks). Its runs use those values instead of the ones saved in the notebook, so the same notebook can run once per region, segment or date. Inputs you leave alone keep the notebook's saved values. If a stored value no longer matches the notebook, for example because the input block was renamed or removed, the run is skipped and counts as a failure towards auto-pause, so update the schedule after changing a notebook's inputs.

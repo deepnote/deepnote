@@ -88,7 +88,7 @@ The server exposes the following tools. Read-only tools never modify your worksp
 - `update_schedule`: Change a schedule's cron expression, timezone, name or input values. `inputs` replaces all of the schedule's input values, and setting them stops the schedule from updating the notebook. Any change resumes a paused schedule and makes the caller its owner, so later runs execute with the caller's access.
 - `delete_schedule`: Delete a schedule. This can't be undone, and unlike creating or changing a schedule it works on every plan.
 
-Several schedules for one notebook aren't available in every workspace yet. Until a workspace has them, `create_schedule` fails for a notebook that already has a schedule, and input values aren't available. Creating and changing schedules needs a plan that includes scheduling; see [Scheduling](/docs/scheduling).
+Creating and changing schedules needs a plan that includes scheduling, and schedules that run more often than once an hour need Enterprise; deleting one works on any plan. See [Scheduling](/docs/scheduling).
 
 ### Machines and environments
 

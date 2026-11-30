@@ -132,7 +132,7 @@ Run the Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1
 
 ### 5. Set the schedules up, once
 
-Run this one in a chat rather than on a schedule: the agent creates Deepnote's own schedules, and Deepnote runs them from then on. Where a notebook can have [several schedules](/docs/scheduling), each one carries its own input values, so one notebook covers every region. In a workspace without them, a notebook that already has a schedule can't take a second one, and the agent reports that.
+Run this one in a chat rather than on a schedule: the agent creates Deepnote's own schedules, and Deepnote runs them from then on. A notebook can have [several schedules](/docs/scheduling), each carrying its own input values, so one notebook covers every region.
 
 ```text
 The Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1234/notebook/Forecast-5678 has a region input. Show me its current schedules first. Then add one schedule per region for EMEA, North America and APAC, each running every weekday at 06:00 Europe/Prague, named after its region, with the region input set to that region. Don't change or delete any schedule that already exists.
