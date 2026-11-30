@@ -2306,18 +2306,19 @@ describe('run command', () => {
       it('throws error for invalid input format (no equals)', async () => {
         await expect(action(HELLO_WORLD_FILE, { input: ['missing-equals'] })).rejects.toThrow('program.error called')
 
-        expect(programErrorSpy).toHaveBeenCalled()
-        const errorArg = programErrorSpy.mock.calls[0][0]
-        expect(errorArg).toContain('Invalid input format')
-        expect(errorArg).toContain('missing-equals')
+        expect(programErrorSpy).toHaveBeenCalledWith(
+          'Invalid input format. Expected key=value',
+          expect.objectContaining({ exitCode: 2 })
+        )
       })
 
       it('throws error for empty key', async () => {
         await expect(action(HELLO_WORLD_FILE, { input: ['=value'] })).rejects.toThrow('program.error called')
 
-        expect(programErrorSpy).toHaveBeenCalled()
-        const errorArg = programErrorSpy.mock.calls[0][0]
-        expect(errorArg).toContain('empty key')
+        expect(programErrorSpy).toHaveBeenCalledWith(
+          'Invalid input: empty key. Expected key=value',
+          expect.objectContaining({ exitCode: 2 })
+        )
       })
 
       it('passes empty inputs when no --input flags provided', async () => {

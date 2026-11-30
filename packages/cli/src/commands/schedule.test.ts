@@ -924,6 +924,17 @@ describe('schedule command', () => {
     })
 
     it.each([
+      ['private-value', 'Invalid input format. Expected key=value'],
+      ['=private-value', 'Invalid input: empty key. Expected key=value'],
+    ])('rejects malformed input without printing its contents (case %#)', async (input, message) => {
+      await createScheduleAction(new Command())(INPUTS_FILE, addOptions({ input: [input] }))
+
+      expect(process.exitCode).toBe(2)
+      expect(errorSpy.mock.calls.flat().join('\n')).toBe(message)
+      expect(localRunnerMock.addScheduleInCloud).not.toHaveBeenCalled()
+    })
+
+    it.each([
       [{ scheduleId: '15' }, '--add cannot be combined with --schedule-id.'],
       [{ clearInputs: true }, '--clear-inputs needs --schedule-id.'],
       [{ list: true }, '--list cannot be combined with --daily, --at, --timezone, --add.'],
@@ -1058,6 +1069,17 @@ describe('schedule command', () => {
 
       expect(process.exitCode).toBe(2)
       expect(errorSpy.mock.calls.flat().join('\n')).toContain('--name cannot be empty.')
+      expect(localRunnerMock.updateScheduleInCloud).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['private-value', 'Invalid input format. Expected key=value'],
+      ['=private-value', 'Invalid input: empty key. Expected key=value'],
+    ])('rejects malformed input in JSON output without printing its contents (case %#)', async (input, message) => {
+      await createScheduleAction(new Command())(INPUTS_FILE, nameOrInputs({ input: [input], output: 'json' }))
+
+      expect(process.exitCode).toBe(2)
+      expect(JSON.parse(logSpy.mock.calls.flat().join('\n'))).toEqual({ success: false, error: message })
       expect(localRunnerMock.updateScheduleInCloud).not.toHaveBeenCalled()
     })
 
