@@ -5,7 +5,7 @@ noIndex: false
 noContent: false
 ---
 
-[Scheduling](/docs/scheduling) refreshes a notebook on its own. Sometimes you also want someone to read the results: compare them with last week, explain a failure, or post three lines to the team channel. An AI agent connected to the [Deepnote MCP server](/docs/deepnote-mcp) can do that reading on a schedule of its own. This playbook shows how to set one up and gives prompts you can copy.
+[Scheduling](/docs/scheduling) refreshes a notebook on its own. Sometimes you also want someone to read the results: compare them with last week, explain a failure, or post three lines to the team channel. An AI agent connected to the [Deepnote MCP server](/docs/deepnote-mcp) can do that reading on a schedule of its own, and can set up Deepnote's schedules for you. This playbook shows how to set one up and gives prompts you can copy.
 
 ## Choose Deepnote scheduling or an agent
 
@@ -19,7 +19,8 @@ The two work well together. Deepnote runs the notebook the same way every time; 
 | Explain what changed since the last run, in words                        | An agent                                                                             |
 | Diagnose a failed run and suggest the fix                                | An agent                                                                             |
 | Combine a notebook's results with another tool, such as tickets or a doc | An agent with that tool connected                                                    |
-| Run the same notebook for several input values and compare the results   | An agent, or one schedule per value                                                  |
+| Run the same notebook for several input values and compare the results   | An agent, or one Deepnote schedule per value                                         |
+| Create, change or clean up Deepnote schedules                            | An agent, through the MCP schedule tools                                             |
 
 A scheduled agent run counts against the agent's own usage, and each notebook run it starts uses a Deepnote machine like any other run. If a plain schedule with a notification answers the question, use that. An [agent block](/docs/deepnote-agent) inside the notebook can also write a summary on every scheduled run, without an outside agent.
 
@@ -31,6 +32,7 @@ A scheduled agent run counts against the agent's own usage, and each notebook ru
 | [Deepnote plugin](https://github.com/deepnote/agent-plugins) | Teaches the agent how to run notebooks and read results |
 | [Scheduling](/docs/scheduling)                               | Runs notebooks that should run the same way every time  |
 | [Input blocks](/docs/input-blocks)                           | Let the agent run one notebook for different values     |
+| [Several schedules per notebook](/docs/scheduling)           | Run one notebook on several clocks or input values      |
 | [Run snapshots](/docs/run-snapshots)                         | The results the agent reads                             |
 | A scheduled agent task                                       | Claude Code, Claude in Slack or Codex                   |
 
@@ -111,10 +113,12 @@ Find the most recent run of the Deepnote notebook https://deepnote.com/workspace
 Looks for scheduled notebooks whose latest run failed, so someone fixes them before readers notice. Suits a Claude Code scheduled task on weekdays.
 
 ```text
-List the projects in my Deepnote workspace and find every notebook that is scheduled. For each one, check its most recent run. For every notebook whose latest run failed, report the notebook name, a link to it, when it failed, the first actionable error and the most likely fix. Don't rerun or edit anything. If every scheduled notebook's latest run succeeded, reply with one line saying so.
+List the projects in my Deepnote workspace and find every notebook that is scheduled. For each one, list its schedules and check its most recent run. Report two things: every notebook whose latest run failed, with the notebook name, a link to it, when it failed, the first actionable error and the most likely fix; and every schedule that is paused, with the reason. Don't rerun, resume or edit anything. If every scheduled notebook's latest run succeeded and no schedule is paused, reply with one line saying so.
 ```
 
-**Deepnote access:** view access to the projects to check. In a large workspace, name the projects or folder to check instead of the whole workspace.
+**Deepnote access:** view access to the projects to check, which is enough to list schedules. In a large workspace, name the projects or folder to check instead of the whole workspace.
+
+A paused schedule stops running without failing, so nothing notifies you about it. Deepnote pauses a schedule when its owner loses access to the project or when runs fail repeatedly, and `list_schedules` reports which of the two it was.
 
 ### 4. One notebook, every region
 
@@ -125,6 +129,18 @@ Run the Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1
 ```
 
 **Deepnote access:** the account needs to be able to run the notebook. If your workspace's limit on runs in parallel rejects a run, the agent reports it.
+
+### 5. Set the schedules up, once
+
+Run this one in a chat rather than on a schedule: the agent creates Deepnote's own schedules, and Deepnote runs them from then on. Where your workspace allows several schedules per notebook, each one can carry its own input values, so one notebook covers every region.
+
+```text
+The Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1234/notebook/Forecast-5678 has a region input. Show me its current schedules first. Then add one schedule per region for EMEA, North America and APAC, each running every weekday at 06:00 Europe/Prague, named after its region, with the region input set to that region. Don't change or delete any schedule that already exists.
+```
+
+Ask to see the existing schedules first, as the prompt does: changing a schedule resumes it if it was paused and makes the agent's account its owner, so its later runs use that account's access. Schedules the agent adds don't write their results back into the notebook, and a schedule with its own input values never does; everything a run produces stays in the [run history](/docs/run-snapshots).
+
+**Deepnote access:** the account needs to be able to schedule the notebook, on a plan that includes [scheduling](/docs/scheduling). Deleting a schedule works on any plan.
 
 ## Plan requirements
 
