@@ -9,7 +9,7 @@ noContent: false
 
 The **Deepnote MCP server** exposes your Deepnote workspace to AI agents through the Model Context Protocol (MCP), an open standard for connecting LLMs to external tools and data.
 
-Once connected, agentic harnesses and IDEs such as Codex, Claude, Cursor, VS Code, or any MCP-compatible client can explore your projects, read, create, edit, run, and delete notebooks, manage project files and machines, publish apps, inspect your data integrations, and search Deepnote's documentation within your existing permissions.
+Once connected, agentic harnesses and IDEs such as Codex, Claude, Cursor, VS Code, or any MCP-compatible client can explore your projects, read, create, edit, run, schedule, and delete notebooks, manage project files and machines, publish apps, inspect your data integrations, and search Deepnote's documentation within your existing permissions.
 
 This means you can ask your assistant to "create a notebook in my analytics project and add a SQL block that queries last month's revenue", and it will use the Deepnote MCP tools to carry out each step.
 
@@ -80,6 +80,15 @@ The server exposes the following tools. Read-only tools never modify your worksp
 - `create_run`: Start running a notebook and return the created run. Runs are detached by default and can use a different machine type than the project's; set `detached` to false for live mode or to run specific blocks.
 - `get_run`: Get a notebook run. Returns a presigned snapshot download URL when available, or optionally the inline snapshot content or the executed blocks with their outputs. Large outputs are shortened unless `fullOutputs` is set.
 - `list_notebook_runs`: List historical runs for a notebook.
+
+### Schedules
+
+- `list_schedules`: List a notebook's [schedules](/docs/scheduling), oldest first, with their cron expression, timezone, next run, name, input values, whether they are paused and why, and whether their runs update the notebook. It returns the `scheduleId` that `update_schedule` and `delete_schedule` take.
+- `create_schedule`: Add a schedule to a notebook, next to any it already has, with a cron expression, a timezone, an optional name and optional input values. New schedules don't update the notebook with their results; turn that on in Deepnote.
+- `update_schedule`: Change a schedule's cron expression, timezone, name or input values. `inputs` replaces all of the schedule's input values, and setting them stops the schedule from updating the notebook. Any change resumes a paused schedule and makes the caller its owner, so later runs execute with the caller's access.
+- `delete_schedule`: Delete a schedule. This can't be undone, and unlike creating or changing a schedule it works on every plan.
+
+Where a workspace allows only one schedule per notebook, `create_schedule` fails for a notebook that already has one, and input values aren't available. Creating and changing schedules needs a plan that includes scheduling; see [Scheduling](/docs/scheduling).
 
 ### Machines and environments
 
