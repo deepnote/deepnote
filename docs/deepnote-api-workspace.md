@@ -15,6 +15,10 @@ All examples use `$DEEPNOTE_TOKEN`; see [Authentication](/docs/deepnote-api#auth
 
 `GET /v2/projects/{projectId}/export` returns a ZIP with one [`.deepnote` file](/docs/deepnote-format)
 per notebook, as readable YAML that diffs well in Git. Outputs and execution metadata are left out.
+Every file records the project's type in `project.type`. When the project has an
+[init notebook](/docs/project-initialization), every file also names it in `project.initNotebookId`, so the CLI runs
+it before any notebook you open from the export. Import ignores both fields: the project keeps its own type and init
+notebook.
 
 ```bash
 curl -s "https://api.deepnote.com/v2/projects/$PROJECT_ID/export" \
