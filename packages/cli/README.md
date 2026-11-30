@@ -726,8 +726,8 @@ With `--schedule-id` and `--add`, `--hourly`, `--daily`, `--weekly` and `--month
 change resumes a paused schedule and makes you its owner. `--add` exits `2` for a notebook that is
 not in Deepnote, and `0` without adding anything when a schedule with the same timing, name and
 inputs exists. `--input` values are typed by the notebook's input blocks and merged into the
-schedule's own. Added schedules and schedules with input values don't update the notebook's outputs
-until you turn that on in Deepnote.
+schedule's own. Added schedules don't update the notebook's outputs until you turn that on in
+Deepnote, and schedules with input values never do; clear the values first.
 
 Without `--at`, a schedule fires at the time it was created — hour and minute for daily, weekly and
 monthly, the minute alone for `--hourly`. Deepnote's scheduling UI defaults new schedules the same

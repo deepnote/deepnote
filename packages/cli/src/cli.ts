@@ -507,8 +507,8 @@ ${c.bold('Description:')}
   --timezone keeps the schedule's own. A change resumes a paused schedule and makes you its owner.
   --add adds another schedule, with the same --at rule as --schedule-id, and --input sets
   values for a schedule's runs, typed by the notebook's input blocks and merged into the
-  schedule's own. Added schedules and schedules with input values don't update the notebook's
-  outputs until you turn that on in Deepnote.
+  schedule's own. Added schedules don't update the notebook's outputs until you turn that on
+  in Deepnote, and schedules with input values never do; clear the values first.
 
 ${c.bold('Examples:')}
   ${c.dim('# Run every day at 09:00 in your local timezone')}

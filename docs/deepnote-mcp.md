@@ -85,7 +85,7 @@ The server exposes the following tools. Read-only tools never modify your worksp
 ### Schedules
 
 - `list_schedules`: List a notebook's [schedules](/docs/scheduling), oldest first, with their cron expression, timezone, next run, name, input values, whether they are paused and why, and whether their runs update the notebook. It returns the `scheduleId` that `update_schedule` and `delete_schedule` take.
-- `create_schedule`: Add a schedule to a notebook, next to any it already has, with a cron expression, a timezone, an optional name and optional input values. New schedules don't update the notebook with their results. You can turn that on in Deepnote for a schedule without its own input values.
+- `create_schedule`: Add a schedule to a notebook, next to any it already has, with a cron expression, a timezone, an optional name and optional input values. New schedules don't update the notebook with their results. You can turn that on in Deepnote for a schedule without its own input values, unless the project runs privately.
 - `update_schedule`: Change a schedule's cron expression, timezone, name or input values. `inputs` replaces all of the schedule's input values, and setting them stops the schedule from updating the notebook. Any change resumes a paused schedule and makes the caller its owner, so later runs execute with the caller's access.
 - `delete_schedule`: Delete a schedule. This can't be undone, and unlike creating or changing a schedule it works on every plan.
 

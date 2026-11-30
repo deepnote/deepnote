@@ -66,7 +66,7 @@ How the agent connects depends on where it runs. Each host has its own schedulin
 2. In [**Organization settings > Claude Tag**](https://claude.ai/admin-settings/claude-tag), add the Deepnote plugin from [deepnote/agent-plugins](https://github.com/deepnote/agent-plugins) to your organization's plugins and attach it where Claude should use Deepnote. Claude Tag syncs only private repositories, so upload the plugin or sync a private fork.
 3. Add a [custom connector](https://claude.com/docs/claude-tag/admins/connections/custom) from the channel's or workspace's page on the **Channels** tab, so it applies only there. A connector added on the **Claude's connectors** tab for a new host is on in every workspace and channel as soon as you save it. Set **Allowed websites** to `deepnote.com` and choose either **Bearer** with an API key created by that channel's dedicated account, or **MCP Connector** signed in as that account, which needs Deepnote added as a connector for your organization on claude.ai first. The MCP server takes `POST` requests, so don't limit the credential to read-only methods; limit what the account can access in Deepnote instead.
 
-Then set the routine up in the channel by mentioning `@Claude` with the schedule and the work in one message. Name the time zone: routines run in UTC and can't run more often than once an hour. Anyone in the channel can list routines with `@Claude !scheduled` and pause or stop them.
+Then set the routine up in the channel by mentioning `@Claude` with the schedule and the work in one message. Name the time zone: routines run in UTC and can't run more often than once an hour. A routine keeps its UTC time, so its local time moves by an hour at each daylight saving change; ask Claude to reschedule it then. Anyone in the channel can list routines with `@Claude !scheduled` and pause or stop them.
 
 ### Codex scheduled tasks
 
@@ -106,7 +106,7 @@ Deepnote runs the notebook on its own [schedule](/docs/scheduling), and the agen
 Find the most recent run of the Deepnote notebook https://deepnote.com/workspace/acme/project/Revenue-1234/notebook/Daily-close-5678. If it finished successfully today, read its outputs and write a short summary for the finance team: total revenue, the three largest movements by region and anything that looks unusual. If it failed, explain the first actionable error and the likely cause. If it hasn't run today, say so. Don't start a new run.
 ```
 
-**Deepnote access:** the account needs to be able to view the notebook. It never starts a run, so it can't change data.
+**Deepnote access:** give the account view access to the project and nothing more. The prompt tells the agent not to start a run, but only view-only access guarantees it can't run or edit anything.
 
 ### 3. Morning check of every scheduled notebook
 
@@ -140,7 +140,7 @@ The Deepnote notebook https://deepnote.com/workspace/acme/project/Pipeline-1234/
 
 Ask to see the existing schedules first, as the prompt does: changing a schedule resumes it if it was paused and makes the agent's account its owner, so its later runs use that account's access. Schedules the agent adds don't write their results back into the notebook, and a schedule with its own input values never does; everything a run produces stays in the [run history](/docs/run-snapshots).
 
-**Deepnote access:** the account needs to be able to schedule the notebook, on a plan that includes [scheduling](/docs/scheduling). Deleting a schedule works on any plan.
+**Deepnote access:** the account needs to be able to schedule the notebook, on a plan that includes [scheduling](/docs/scheduling). A weekday schedule is a custom cron schedule, which is available on Team and Enterprise; on Pro, ask for a daily schedule instead. Deleting a schedule works on any plan.
 
 ## Plan requirements
 
