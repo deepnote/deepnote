@@ -711,7 +711,8 @@ ${c.bold('Exit Codes:')}
   ${c.dim('0')}  Files uploaded and the app published
   ${c.dim('1')}  Project creation, upload, pruning, or publishing failed, or Deepnote holds unsynced changes
   ${c.dim('2')}  Invalid usage (neither or both of --project-id and --create, not a data app project,
-     bad path, directory not found, missing token, bad --sync-root)
+     bad path, directory not found, missing token, bad --sync-root, or a directory overlapping
+     the project's .files/_deepnote_static/)
 `
     })
     .action(createPublishAction(program))

@@ -116,7 +116,10 @@ async function locateMirror(args: ResolvePublishMirrorArgs): Promise<PublishMirr
   if (explicitRoot !== undefined && !(await hasSyncManifest(explicitRoot))) {
     throw new PublishMirrorError(`No ${SYNC_MANIFEST_FILENAME} found in ${explicitRoot}.`)
   }
-  const rootDir = explicitRoot ?? (await findSyncManifestRoot(path.resolve(publishDir)))
+  const rootDir =
+    explicitRoot ??
+    (await findSyncManifestRoot(path.resolve(publishDir))) ??
+    (await findSyncManifestRoot(await fs.realpath(publishDir)))
   if (rootDir === undefined) {
     return undefined
   }

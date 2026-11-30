@@ -571,6 +571,35 @@ describe('publishApp', () => {
       expect((error as PublishError).hint).toBeUndefined()
     })
 
+    it('updates the workspace a symlinked build directory sits in, not the one its target sits in', async () => {
+      const { root, buildDir } = await writeWorkspace()
+      const otherRoot = join(tempDir, 'other-workspace')
+      await fs.mkdir(join(otherRoot, 'Alpha'), { recursive: true })
+      await writeFiles(otherRoot, {
+        '.deepnote-sync.json': JSON.stringify({
+          version: 1,
+          projects: { p1: { dir: 'Alpha', notebooks: ['main.deepnote'], contentHash: '0'.repeat(64) } },
+        }),
+        'dist/index.html': 'hi',
+      })
+      await fs.symlink(join(otherRoot, 'dist'), buildDir)
+
+      const result = await publish({ dir: buildDir }).attempt
+
+      expect(result.syncRoot).toBe(root)
+    })
+
+    it('updates the workspace a symlink outside every workspace points into', async () => {
+      const { root, buildDir } = await writeWorkspace()
+      await writeFiles(buildDir, { 'index.html': 'hi' })
+      const dir = join(tempDir, 'link')
+      await fs.symlink(buildDir, dir)
+
+      const result = await publish({ dir }).attempt
+
+      expect(result.syncRoot).toBe(await fs.realpath(root))
+    })
+
     describe('overlapping publish directory', () => {
       async function writeOverlapWorkspace() {
         const { root } = await writeWorkspace()
@@ -643,6 +672,15 @@ describe('publishApp', () => {
         const { root, mirrorDir } = await writeOverlapWorkspace()
         await writeFiles(join(mirrorDir, 'dist'), { 'index.html': 'hi' })
         const dir = join(root, 'link')
+        await fs.symlink(join(mirrorDir, 'dist'), dir)
+
+        await overlapRefusal({ dir }, mirrorDir)
+      })
+
+      it('refuses a symlink outside every workspace to a directory below the mirror', async () => {
+        const { mirrorDir } = await writeOverlapWorkspace()
+        await writeFiles(join(mirrorDir, 'dist'), { 'index.html': 'hi' })
+        const dir = join(tempDir, 'link')
         await fs.symlink(join(mirrorDir, 'dist'), dir)
 
         await overlapRefusal({ dir }, mirrorDir)
