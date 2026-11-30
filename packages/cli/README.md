@@ -717,18 +717,17 @@ availability depends on the workspace plan.
 `--remove` deletes the notebook's schedule. It never creates a project, works on any plan, and exits
 `0` when there is nothing to remove.
 
-Where the workspace allows several schedules per notebook, the command and `--remove` exit `1` for a
-notebook that has more than one. `--list` shows its schedules and their ids, `--schedule-id <id>`
-changes or removes one, `--add` adds another, and `--input` sets values for a schedule's runs. None
-of them creates a project.
+The command and `--remove` exit `1` for a notebook that has more than one schedule. `--list` shows
+its schedules and their ids, `--schedule-id <id>` changes or removes one, `--add` adds another, and
+`--input` sets values for a schedule's runs. None of them creates a project.
 
 With `--schedule-id` and `--add`, `--hourly`, `--daily`, `--weekly` and `--monthly` need `--at`, and
 `--cron` takes none. With `--schedule-id`, an omitted `--timezone` keeps the schedule's own, and a
 change resumes a paused schedule and makes you its owner. `--add` exits `2` for a notebook that is
 not in Deepnote, and `0` without adding anything when a schedule with the same timing, name and
 inputs exists. `--input` values are typed by the notebook's input blocks and merged into the
-schedule's own. Added schedules and schedules with input values don't update the notebook's outputs
-until you turn that on in Deepnote.
+schedule's own. Added schedules don't update the notebook's outputs until you turn that on in
+Deepnote, and schedules with input values never do; clear the values first.
 
 Without `--at`, a schedule fires at the time it was created — hour and minute for daily, weekly and
 monthly, the minute alone for `--hourly`. Deepnote's scheduling UI defaults new schedules the same

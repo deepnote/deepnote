@@ -140,9 +140,8 @@ when the notebook is not in Deepnote.
 
 ### List, add, change, or remove a notebook's schedules
 
-Where the workspace allows several schedules per notebook, `scheduleInCloud` and
-`unscheduleInCloud` throw `MultipleSchedulesError`, with its `scheduleCount`, for a notebook that has
-more than one. Pick a schedule by its id instead:
+`scheduleInCloud` and `unscheduleInCloud` throw `MultipleSchedulesError`, with its `scheduleCount`,
+for a notebook that has more than one schedule. Pick a schedule by its id instead:
 
 ```ts
 import {
