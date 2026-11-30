@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deleteNotebookSchedule, upsertNotebookSchedule } from './schedules'
+import {
+  deleteNotebookSchedule,
+  deleteSchedule,
+  listSchedules,
+  updateSchedule,
+  upsertNotebookSchedule,
+} from './schedules'
 
 const BASE_URL = 'https://api.deepnote.com'
 const TOKEN = 'token'
@@ -10,6 +16,20 @@ const SCHEDULE = {
   nextRunAt: '2026-07-30T08:00:00Z',
   createdAt: '2026-07-29T12:00:00Z',
   updatedAt: '2026-07-29T12:00:00Z',
+}
+const STORED_SCHEDULE = {
+  id: '15',
+  notebookId: 'notebook/with spaces',
+  cron: '0 9 * * *',
+  timezone: 'Europe/Prague',
+  nextRunAt: '2026-11-28T08:00:00.000Z',
+  isPaused: false,
+  pauseReason: null,
+  createdAt: '2026-11-01T12:00:00.000Z',
+  updatedAt: '2026-11-01T12:00:00.000Z',
+  name: 'Morning refresh',
+  inputs: { region: 'EU' },
+  updatesNotebook: false,
 }
 
 afterEach(() => {
@@ -203,6 +223,144 @@ describe('deleteNotebookSchedule', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await expect(deleteNotebookSchedule(BASE_URL, TOKEN, ' ')).rejects.toThrow(/notebookId/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('listSchedules', () => {
+  it("lists a notebook's schedules and encodes the notebook id", async () => {
+    const second = { ...STORED_SCHEDULE, id: '16', name: null, inputs: null }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ schedules: [STORED_SCHEDULE, second] }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const schedules = await listSchedules(BASE_URL, TOKEN, 'notebook/with spaces', { requestTimeoutMs: 1_000 })
+
+    expect(schedules).toEqual([STORED_SCHEDULE, second])
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.deepnote.com/v2/schedules?notebookId=notebook%2Fwith%20spaces',
+      expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }) })
+    )
+  })
+
+  it('accepts a schedule without a next run, with an unknown pause reason and null input values', async () => {
+    const unusual = {
+      ...STORED_SCHEDULE,
+      nextRunAt: null,
+      isPaused: true,
+      pauseReason: 'plan-downgraded',
+      inputs: { region: null, flags: ['a', 'b'], dry_run: true },
+    }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ schedules: [unusual] }))))
+
+    await expect(listSchedules(BASE_URL, TOKEN, 'nb-1')).resolves.toEqual([unusual])
+  })
+
+  it('explains a 403 without a message from Deepnote', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 403, statusText: 'Forbidden' })))
+
+    await expect(listSchedules(BASE_URL, TOKEN, 'nb-1')).rejects.toMatchObject({
+      statusCode: 403,
+      message: expect.stringMatching(/permission to view this notebook's schedules/),
+    })
+  })
+
+  it('validates an empty notebook id before making a request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(listSchedules(BASE_URL, TOKEN, ' ')).rejects.toThrow(/notebookId/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('updateSchedule', () => {
+  it('PATCHes only the fields passed and encodes the schedule id', async () => {
+    const updated = { ...STORED_SCHEDULE, timezone: 'America/New_York' }
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ schedule: updated }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const schedule = await updateSchedule(
+      BASE_URL,
+      TOKEN,
+      'schedule/15',
+      { timezone: 'America/New_York' },
+      { requestTimeoutMs: 1_000 }
+    )
+
+    expect(schedule).toEqual(updated)
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.deepnote.com/v2/schedules/schedule%2F15',
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timezone: 'America/New_York' }),
+      })
+    )
+  })
+
+  it('refuses an empty body or schedule id without spending a request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(updateSchedule(BASE_URL, TOKEN, '15', {})).rejects.toThrow(/nothing to update/)
+    await expect(updateSchedule(BASE_URL, TOKEN, '15', { cron: undefined, timezone: undefined })).rejects.toThrow(
+      /nothing to update/
+    )
+    await expect(updateSchedule(BASE_URL, TOKEN, ' ', { cron: '0 9 * * *' })).rejects.toThrow(/scheduleId/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('explains a 403 without a message from Deepnote', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 403, statusText: 'Forbidden' })))
+
+    await expect(updateSchedule(BASE_URL, TOKEN, '15', { cron: '0 9 * * *' })).rejects.toMatchObject({
+      statusCode: 403,
+      message: expect.stringMatching(/permission to change this schedule, or scheduling may not be enabled/),
+    })
+  })
+})
+
+describe('deleteSchedule', () => {
+  it('deletes one schedule and encodes its id', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteSchedule(BASE_URL, TOKEN, 'schedule/15', { requestTimeoutMs: 1_000 })).resolves.toBe(true)
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.deepnote.com/v2/schedules/schedule%2F15',
+      expect.objectContaining({
+        method: 'DELETE',
+        headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
+      })
+    )
+  })
+
+  it('reports a 404 as nothing to remove rather than an error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'Schedule not found' }), { status: 404 }))
+    )
+
+    await expect(deleteSchedule(BASE_URL, TOKEN, '99')).resolves.toBe(false)
+  })
+
+  it('rethrows other errors, explaining a 403 without a message from Deepnote', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 403, statusText: 'Forbidden' })))
+
+    await expect(deleteSchedule(BASE_URL, TOKEN, '15')).rejects.toMatchObject({
+      statusCode: 403,
+      message: expect.stringMatching(/permission to remove this schedule/),
+    })
+  })
+
+  it('validates an empty schedule id before making a request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(deleteSchedule(BASE_URL, TOKEN, ' ')).rejects.toThrow(/scheduleId/)
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

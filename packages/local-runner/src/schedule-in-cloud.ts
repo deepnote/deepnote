@@ -1,10 +1,16 @@
 import type { DeepnoteFile } from '@deepnote/blocks'
 import {
   deleteNotebookSchedule,
+  deleteSchedule,
+  type FoundNotebook,
   findNotebook,
   findProject,
   getNotebook,
+  listSchedules,
   type NotebookSchedule,
+  type Schedule,
+  type UpdateScheduleBody,
+  updateSchedule,
   upsertNotebookSchedule,
 } from '@deepnote/cloud'
 import { resolveSnapshotNotebookId } from '@deepnote/convert'
@@ -63,12 +69,64 @@ export interface UnscheduleInCloudResult {
   removed: boolean
 }
 
+export interface ListSchedulesInCloudResult {
+  /** The cloud notebook id, or `null` if the notebook is not in Deepnote. */
+  notebookId: string | null
+  schedules: Schedule[]
+}
+
+export interface UpdateScheduleInCloudResult {
+  notebookId: string
+  /** The schedule as stored before this call. */
+  previous: Schedule
+  schedule: Schedule
+  /** `false` when the schedule already had every value passed, so nothing was sent. */
+  changed: boolean
+  viewUrl?: string
+}
+
+/** A singular schedule route answered 409 because the notebook has several schedules. */
+export class MultipleSchedulesError extends Error {
+  readonly statusCode = 409
+
+  constructor(
+    message: string,
+    readonly notebookId: string,
+    readonly scheduleCount: number
+  ) {
+    super(message)
+    this.name = 'MultipleSchedulesError'
+  }
+}
+
+/** The notebook is not in Deepnote (`notebookId` is `null`), or the id is not one of its schedules. */
+export class ScheduleNotFoundError extends Error {
+  constructor(
+    readonly scheduleId: string,
+    readonly notebookId: string | null
+  ) {
+    super(
+      notebookId === null
+        ? `This notebook was not found in Deepnote Cloud, so it has no schedule ${scheduleId}.`
+        : `Schedule ${scheduleId} is not one of this notebook's schedules.`
+    )
+    this.name = 'ScheduleNotFoundError'
+  }
+}
+
 interface CloudNotebookLookup {
+  fnName: string
   baseUrl: string
   token: string
   file: DeepnoteFile
   notebookId: string | undefined
   requestOptions: { requestTimeoutMs?: number }
+}
+
+interface CloudSchedules {
+  notebookId: string
+  projectId?: string
+  schedules: Schedule[]
 }
 
 /**
@@ -90,9 +148,13 @@ export async function scheduleInCloud(
   const initialNotebookId = options.notebookId ?? resolveNotebookId(file, 'scheduleInCloud')
   const body = { cron, ...(options.timezone !== undefined ? { timezone: options.timezone } : {}) }
   const requestOptions = { requestTimeoutMs: options.requestTimeoutMs }
+  const upsert = (notebookId: string) =>
+    upsertNotebookSchedule(baseUrl, token, notebookId, body, requestOptions).catch(error =>
+      rethrowWithScheduleCount(error, { baseUrl, token, requestOptions }, notebookId)
+    )
 
   try {
-    const schedule = await upsertNotebookSchedule(baseUrl, token, initialNotebookId, body, requestOptions)
+    const schedule = await upsert(initialNotebookId)
     const localId = localNotebookIdIfKnown(file, options.notebookId)
     const viewUrl = localId
       ? await buildViewUrl(baseUrl, token, file, schedule.notebookId, undefined).catch(() => undefined)
@@ -149,7 +211,7 @@ export async function scheduleInCloud(
       }
     )
 
-    const schedule = await upsertNotebookSchedule(baseUrl, token, target.notebookId, body, requestOptions)
+    const schedule = await upsert(target.notebookId)
     const viewUrl = await buildViewUrl(baseUrl, token, file, target.notebookId, target.projectId).catch(() => undefined)
     return {
       notebookId: target.notebookId,
@@ -165,23 +227,88 @@ export async function unscheduleInCloud(
   input: DeepnoteInput,
   options: UnscheduleInCloudOptions = {}
 ): Promise<UnscheduleInCloudResult> {
-  const token = requireToken('unscheduleInCloud', options.token)
-  const baseUrl = options.baseUrl ?? DEFAULT_CLOUD_API_URL
-  const { file } = loadDeepnoteFile(input)
-  const requestOptions = { requestTimeoutMs: options.requestTimeoutMs }
-
-  const notebookId = await findCloudNotebookId({
-    baseUrl,
-    token,
-    file,
-    notebookId: options.notebookId,
-    requestOptions,
-  })
+  const lookup = cloudNotebookLookup('unscheduleInCloud', input, options)
+  const notebookId = await findCloudNotebookId(lookup)
   if (notebookId === null) {
     return { notebookId: null, removed: false }
   }
-  const removed = await deleteNotebookSchedule(baseUrl, token, notebookId, requestOptions)
+  const removed = await deleteNotebookSchedule(lookup.baseUrl, lookup.token, notebookId, lookup.requestOptions).catch(
+    error => rethrowWithScheduleCount(error, lookup, notebookId)
+  )
   return { notebookId, removed }
+}
+
+/** List a local notebook's Deepnote Cloud schedules, oldest first. Never creates anything. */
+export async function listSchedulesInCloud(
+  input: DeepnoteInput,
+  options: UnscheduleInCloudOptions = {}
+): Promise<ListSchedulesInCloudResult> {
+  const found = await findCloudSchedules(cloudNotebookLookup('listSchedulesInCloud', input, options))
+  if (found === null) {
+    return { notebookId: null, schedules: [] }
+  }
+  return { notebookId: found.notebookId, schedules: found.schedules }
+}
+
+/** Change the timing of one of a local notebook's Deepnote Cloud schedules. Never creates anything. */
+export async function updateScheduleInCloud(
+  input: DeepnoteInput,
+  scheduleId: string,
+  body: UpdateScheduleBody,
+  options: UnscheduleInCloudOptions = {}
+): Promise<UpdateScheduleInCloudResult> {
+  const lookup = cloudNotebookLookup('updateScheduleInCloud', input, options)
+  const found = await findCloudSchedules(lookup)
+  const previous = found?.schedules.find(schedule => schedule.id === scheduleId)
+  if (!found || !previous) {
+    throw new ScheduleNotFoundError(scheduleId, found?.notebookId ?? null)
+  }
+
+  const changed =
+    (body.cron !== undefined && body.cron !== previous.cron) ||
+    (body.timezone !== undefined && body.timezone !== previous.timezone)
+  const schedule = changed
+    ? await updateSchedule(lookup.baseUrl, lookup.token, scheduleId, body, lookup.requestOptions)
+    : previous
+  const viewUrl = localNotebookIdIfKnown(lookup.file, lookup.notebookId)
+    ? await buildViewUrl(lookup.baseUrl, lookup.token, lookup.file, found.notebookId, found.projectId).catch(
+        () => undefined
+      )
+    : undefined
+  return { notebookId: found.notebookId, previous, schedule, changed, ...(viewUrl ? { viewUrl } : {}) }
+}
+
+/** Remove one of a local notebook's Deepnote Cloud schedules. Never creates anything. */
+export async function removeScheduleInCloud(
+  input: DeepnoteInput,
+  scheduleId: string,
+  options: UnscheduleInCloudOptions = {}
+): Promise<UnscheduleInCloudResult> {
+  const lookup = cloudNotebookLookup('removeScheduleInCloud', input, options)
+  const found = await findCloudSchedules(lookup)
+  if (found === null) {
+    return { notebookId: null, removed: false }
+  }
+  if (!found.schedules.some(schedule => schedule.id === scheduleId)) {
+    return { notebookId: found.notebookId, removed: false }
+  }
+  const removed = await deleteSchedule(lookup.baseUrl, lookup.token, scheduleId, lookup.requestOptions)
+  return { notebookId: found.notebookId, removed }
+}
+
+function cloudNotebookLookup(
+  fnName: string,
+  input: DeepnoteInput,
+  options: UnscheduleInCloudOptions
+): CloudNotebookLookup {
+  return {
+    fnName,
+    token: requireToken(fnName, options.token),
+    baseUrl: options.baseUrl ?? DEFAULT_CLOUD_API_URL,
+    file: loadDeepnoteFile(input).file,
+    notebookId: options.notebookId,
+    requestOptions: { requestTimeoutMs: options.requestTimeoutMs },
+  }
 }
 
 /**
@@ -189,14 +316,9 @@ export async function unscheduleInCloud(
  * from the file get new ids. The id is checked with a read because a schedule 404 can mean either
  * "no notebook" or "no schedule".
  */
-async function findCloudNotebookId({
-  baseUrl,
-  token,
-  file,
-  notebookId,
-  requestOptions,
-}: CloudNotebookLookup): Promise<string | null> {
-  const initialNotebookId = notebookId ?? resolveNotebookId(file, 'unscheduleInCloud')
+async function findCloudNotebookId(lookup: CloudNotebookLookup): Promise<string | null> {
+  const { baseUrl, token, file, notebookId, requestOptions, fnName } = lookup
+  const initialNotebookId = notebookId ?? resolveNotebookId(file, fnName)
   try {
     await getNotebook(baseUrl, token, initialNotebookId, requestOptions)
     return initialNotebookId
@@ -206,14 +328,60 @@ async function findCloudNotebookId({
     }
   }
 
-  const localId = localNotebookId(file, notebookId, 'unscheduleInCloud')
-  const found = await findNotebook(
-    baseUrl,
-    token,
-    { projectName: file.project.name, notebookName: notebookNameFor(file, localId), unique: true },
-    requestOptions
-  )
+  const found = await findCloudNotebookByName(lookup)
   return found?.notebookId ?? null
+}
+
+async function findCloudSchedules(lookup: CloudNotebookLookup): Promise<CloudSchedules | null> {
+  const { baseUrl, token, file, notebookId, requestOptions, fnName } = lookup
+  const initialNotebookId = notebookId ?? resolveNotebookId(file, fnName)
+  try {
+    const schedules = await listSchedules(baseUrl, token, initialNotebookId, requestOptions)
+    return { notebookId: initialNotebookId, schedules }
+  } catch (error) {
+    if (errorStatusCode(error) !== 404) {
+      throw error
+    }
+  }
+
+  const found = await findCloudNotebookByName(lookup)
+  if (!found) {
+    return null
+  }
+  const schedules = await listSchedules(baseUrl, token, found.notebookId, requestOptions)
+  return { notebookId: found.notebookId, projectId: found.projectId, schedules }
+}
+
+async function findCloudNotebookByName({
+  fnName,
+  baseUrl,
+  token,
+  file,
+  notebookId,
+  requestOptions,
+}: CloudNotebookLookup): Promise<FoundNotebook | undefined> {
+  const localId = localNotebookId(file, notebookId, fnName)
+  const notebookName = notebookNameFor(file, localId)
+  // findNotebook reads an empty name as "any notebook of the project".
+  if (!notebookName) {
+    return undefined
+  }
+  return findNotebook(baseUrl, token, { projectName: file.project.name, notebookName, unique: true }, requestOptions)
+}
+
+async function rethrowWithScheduleCount(
+  error: unknown,
+  { baseUrl, token, requestOptions }: Pick<CloudNotebookLookup, 'baseUrl' | 'token' | 'requestOptions'>,
+  notebookId: string
+): Promise<never> {
+  if (errorStatusCode(error) !== 409 || (error instanceof Error && error.message === 'Project is suspended')) {
+    throw error
+  }
+  const schedules = await listSchedules(baseUrl, token, notebookId, requestOptions).catch(() => [])
+  if (schedules.length < 2) {
+    throw error
+  }
+  throw new MultipleSchedulesError(error instanceof Error ? error.message : String(error), notebookId, schedules.length)
 }
 
 /** Read the public status-code contract without depending on a cross-bundle class identity. */
