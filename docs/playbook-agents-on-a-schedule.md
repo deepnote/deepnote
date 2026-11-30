@@ -118,7 +118,7 @@ List the projects in my Deepnote workspace and find every notebook that is sched
 
 **Deepnote access:** view access to the projects to check, which is enough to list schedules. In a large workspace, name the projects or folder to check instead of the whole workspace.
 
-A paused schedule stops running without failing, so nothing notifies you about it. Deepnote pauses a schedule when its owner loses access to the project or when runs fail repeatedly, and `list_schedules` reports which of the two it was.
+A paused schedule stops running without failing, so the Slack channel or email recipients who get its run notifications hear nothing more. Deepnote pauses a schedule when its owner loses access to the project or when runs fail repeatedly, and `list_schedules` reports which of the two it was. Deepnote emails the schedule's owner about the pause, and for lost access the workspace admins too unless the project is private, but nobody else who relies on the report.
 
 ### 4. One notebook, every region
 
