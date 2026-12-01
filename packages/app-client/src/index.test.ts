@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type * as z from 'zod/mini'
-import type { components, operations } from '../../../openapi-types/deepnote-cloud-api.generated'
+import type { components, operations } from './deepnote-cloud-api'
 import type {
   DeepnoteAppData,
   DeepnoteAppDataSchema,
