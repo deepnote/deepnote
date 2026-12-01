@@ -71,8 +71,7 @@ interface ProducerSnapshotBlock {
 const producerBlock: ProducerSnapshotBlock = { id: 'b3', type: 'code', outputs: [], metadata: {}, outputHead: null }
 const _blockFromInterface: DeepnoteSnapshotBlock = producerBlock
 
-// Compile-only: `pnpm typecheck` fails when a schema or the run request stops matching the OpenAPI types generated
-// in `packages/cloud-mock`. Refresh those with `pnpm --filter @deepnote/cloud-mock generate:api-types`.
+// Compile-only: `pnpm typecheck` fails when a schema or the run request stops matching the generated OpenAPI types.
 type Check<T extends true> = T
 type JsonBody<Part> = Part extends { content: { 'application/json': infer Body } } ? Body : never
 type KnownKeys<T> = keyof { [K in keyof T as string extends K ? never : number extends K ? never : K]: true }
