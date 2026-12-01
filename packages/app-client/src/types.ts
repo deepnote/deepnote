@@ -1,3 +1,27 @@
+import type * as z from 'zod/mini'
+
+import type {
+  DeepnoteAppDataSchema,
+  DeepnoteCreateRunResponseSchema,
+  DeepnoteDataframeColumnSchema,
+  DeepnoteDataframePageSchema,
+  DeepnoteErrorResponseSchema,
+  DeepnoteInputSchema,
+  DeepnoteNotebookResponseSchema,
+  DeepnoteRunResponseSchema,
+  DeepnoteRunSchema,
+  DeepnoteSnapshotBlockSchema,
+} from './schemas'
+
+// The schemas keep undeclared fields at runtime; the public types list only the declared ones.
+type Declared<T> = T extends readonly (infer Item)[]
+  ? Declared<Item>[]
+  : T extends object
+    ? keyof { [K in keyof T as string extends K ? never : K]: 0 } extends never
+      ? T
+      : { [K in keyof T as string extends K ? never : number extends K ? never : K]: Declared<T[K]> }
+    : T
+
 export type DeepnoteInputValue = string | boolean | string[]
 type DeepnoteRunPhase = 'executing' | 'storing-result'
 
@@ -10,47 +34,18 @@ export interface DeepnoteAuth {
   notebookId: string | null
 }
 
-export interface DeepnoteInput {
-  blockId: string
-  name: string
-  type: string
-  value?: unknown
-  label?: string
-  min?: number
-  max?: number
-  step?: number
-  options?: string[]
-  multiple?: boolean
-}
+export type DeepnoteInput = Declared<z.output<typeof DeepnoteInputSchema>>
 
-export interface DeepnoteSnapshotBlock {
-  id: string
-  type: string
-  outputs: Array<{ data?: Record<string, unknown>; [key: string]: unknown }>
-  metadata: Record<string, unknown>
-}
+export type DeepnoteSnapshotBlock = Declared<z.output<typeof DeepnoteSnapshotBlockSchema>>
 
-export interface DeepnoteRun {
-  runId: string
-  notebookId: string
-  status: string
-  snapshotStatus?: 'pending' | 'available' | 'unavailable'
-  snapshotBlocks?: DeepnoteSnapshotBlock[] | null
-  error?: string | null
-  createdAt: string
-  completedAt?: string | null
-}
+export type DeepnoteRun = Declared<z.output<typeof DeepnoteRunSchema>>
 
 export interface DeepnoteRunOptions {
   onProgress: (run: DeepnoteRun, phase: DeepnoteRunPhase) => void
   timeoutMs: number
 }
 
-export interface DeepnoteAppData {
-  appData: Record<string, unknown>
-  agentBlockSummary: string | null
-  runCreatedAt: string
-}
+export type DeepnoteAppData = Declared<z.output<typeof DeepnoteAppDataSchema>>
 
 export interface DeepnoteRunResult {
   run: DeepnoteRun
@@ -63,22 +58,9 @@ export interface DeepnoteNotebook {
   run: (inputs: Record<string, DeepnoteInputValue>, options?: Partial<DeepnoteRunOptions>) => Promise<DeepnoteRunResult>
 }
 
-export interface DeepnoteDataframeColumn {
-  name: string
-  type: string
-  timezone: string | null
-}
+export type DeepnoteDataframeColumn = Declared<z.output<typeof DeepnoteDataframeColumnSchema>>
 
-export interface DeepnoteDataframePage {
-  referenceId: string
-  rowCount: number
-  columnCount: number
-  pageIndex: number
-  pageSize: number
-  pageCount: number
-  columns: DeepnoteDataframeColumn[]
-  rows: unknown[][]
-}
+export type DeepnoteDataframePage = Declared<z.output<typeof DeepnoteDataframePageSchema>>
 
 export interface DeepnoteDataframePageOptions {
   pageIndex: number
@@ -95,9 +77,7 @@ export interface DeepnoteConnectOptions {
 }
 
 /** The body of `GET /v2/notebooks/{notebookId}`. */
-export interface DeepnoteNotebookResponse {
-  notebook: { inputs?: DeepnoteInput[] }
-}
+export type DeepnoteNotebookResponse = Declared<z.output<typeof DeepnoteNotebookResponseSchema>>
 
 /** The request body of `POST /v2/runs`. */
 export interface DeepnoteCreateRunRequest {
@@ -107,16 +87,10 @@ export interface DeepnoteCreateRunRequest {
 }
 
 /** The response body of `POST /v2/runs`. */
-export interface DeepnoteCreateRunResponse {
-  runId: string
-}
+export type DeepnoteCreateRunResponse = z.output<typeof DeepnoteCreateRunResponseSchema>
 
 /** The body of `GET /v2/runs/{runId}`. */
-export interface DeepnoteRunResponse {
-  run: DeepnoteRun
-}
+export type DeepnoteRunResponse = Declared<z.output<typeof DeepnoteRunResponseSchema>>
 
 /** The body of any non-2xx answer from the `/v2` API. */
-export interface DeepnoteErrorResponse {
-  message: string
-}
+export type DeepnoteErrorResponse = z.output<typeof DeepnoteErrorResponseSchema>

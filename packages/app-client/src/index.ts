@@ -26,6 +26,18 @@ export {
   STATIC_FILES_APP_PREVIEW_WIDTH,
   STATIC_FILES_APP_READY_MESSAGE,
 } from './protocol'
+export {
+  DeepnoteAppDataSchema,
+  DeepnoteCreateRunResponseSchema,
+  DeepnoteDataframeColumnSchema,
+  DeepnoteDataframePageSchema,
+  DeepnoteErrorResponseSchema,
+  DeepnoteInputSchema,
+  DeepnoteNotebookResponseSchema,
+  DeepnoteRunResponseSchema,
+  DeepnoteRunSchema,
+  DeepnoteSnapshotBlockSchema,
+} from './schemas'
 export type {
   DeepnoteAppData,
   DeepnoteClient,

@@ -48,11 +48,12 @@ const sales = await client.dataframe("sales", { pageSize: 50 });
 `'executing'` or `'storing-result'`, and `options.timeoutMs`, which defaults to 20 minutes. Past
 `timeoutMs` the call rejects with `Run <runId> did not finish in time.` and the run is not stopped.
 
-`result(schema?)` returns the first `application/json` output of the run, or the first whose
-`schema` field equals `schema`, and `null` when there is none.
+`result(schema?)` returns the first `application/json` output of the run that is an object, or the
+first whose `schema` field equals `schema`, and `null` when there is none.
 
 A non-2xx API response rejects the call with an `Error` whose message is the response's `message`,
-or `Request failed with status <status>`.
+or `Request failed with status <status>`. A 2xx response whose body doesn't match its schema rejects
+it with `Deepnote returned an unexpected response for <path>.`
 
 ## Node entry
 
@@ -81,6 +82,12 @@ const reply = {
 | `DeepnoteShellMessage`                                                                                                              | The messages the shell posts to the client: `DeepnoteTokenResponseMessage`, `DeepnotePreviewRequestMessage`, `DeepnotePickStartMessage` and `DeepnotePickStopMessage`. |
 | `DeepnoteNotebookResponse`, `DeepnoteCreateRunRequest`, `DeepnoteCreateRunResponse`, `DeepnoteRunResponse`, `DeepnoteErrorResponse` | The bodies of the client's `/v2` requests and of their answers. The app-data and dataframe routes answer with `DeepnoteAppData` and `DeepnoteDataframePage`.           |
 
+The client validates each `/v2` body with a zod/mini schema, also exported: `DeepnoteNotebookResponseSchema`,
+`DeepnoteAppDataSchema`, `DeepnoteCreateRunResponseSchema`, `DeepnoteRunResponseSchema`,
+`DeepnoteDataframePageSchema` and `DeepnoteErrorResponseSchema`, and `DeepnoteInputSchema`,
+`DeepnoteRunSchema`, `DeepnoteSnapshotBlockSchema` and `DeepnoteDataframeColumnSchema` for the objects
+in them. Each body's type is its schema's output.
+
 The page API's types are exported too: `DeepnoteClient`, `DeepnoteConnectOptions`,
 `DeepnoteNotebook`, `DeepnoteInput`, `DeepnoteInputValue`, `DeepnoteRun`, `DeepnoteRunOptions`,
 `DeepnoteRunResult`, `DeepnoteSnapshotBlock`, `DeepnoteAppData`, `DeepnoteDataframePage`,
@@ -95,5 +102,5 @@ The page API's types are exported too: `DeepnoteClient`, `DeepnoteConnectOptions
 
 ## License
 
-Apache-2.0. `dist/v1.iife.js` bundles modern-screenshot 4.7.0 (MIT), whose license notice heads the
-file.
+Apache-2.0. `dist/v1.iife.js` bundles modern-screenshot 4.7.0 (MIT) and zod (MIT), whose license
+notices head the file.

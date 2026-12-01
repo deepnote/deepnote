@@ -100,8 +100,13 @@ describe('static-files-app-client', () => {
       runPoll('running'),
       runPoll('success'),
       runPoll('success', [
-        { outputs: [{ data: { 'application/json': { schema: 'other/v1' } } }] },
-        { outputs: [{ data: { 'application/json': { schema: 'app/v1', answer: 42 } } }] },
+        { id: 'b1', type: 'code', metadata: {}, outputs: [{ data: { 'application/json': { schema: 'other/v1' } } }] },
+        {
+          id: 'b2',
+          type: 'code',
+          metadata: {},
+          outputs: [{ data: { 'application/json': { schema: 'app/v1', answer: 42 } } }],
+        },
       ]),
     ]
     fetchMock.mockImplementation((url, init) => {
@@ -220,13 +225,12 @@ describe('static-files-app-client', () => {
     expect(window.postMessage).toHaveBeenCalledTimes(1)
   })
 
-  it('fails with the status when the error body is not JSON', async () => {
+  it.each([
+    ['is not JSON', { ok: false, status: 502, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }],
+    ['has no string message', jsonResponse(502, { message: 42 })],
+  ])('fails with the status when the error body %s', async (_case, response) => {
     answerHandshake(tokenReply(900))
-    fetchMock.mockResolvedValueOnce({
-      ok: false,
-      status: 502,
-      json: () => Promise.reject(new SyntaxError('Unexpected token <')),
-    } as unknown as Response)
+    fetchMock.mockResolvedValueOnce(response as unknown as Response)
 
     const refused = window.Deepnote.connect()
       .notebook('nb-1')
@@ -235,6 +239,95 @@ describe('static-files-app-client', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(await refused).toEqual(new Error('Request failed with status 502'))
+  })
+
+  it('fails when the API answers with a body the client cannot read', async () => {
+    answerHandshake(tokenReply(900))
+    fetchMock.mockResolvedValueOnce(jsonResponse(202, { status: 'pending', createdAt: 't' }))
+
+    const refused = window.Deepnote.connect()
+      .notebook('nb-1')
+      .run({})
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await refused).toEqual(new Error('Deepnote returned an unexpected response for /v2/runs.'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects with the read error when a successful response body cannot be read', async () => {
+    answerHandshake(tokenReply(900))
+    const timeout = new DOMException('The operation timed out.', 'TimeoutError')
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject(timeout),
+    } as unknown as Response)
+
+    const refused = window.Deepnote.connect()
+      .notebook('nb-1')
+      .inputs()
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await refused).toBe(timeout)
+  })
+
+  it('finishes a run whose snapshot status this client does not know', async () => {
+    answerHandshake(tokenReply(900))
+    fetchMock.mockImplementation((url, init) =>
+      Promise.resolve(
+        url.endsWith('/v2/runs') && init?.method === 'POST'
+          ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
+          : jsonResponse(200, { run: { ...runPoll('success', []).run, snapshotStatus: 'expired' } })
+      )
+    )
+
+    const runPromise = window.Deepnote.connect().notebook('nb-1').run({})
+    await vi.advanceTimersByTimeAsync(0)
+    const { run } = await runPromise
+
+    expect(run).toEqual(expect.objectContaining({ runId: 'run-1', status: 'success', snapshotStatus: undefined }))
+  })
+
+  it('passes fields the schemas do not declare through to the page', async () => {
+    answerHandshake(tokenReply(900))
+    const block = { id: 'b1', type: 'code', metadata: {}, outputs: [], outputHead: null }
+    fetchMock.mockImplementation((url, init) =>
+      Promise.resolve(
+        url.endsWith('/v2/runs') && init?.method === 'POST'
+          ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
+          : jsonResponse(200, { run: { ...runPoll('success', [block]).run, snapshotDownloadUrl: null } })
+      )
+    )
+
+    const runPromise = window.Deepnote.connect().notebook('nb-1').run({})
+    await vi.advanceTimersByTimeAsync(0)
+    const { run } = await runPromise
+
+    expect(run).toEqual(expect.objectContaining({ snapshotDownloadUrl: null, snapshotBlocks: [block] }))
+  })
+
+  it("takes the run's result only from JSON outputs that are objects", async () => {
+    answerHandshake(tokenReply(900))
+    const outputs = [
+      { output_type: 'stream', name: 'stdout', text: 'done\n' },
+      { output_type: 'execute_result', data: { 'application/json': [1, 2] } },
+      { output_type: 'display_data', data: { 'application/json': { schema: 'app/v1', answer: 42 } } },
+    ]
+    fetchMock.mockImplementation((url, init) =>
+      Promise.resolve(
+        url.endsWith('/v2/runs') && init?.method === 'POST'
+          ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
+          : jsonResponse(200, runPoll('success', [{ id: 'b1', type: 'code', metadata: {}, outputs }]))
+      )
+    )
+
+    const runPromise = window.Deepnote.connect().notebook('nb-1').run({})
+    await vi.advanceTimersByTimeAsync(0)
+    const { result } = await runPromise
+
+    expect(result()).toEqual({ schema: 'app/v1', answer: 42 })
   })
 
   it('reduces the shell-supplied API origin to an origin', async () => {

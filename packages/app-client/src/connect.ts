@@ -1,19 +1,26 @@
+import * as z from 'zod/mini'
+
 import { getRetryAfterDelayFromResponse } from './retry-after'
+import {
+  DeepnoteAppDataSchema,
+  DeepnoteCreateRunResponseSchema,
+  DeepnoteDataframePageSchema,
+  DeepnoteErrorResponseSchema,
+  DeepnoteNotebookResponseSchema,
+  DeepnoteRunResponseSchema,
+} from './schemas'
 import { createTokenProvider } from './token-handshake'
 import type {
   DeepnoteAppData,
   DeepnoteClient,
   DeepnoteConnectOptions,
   DeepnoteCreateRunRequest,
-  DeepnoteCreateRunResponse,
   DeepnoteDataframePage,
   DeepnoteDataframePageOptions,
   DeepnoteInput,
   DeepnoteInputValue,
-  DeepnoteNotebookResponse,
   DeepnoteRun,
   DeepnoteRunOptions,
-  DeepnoteRunResponse,
   DeepnoteRunResult,
 } from './types'
 
@@ -29,10 +36,13 @@ const DEFAULT_RETRY_AFTER_MS = 1_000
 // (Retry-After up to a minute); only the first is worth holding a page read for.
 const MAX_BUSY_RETRY_AFTER_MS = 5_000
 
+const JsonOutputSchema = z.object({ data: z.object({ 'application/json': z.record(z.string(), z.unknown()) }) })
+
 function extractJsonResult(run: DeepnoteRun, schema?: string): Record<string, unknown> | null {
   for (const block of run.snapshotBlocks ?? []) {
     for (const output of block.outputs) {
-      const payload = output.data?.['application/json'] as Record<string, unknown> | undefined
+      const parsed = JsonOutputSchema.safeParse(output)
+      const payload = parsed.success ? parsed.data.data['application/json'] : null
       if (payload && (!schema || payload.schema === schema)) {
         return payload
       }
@@ -48,7 +58,7 @@ async function sleep(ms: number) {
 export function connect(options: Partial<DeepnoteConnectOptions> = {}): DeepnoteClient {
   const { ensureAuth, invalidateAuth } = createTokenProvider(options)
 
-  async function api<T>(path: string, init?: RequestInit, busyRetries = 0): Promise<T> {
+  async function api<T>(path: string, schema: z.ZodMiniType<T>, init?: RequestInit, busyRetries = 0): Promise<T> {
     const { token, apiOrigin } = await ensureAuth()
     const response = await fetch(apiOrigin + path, {
       ...init,
@@ -61,7 +71,7 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
         : null
     if (busyWaitMs !== null && busyWaitMs <= MAX_BUSY_RETRY_AFTER_MS) {
       await sleep(busyWaitMs)
-      return api(path, init, busyRetries - 1)
+      return api(path, schema, init, busyRetries - 1)
     }
     if (!response.ok) {
       // Only expiry is worth a new token: the API answers 401 for that, and 403 only when the
@@ -70,20 +80,25 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
       if (response.status === 401) {
         invalidateAuth()
       }
-      const body: unknown = await response.json().catch(() => null)
-      const message = typeof body === 'object' && body !== null && 'message' in body ? body.message : null
-      throw new Error(message ? String(message) : `Request failed with status ${response.status}`)
+      const error = DeepnoteErrorResponseSchema.safeParse(await response.json().catch(() => null))
+      throw new Error(
+        error.success && error.data.message ? error.data.message : `Request failed with status ${response.status}`
+      )
     }
-    return response.json()
+    const body = schema.safeParse(await response.json())
+    if (!body.success) {
+      throw new Error(`Deepnote returned an unexpected response for ${path}.`)
+    }
+    return body.data
   }
 
   async function getInputs(notebookId: string): Promise<DeepnoteInput[]> {
-    const { notebook } = await api<DeepnoteNotebookResponse>(`/v2/notebooks/${notebookId}`)
+    const { notebook } = await api(`/v2/notebooks/${notebookId}`, DeepnoteNotebookResponseSchema)
     return notebook.inputs ?? []
   }
 
   async function getAppData(notebookId: string): Promise<DeepnoteAppData> {
-    return api<DeepnoteAppData>(`/v2/notebooks/${notebookId}/app-data`)
+    return api(`/v2/notebooks/${notebookId}/app-data`, DeepnoteAppDataSchema)
   }
 
   async function run(
@@ -92,7 +107,7 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
     runOptions: Partial<DeepnoteRunOptions> = {}
   ): Promise<DeepnoteRunResult> {
     // Viewers' runs must not alter the project's files.
-    const started = await api<DeepnoteCreateRunResponse>('/v2/runs', {
+    const started = await api('/v2/runs', DeepnoteCreateRunResponseSchema, {
       method: 'POST',
       body: JSON.stringify({
         notebookId,
@@ -103,7 +118,7 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
     const deadline = Date.now() + (runOptions.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS)
     let resultWaitPolls = 0
     for (;;) {
-      const { run: current } = await api<DeepnoteRunResponse>(`/v2/runs/${started.runId}`)
+      const { run: current } = await api(`/v2/runs/${started.runId}`, DeepnoteRunResponseSchema)
       if (current.status === 'success' && current.snapshotStatus === 'unavailable') {
         throw new Error(
           'The notebook finished, but Deepnote could not save its results. Check run history and try again.'
@@ -159,7 +174,7 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
     }
     const search = query.toString()
     const path = `/v2/projects/${projectId}/dataframes/${encodeURIComponent(name)}`
-    return api<DeepnoteDataframePage>(search ? `${path}?${search}` : path, undefined, MAX_BUSY_RETRIES)
+    return api(search ? `${path}?${search}` : path, DeepnoteDataframePageSchema, undefined, MAX_BUSY_RETRIES)
   }
 
   return {
