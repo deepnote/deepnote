@@ -1,7 +1,5 @@
 import { postToParent, shellOrigin } from './error-reporting'
 import {
-  type DeepnoteTokenResponseMessage,
-  readFields,
   STATIC_FILES_API_TOKEN_EMBEDDED_HEADER,
   STATIC_FILES_API_TOKEN_PATH,
   STATIC_FILES_API_TOKEN_REQUEST_MESSAGE,
@@ -17,13 +15,17 @@ export interface TokenProvider {
   invalidateAuth: () => void
 }
 
-function parseTokenReply(data: unknown): DeepnoteAuth | null {
-  const reply = readFields<DeepnoteTokenResponseMessage>(data)
+function parseTokenReply(reply: unknown): DeepnoteAuth | null {
   if (
-    !reply ||
+    typeof reply !== 'object' ||
+    reply === null ||
+    !('type' in reply) ||
     reply.type !== STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE ||
+    !('token' in reply) ||
     typeof reply.token !== 'string' ||
+    !('apiOrigin' in reply) ||
     typeof reply.apiOrigin !== 'string' ||
+    !('expiresAtSeconds' in reply) ||
     typeof reply.expiresAtSeconds !== 'number' ||
     !Number.isFinite(reply.expiresAtSeconds)
   ) {
@@ -39,8 +41,8 @@ function parseTokenReply(data: unknown): DeepnoteAuth | null {
       token: reply.token,
       apiOrigin: url.origin,
       expiresAtMs: reply.expiresAtSeconds * 1000,
-      projectId: typeof reply.projectId === 'string' ? reply.projectId : null,
-      notebookId: typeof reply.notebookId === 'string' ? reply.notebookId : null,
+      projectId: 'projectId' in reply && typeof reply.projectId === 'string' ? reply.projectId : null,
+      notebookId: 'notebookId' in reply && typeof reply.notebookId === 'string' ? reply.notebookId : null,
     }
   } catch {
     return null

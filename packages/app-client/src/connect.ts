@@ -1,4 +1,3 @@
-import { readFields } from './protocol'
 import { getRetryAfterDelayFromResponse } from './retry-after'
 import { createTokenProvider } from './token-handshake'
 import type {
@@ -9,7 +8,6 @@ import type {
   DeepnoteCreateRunResponse,
   DeepnoteDataframePage,
   DeepnoteDataframePageOptions,
-  DeepnoteErrorResponse,
   DeepnoteInput,
   DeepnoteInputValue,
   DeepnoteNotebookResponse,
@@ -72,8 +70,9 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
       if (response.status === 401) {
         invalidateAuth()
       }
-      const body = readFields<DeepnoteErrorResponse>(await response.json().catch(() => null))
-      throw new Error(body?.message ? String(body.message) : `Request failed with status ${response.status}`)
+      const body: unknown = await response.json().catch(() => null)
+      const message = typeof body === 'object' && body !== null && 'message' in body ? body.message : null
+      throw new Error(message ? String(message) : `Request failed with status ${response.status}`)
     }
     return response.json()
   }

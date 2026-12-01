@@ -91,13 +91,9 @@ export type DeepnoteShellMessage =
   | DeepnotePickStartMessage
   | DeepnotePickStopMessage
 
-export function readFields<T>(data: unknown): { [K in keyof T]?: unknown } | null {
-  return typeof data === 'object' && data !== null ? data : null
-}
-
 export function isShellMessage<
   M extends (DeepnotePreviewRequestMessage | DeepnotePickStartMessage | DeepnotePickStopMessage) &
     Record<Exclude<keyof M, 'type'>, never>,
 >(data: unknown, type: M['type']): data is M {
-  return readFields<M>(data)?.type === type
+  return typeof data === 'object' && data !== null && 'type' in data && data.type === type
 }

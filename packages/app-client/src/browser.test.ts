@@ -220,6 +220,23 @@ describe('static-files-app-client', () => {
     expect(window.postMessage).toHaveBeenCalledTimes(1)
   })
 
+  it('fails with the status when the error body is not JSON', async () => {
+    answerHandshake(tokenReply(900))
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 502,
+      json: () => Promise.reject(new SyntaxError('Unexpected token <')),
+    } as unknown as Response)
+
+    const refused = window.Deepnote.connect()
+      .notebook('nb-1')
+      .inputs()
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await refused).toEqual(new Error('Request failed with status 502'))
+  })
+
   it('reduces the shell-supplied API origin to an origin', async () => {
     answerHandshake({ ...tokenReply(900), apiOrigin: `${API_ORIGIN}/` })
     fetchMock.mockResolvedValue(inputsResponse)
