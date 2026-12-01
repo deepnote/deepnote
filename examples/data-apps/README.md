@@ -1,6 +1,6 @@
 # Data app examples
 
-Three [data app projects](https://deepnote.com/docs/data-app-projects) built on public data. Each folder is one project: a notebook that downloads and prepares the data, and a hand-written page in `_deepnote_static/` that shows it.
+Three [data app projects](https://deepnote.com/docs/data-apps) built on public data. Each folder is one project: a notebook that downloads and prepares the data, and a hand-written page in `_deepnote_static/` that shows it.
 
 The data isn't in this repo. Each notebook downloads its own data on the first run and caches it in the project, so later runs are fast.
 

@@ -11,12 +11,12 @@ This playbook shows how to build that tool from a notebook and run it safely for
 
 ## What you'll combine
 
-| Feature                                      | Role in this playbook                                   |
-| -------------------------------------------- | ------------------------------------------------------- |
-| [Data app projects](/docs/data-app-projects) | The tool people open, built by Deepnote Agent           |
-| [Input blocks](/docs/input-blocks)           | The controls people use                                 |
-| [Team permissions](/docs/team-permissions)   | Who can use the tool and who can change it              |
-| Per-user OAuth integrations                  | Each person sees only the data their own account allows |
+| Feature                                    | Role in this playbook                                   |
+| ------------------------------------------ | ------------------------------------------------------- |
+| [Data app projects](/docs/data-apps)       | The tool people open, built by Deepnote Agent           |
+| [Input blocks](/docs/input-blocks)         | The controls people use                                 |
+| [Team permissions](/docs/team-permissions) | Who can use the tool and who can change it              |
+| Per-user OAuth integrations                | Each person sees only the data their own account allows |
 
 ## Build the tool
 
@@ -107,4 +107,4 @@ app's page runs that notebook with the account manager's choices.
 ## Related
 
 - [Choosing how to build an app](/docs/playbook-choosing-an-app-type)
-- [Data app projects](/docs/data-app-projects)
+- [Data apps](/docs/data-apps)
