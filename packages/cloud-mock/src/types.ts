@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { components } from './deepnote-cloud-api.generated'
+import type { components } from '../../../openapi-types/deepnote-cloud-api.generated'
 
 export type Schemas = components['schemas']
 

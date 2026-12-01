@@ -1,5 +1,5 @@
 import { type ZodError, z } from 'zod'
-import type { components, operations } from './deepnote-cloud-api.generated'
+import type { components, operations } from '../../../openapi-types/deepnote-cloud-api.generated'
 import { HttpError } from './http'
 
 const BooleanQueryParamSchema = z.enum(['true', 'false']).transform(value => value === 'true')

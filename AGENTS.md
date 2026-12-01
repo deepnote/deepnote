@@ -207,6 +207,7 @@ Always run these checks before considering work complete:
 - Tests: Co-located with source as `*.test.ts`
 - Test fixtures: `test-fixtures/` (shared across all packages)
 - Cross-package test helpers: `test-helpers/` at the repository root (imported by relative path, not published)
+- Deepnote Cloud API types generated from its OpenAPI document: `openapi-types/` at the repository root (imported by relative path, regenerated with `pnpm --filter @deepnote/cloud-mock generate:api-types`)
 - Types: Define inline or in separate `types.ts` files
 - Build output: `packages/*/dist/` (gitignored)
 
