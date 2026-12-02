@@ -3,6 +3,6 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["tsdown.config.ts", "src"],
+  "include": ["src"],
   "exclude": ["node_modules", "dist"]
 }
