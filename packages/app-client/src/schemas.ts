@@ -106,3 +106,9 @@ export const DeepnotePickStartMessageSchema = z.object({ type: z.literal(STATIC_
 
 /** The shell's `STATIC_FILES_APP_PICK_STOP_MESSAGE`. */
 export const DeepnotePickStopMessageSchema = z.object({ type: z.literal(STATIC_FILES_APP_PICK_STOP_MESSAGE) })
+
+/** The shell's element-picking messages. */
+export const DeepnoteElementPickingMessageSchema = z.discriminatedUnion('type', [
+  DeepnotePickStartMessageSchema,
+  DeepnotePickStopMessageSchema,
+])

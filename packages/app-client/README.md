@@ -91,8 +91,9 @@ in them. Each body's type is its schema's output.
 
 It checks the token reply and the shell's messages the same way, with `DeepnoteTokenReplySchema`,
 `DeepnoteTokenResponseMessageSchema`, `DeepnotePreviewRequestMessageSchema`,
-`DeepnotePickStartMessageSchema` and `DeepnotePickStopMessageSchema`. Their outputs are
-`DeepnoteTokenReply` and the shell's message types.
+`DeepnotePickStartMessageSchema`, `DeepnotePickStopMessageSchema` and
+`DeepnoteElementPickingMessageSchema`. Their outputs are `DeepnoteTokenReply` and the shell's
+message types.
 
 The page API's types are exported too: `DeepnoteClient`, `DeepnoteConnectOptions`,
 `DeepnoteNotebook`, `DeepnoteInput`, `DeepnoteInputValue`, `DeepnoteRun`, `DeepnoteRunOptions`,

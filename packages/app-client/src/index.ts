@@ -31,6 +31,7 @@ export {
   DeepnoteCreateRunResponseSchema,
   DeepnoteDataframeColumnSchema,
   DeepnoteDataframePageSchema,
+  DeepnoteElementPickingMessageSchema,
   DeepnoteErrorResponseSchema,
   DeepnoteInputSchema,
   DeepnoteNotebookResponseSchema,
