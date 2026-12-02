@@ -37,7 +37,7 @@ function answerHandshake(reply: Record<string, unknown>, options: Partial<{ sour
         0
       )
     }
-  }) as typeof window.postMessage
+  }) satisfies typeof window.postMessage
 }
 
 const tokenReply = (secondsUntilExpiry: number) => ({
