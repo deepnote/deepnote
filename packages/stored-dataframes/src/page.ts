@@ -4,9 +4,8 @@ import type { ArrowPageColumn, DataframeColumn, DataframeRow } from './json-valu
 import type { Manifest } from './manifest'
 import type { DataframePageRequest } from './page-request'
 
-/** One page of a stored frame, as the dataframe page endpoint answers it. */
 export interface DataframePage {
-  /** Names the frame file, so a client can tell that a re-run replaced the frame between two pages. */
+  /** Names the frame file, so two pages' `referenceId`s differ when a re-run replaced the frame between them. */
   referenceId: string
   rowCount: number
   columnCount: number
@@ -36,7 +35,7 @@ export interface DataframePagePlan {
 }
 
 /**
- * Plans the page `request` asks for. Expects a request that `dataframePageRequestSchema` or `dataframePageQuerySchema`
+ * Plans the page `request` asks for. Expects a request that `dataframePageRequestSchema` or `dataframePageParamsSchema`
  * accepted. An empty frame has one empty page. Throws `DataframePageRequestError` when `pageIndex` is past the last
  * page.
  */

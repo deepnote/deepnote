@@ -116,7 +116,7 @@ describe('planDataframePage', () => {
       1,
       'pageIndex 1 is out of range: the dataframe has 1 page(s) of 10 rows.',
     ],
-  ])('refuses %s as a bad request', (_, manifest, pageIndex, message) => {
+  ])('refuses %s', (_, manifest, pageIndex, message) => {
     const plan = () => planDataframePage(manifest, { pageIndex, pageSize: 10 })
 
     expect(plan).toThrow(DataframePageRequestError)

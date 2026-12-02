@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dataframePageQuerySchema, dataframePageRequestSchema } from './page-request'
+import { dataframePageParamsSchema, dataframePageRequestSchema } from './page-request'
 
 function refusedPaths(request: { pageIndex: number; pageSize: number }) {
   return dataframePageRequestSchema.safeParse(request).error?.issues.map(issue => issue.path)
@@ -23,13 +23,13 @@ describe('dataframePageRequestSchema', () => {
   })
 })
 
-describe('dataframePageQuerySchema', () => {
-  it('defaults an empty query to the first page of 10 rows', () => {
-    expect(dataframePageQuerySchema.parse({})).toStrictEqual({ pageIndex: 0, pageSize: 10 })
+describe('dataframePageParamsSchema', () => {
+  it('defaults absent parameters to the first page of 10 rows', () => {
+    expect(dataframePageParamsSchema.parse({})).toStrictEqual({ pageIndex: 0, pageSize: 10 })
   })
 
   it('reads parameters given as strings as numbers', () => {
-    expect(dataframePageQuerySchema.parse({ pageIndex: '2', pageSize: '50' })).toStrictEqual({
+    expect(dataframePageParamsSchema.parse({ pageIndex: '2', pageSize: '50' })).toStrictEqual({
       pageIndex: 2,
       pageSize: 50,
     })
@@ -39,14 +39,14 @@ describe('dataframePageQuerySchema', () => {
     ['1', 1],
     ['1000', 1000],
   ])('accepts pageIndex 0 with pageSize %s', (pageSize, parsed) => {
-    expect(dataframePageQuerySchema.parse({ pageIndex: '0', pageSize })).toStrictEqual({
+    expect(dataframePageParamsSchema.parse({ pageIndex: '0', pageSize })).toStrictEqual({
       pageIndex: 0,
       pageSize: parsed,
     })
   })
 
   it('refuses a key other than pageIndex and pageSize', () => {
-    expect(dataframePageQuerySchema.safeParse({ pageIndex: '0', sortBy: 'name' }).error?.issues).toMatchObject([
+    expect(dataframePageParamsSchema.safeParse({ pageIndex: '0', sortBy: 'name' }).error?.issues).toMatchObject([
       { code: 'unrecognized_keys', keys: ['sortBy'], path: [] },
     ])
   })
@@ -57,7 +57,7 @@ describe('dataframePageQuerySchema', () => {
     [{ pageSize: '0' }, 'too_small', 'pageSize'],
     [{ pageSize: '1.5' }, 'invalid_type', 'pageSize'],
     [{ pageSize: '1001' }, 'too_big', 'pageSize'],
-  ])('refuses the query %j', (query, code, parameter) => {
-    expect(dataframePageQuerySchema.safeParse(query).error?.issues).toMatchObject([{ code, path: [parameter] }])
+  ])('refuses %j', (params, code, parameter) => {
+    expect(dataframePageParamsSchema.safeParse(params).error?.issues).toMatchObject([{ code, path: [parameter] }])
   })
 })

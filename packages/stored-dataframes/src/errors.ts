@@ -2,36 +2,26 @@ import type { DataType } from 'apache-arrow'
 
 export const DATAFRAME_NOT_FOUND_MESSAGE = 'Dataframe not found'
 
-export type DataframePageErrorStatus = 400 | 404 | 422
-
-/** An error a dataframe page request answers with `status`; see `dataframePageErrorResponse`. */
-export abstract class DataframePageError extends Error {
-  abstract readonly status: DataframePageErrorStatus
-}
+/** Base class of the errors that say why a page cannot be read. */
+export abstract class DataframePageError extends Error {}
 
 export class DataframeNotFoundError extends DataframePageError {
-  readonly status = 404
-
   constructor() {
     super(DATAFRAME_NOT_FOUND_MESSAGE)
   }
 }
 
 export class DataframePageRequestError extends DataframePageError {
-  readonly status = 400
-
   constructor(message: string) {
     super(message)
   }
 }
 
 /**
- * The stored frame or its manifest is not a valid frame. Answered as a missing frame, so the response never carries
- * `message`. Consumers add their own reasons through the constructor or a subclass.
+ * The stored frame or its manifest is not a valid frame. Consumers add their own reasons through the constructor or a
+ * subclass.
  */
 export class InvalidArrowFileError extends DataframePageError {
-  readonly status = 404
-
   constructor(
     readonly reason: string,
     message: string,
@@ -85,12 +75,10 @@ export class InvalidArrowFileError extends DataframePageError {
 }
 
 /**
- * The frame is valid, but the server cannot serve it or the requested page. Consumers add their own reasons through the
+ * The frame is valid, but it or the requested page cannot be served. Consumers add their own reasons through the
  * constructor or a subclass.
  */
 export class UnservablePageError extends DataframePageError {
-  readonly status = 422
-
   constructor(
     readonly reason: string,
     message: string
@@ -127,13 +115,4 @@ export class UnsupportedArrowTypeError extends UnservablePageError {
       `The dataframe has a struct with two fields of the same name, ${String(type)}.`
     )
   }
-}
-
-/** The HTTP status and JSON body that answer `error`. An `InvalidArrowFileError` never exposes its message. */
-export function dataframePageErrorResponse(error: DataframePageError): {
-  status: DataframePageErrorStatus
-  body: { message: string }
-} {
-  const message = error instanceof InvalidArrowFileError ? DATAFRAME_NOT_FOUND_MESSAGE : error.message
-  return { status: error.status, body: { message } }
 }

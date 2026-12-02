@@ -1,9 +1,9 @@
 # @deepnote/stored-dataframes
 
-Node.js library for serving one page of a dataframe that deepnote-toolkit's `store_dataframe(df, name)`
+Node.js library for reading one page of a dataframe that deepnote-toolkit's `store_dataframe(df, name)`
 stored, as JSON. It holds the storage layout, the manifest format, the page parameters and page
-planning, the error-to-HTTP-status mapping, and the Arrow-to-JSON value encoder. It does no file
-I/O: the caller reads the manifest, and reads the frame file with apache-arrow.
+planning, the errors a page read throws, and the Arrow-to-JSON value encoder. It does no file I/O:
+the caller reads the manifest, and reads the frame file with apache-arrow.
 
 This package is Node-only. It uses `Buffer`, `node:assert` and `node:timers/promises`, so do not
 import it from browser bundles. It ships ESM and CJS builds and runs on Node.js 22.14.0 or later.
@@ -58,9 +58,9 @@ The frame file is in the Arrow IPC file format, with one record batch per `batch
 
 ## Usage
 
-Answer a request for one page of the named frame `name` stored under `storageRoot`. `query` is the
-request's query string as an object; the result is the HTTP status and JSON body. An lz4-compressed
-frame is answered with 422 through `UnservablePageError.lz4Compressed()`.
+Read one page of the named frame `name` stored under `storageRoot`. `params` holds the page
+parameters as received, which `dataframePageParamsSchema` parses. [Errors](#errors) lists what it throws.
+An lz4-compressed frame throws `UnservablePageError.lz4Compressed()`.
 
 ```ts
 import { open, readFile } from "node:fs/promises";
@@ -76,11 +76,9 @@ import {
   type DataframePage,
   type DataframePageRequest,
   DataframeNotFoundError,
-  DataframePageError,
   DataframePageRequestError,
   dataframeDirectory,
-  dataframePageErrorResponse,
-  dataframePageQuerySchema,
+  dataframePageParamsSchema,
   describeColumns,
   encodeRows,
   InvalidArrowFileError,
@@ -100,26 +98,18 @@ compressionRegistry.set(CompressionType.LZ4_FRAME, {
   },
 });
 
-export async function answerDataframePage(
+export async function readDataframePage(
   storageRoot: string,
   name: string,
-  query: unknown,
-): Promise<{ status: number; body: DataframePage | { message: string } }> {
-  try {
-    const request = dataframePageQuerySchema.safeParse(query);
-    if (!request.success) {
-      throw new DataframePageRequestError(
-        request.error.issues.map((issue) => issue.message).join("; "),
-      );
-    }
-    const page = await readPage(storageRoot, name, request.data);
-    return { status: 200, body: page };
-  } catch (error) {
-    if (error instanceof DataframePageError) {
-      return dataframePageErrorResponse(error);
-    }
-    throw error;
+  params: unknown,
+): Promise<DataframePage> {
+  const request = dataframePageParamsSchema.safeParse(params);
+  if (!request.success) {
+    throw new DataframePageRequestError(
+      request.error.issues.map((issue) => issue.message).join("; "),
+    );
   }
+  return readPage(storageRoot, name, request.data);
 }
 
 async function readPage(
@@ -210,10 +200,10 @@ Contracts beyond one line are documented on the exported symbols.
 | `parseManifest(text)`                                      | The `Manifest` in `text`, or `null` when `text` is not JSON or not a valid manifest. Never throws.                                                                                                                                                                    |
 | `manifestSchema`                                           | Zod schema that validates the manifest JSON and transforms it into a `Manifest`.                                                                                                                                                                                      |
 | `Manifest`                                                 | Type: `{ file, referenceId, rows, batchRows }`.                                                                                                                                                                                                                       |
-| `dataframePageQuerySchema`                                 | Zod schema for the page parameters of an HTTP query: `pageIndex` (integer ≥ 0, default `0`) and `pageSize` (integer 1–1000, default `10`), coerced from strings. Any other key is rejected.                                                                           |
+| `dataframePageParamsSchema`                                | Zod schema that parses page parameters into a `DataframePageRequest`, converting each value with `Number()`: `pageIndex` (integer ≥ 0, default `0`) and `pageSize` (integer 1–1000, default `10`). Any other key is rejected.                                         |
 | `dataframePageRequestSchema`, `DataframePageRequest`       | Zod schema and type of a page request given as numbers, with both parameters required.                                                                                                                                                                                |
-| `MAX_DATAFRAME_PAGE_SIZE`, `DEFAULT_DATAFRAME_PAGE_SIZE`   | `1000` and `10`.                                                                                                                                                                                                                                                      |
-| `planDataframePage(manifest, request)`                     | Returns the `DataframePagePlan` for a request that `dataframePageQuerySchema` or `dataframePageRequestSchema` accepted. Throws `DataframePageRequestError` when `pageIndex` is past the last page.                                                                    |
+| `MAX_DATAFRAME_PAGE_SIZE`                                  | `1000`.                                                                                                                                                                                                                                                               |
+| `planDataframePage(manifest, request)`                     | Returns the `DataframePagePlan` for a request that `dataframePageParamsSchema` or `dataframePageRequestSchema` accepted. Throws `DataframePageRequestError` when `pageIndex` is past the last page.                                                                   |
 | `DataframePagePlan`                                        | Type: `{ pageCount, rows, batches }`, where `rows` is the page's row count and `batches` the `PageBatch` entries it takes rows from, in file order.                                                                                                                   |
 | `PageBatch`                                                | Type: `{ index, rows, beginInBatch, endInBatch }`: the record batch index, the batch's full row count, and the page's rows in it, `[beginInBatch, endInBatch)`.                                                                                                       |
 | `slicePageColumns(schema, batches, pageBatches)`           | Joins the page's rows of `batches`, the record batches `pageBatches` lists, in its order, into one `ArrowPageColumn` per field of `schema`. Pass the reader's schema, not `batch.schema`. Throws `InvalidArrowFileError` when the batches do not match `pageBatches`. |
@@ -221,30 +211,25 @@ Contracts beyond one line are documented on the exported symbols.
 | `encodeRows(columns, rowCount, hooks?)`                    | Encodes `rowCount` rows of `columns`, which `describeColumns` must accept, as `DataframeRow` values, yielding to the event loop as it goes.                                                                                                                           |
 | `EncodeRowsHooks`                                          | Type: `{ chargeJsonBytes?, chargeValues? }`, the caller's budget for the rows' JSON bytes and values, charged before each allocation. A hook refuses a page by throwing, normally an `UnservablePageError`.                                                           |
 | `ArrowPageColumn`                                          | Type: `{ field, vector }`, one column of a page.                                                                                                                                                                                                                      |
-| `DataframePage`                                            | Type: the page response body, with the keys `referenceId`, `rowCount`, `columnCount`, `pageIndex`, `pageSize`, `pageCount`, `columns` and `rows`, in that order.                                                                                                      |
+| `DataframePage`                                            | Type: one page of a frame, with the keys `referenceId`, `rowCount`, `columnCount`, `pageIndex`, `pageSize`, `pageCount`, `columns` and `rows`, in that order.                                                                                                         |
 | `DataframeColumn`                                          | Type: `{ name, type, timezone }`, an entry of a page's `columns`.                                                                                                                                                                                                     |
 | `DATAFRAME_COLUMN_TYPES`, `DataframeColumnType`            | The values of `DataframeColumn.type`.                                                                                                                                                                                                                                 |
 | `DataframeRow`, `JsonValue`                                | Types: a row holds one JSON value per column, in column order.                                                                                                                                                                                                        |
-| `dataframePageErrorResponse(error)`                        | The `{ status, body: { message } }` that answers a `DataframePageError`; see [Errors](#errors).                                                                                                                                                                       |
-| `DataframePageError`, `DataframePageErrorStatus`           | Abstract base class of the errors below, with the `status` (`400`, `404` or `422`) that answers it.                                                                                                                                                                   |
+| `DataframePageError`                                       | Abstract base class of the errors below.                                                                                                                                                                                                                              |
 | `DataframeNotFoundError`                                   | The frame does not exist.                                                                                                                                                                                                                                             |
 | `DATAFRAME_NOT_FOUND_MESSAGE`                              | `'Dataframe not found'`.                                                                                                                                                                                                                                              |
 | `DataframePageRequestError`                                | The page request is invalid.                                                                                                                                                                                                                                          |
-| `InvalidArrowFileError`                                    | The manifest or the frame file is not a valid frame. `reason` names the check; static factories build this package's reasons, and the public constructor or a subclass adds others.                                                                                   |
+| `InvalidArrowFileError`                                    | The manifest or the frame file is not a valid frame. `reason` names the check; static factories build this package's reasons, and the public constructor or a subclass adds others. Its message can include apache-arrow's error text.                                |
 | `UnservablePageError`                                      | The frame or the page cannot be served. `reason`, factories and constructor as for `InvalidArrowFileError`.                                                                                                                                                           |
 | `UnsupportedArrowTypeError`                                | An `UnservablePageError` for a column type `encodeRows` cannot encode.                                                                                                                                                                                                |
 
 ## Errors
 
-`dataframePageErrorResponse` answers each `DataframePageError` with its `status` and a body of
-`{ "message": <message> }`:
+An error that says why a page cannot be read is an instance of one of the four `DataframePageError`
+subclasses in the [API reference](#api-reference): `DataframePageRequestError`,
+`DataframeNotFoundError`, `InvalidArrowFileError` or `UnservablePageError`. The package never
+throws `DataframeNotFoundError`; the caller throws it, as the example does for a missing or invalid
+manifest and a missing frame file.
 
-| Error                                                                           | Status | `message`                                        |
-| ------------------------------------------------------------------------------- | ------ | ------------------------------------------------ |
-| `DataframePageRequestError`                                                     | 400    | The error's message                              |
-| `DataframeNotFoundError`                                                        | 404    | `Dataframe not found`                            |
-| `InvalidArrowFileError` and its subclasses                                      | 404    | `Dataframe not found`, never the error's message |
-| `UnservablePageError` and its subclasses, including `UnsupportedArrowTypeError` | 422    | The error's message                              |
-
-`dataframePageErrorResponse` takes only a `DataframePageError`. Any other error, such as a failed
-file read or a hook's own error that `encodeRows` passes through, is the caller's to handle.
+`encodeRows` rejects with any other error a hook throws, unchanged. The caller's own file reads and
+apache-arrow calls can throw errors of other classes too.

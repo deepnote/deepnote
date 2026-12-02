@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   DataframeNotFoundError,
   DataframePageError,
-  DataframePageRequestError,
-  dataframePageErrorResponse,
   InvalidArrowFileError,
   UnservablePageError,
   UnsupportedArrowTypeError,
@@ -22,39 +20,7 @@ class PageTooLargeError extends UnservablePageError {
   }
 }
 
-describe('dataframePageErrorResponse', () => {
-  it.each([
-    ['DataframeNotFoundError', new DataframeNotFoundError(), 404, 'Dataframe not found'],
-    ['InvalidArrowFileError', InvalidArrowFileError.batchMissingColumn(2), 404, 'Dataframe not found'],
-    ['an InvalidArrowFileError subclass', ForgedFooterError.forgedFooter(), 404, 'Dataframe not found'],
-    [
-      'DataframePageRequestError',
-      new DataframePageRequestError('pageIndex 3 is out of range'),
-      400,
-      'pageIndex 3 is out of range',
-    ],
-    [
-      'UnservablePageError',
-      UnservablePageError.lz4Compressed(),
-      422,
-      'The stored dataframe is compressed with lz4, which the server cannot decode.',
-    ],
-    [
-      'UnsupportedArrowTypeError',
-      UnsupportedArrowTypeError.unsupportedColumnType(new Utf8()),
-      422,
-      'The dataframe has an unsupported column type Utf8.',
-    ],
-    [
-      'an UnservablePageError subclass',
-      PageTooLargeError.pageTooLarge(),
-      422,
-      'The page takes more than 8 MiB of JSON.',
-    ],
-  ])('answers %s', (_, error, status, message) => {
-    expect(dataframePageErrorResponse(error)).toStrictEqual({ status, body: { message } })
-  })
-
+describe('consumer subclasses', () => {
   it('keeps the reason of an error a consumer defines', () => {
     const forgedFooter = ForgedFooterError.forgedFooter()
     const pageTooLarge = PageTooLargeError.pageTooLarge()
@@ -66,27 +32,59 @@ describe('dataframePageErrorResponse', () => {
   })
 })
 
+describe('DataframeNotFoundError', () => {
+  it('says the dataframe was not found', () => {
+    expect(new DataframeNotFoundError().message).toBe('Dataframe not found')
+  })
+})
+
 describe('error factories', () => {
-  it.each<[string, InvalidArrowFileError | UnservablePageError, string, string]>([
+  it.each<
+    [
+      string,
+      InvalidArrowFileError | UnservablePageError,
+      typeof InvalidArrowFileError | typeof UnservablePageError,
+      string,
+      string,
+    ]
+  >([
     [
       'InvalidArrowFileError.batchCountMismatch',
       InvalidArrowFileError.batchCountMismatch({ listed: 3, held: 2 }),
+      InvalidArrowFileError,
       'batch_count_mismatch',
       "The manifest's batch_rows lists 3 batches but the frame holds 2",
     ],
     [
       'InvalidArrowFileError.undecodable',
       InvalidArrowFileError.undecodable('the footer is truncated'),
+      InvalidArrowFileError,
       'undecodable',
       'Frame could not be decoded: the footer is truncated',
     ],
     [
       'UnservablePageError.lz4Compressed',
       UnservablePageError.lz4Compressed(),
+      UnservablePageError,
       'lz4_compressed',
       'The stored dataframe is compressed with lz4, which the server cannot decode.',
     ],
-  ])('%s gives its reason and message', (_, error, reason, message) => {
+    [
+      'UnservablePageError.dateOutOfRange',
+      UnservablePageError.dateOutOfRange(),
+      UnservablePageError,
+      'date_out_of_range',
+      'The page holds a date or timestamp outside the years 0 to 9999, which the server cannot format.',
+    ],
+    [
+      'UnsupportedArrowTypeError.unsupportedColumnType',
+      UnsupportedArrowTypeError.unsupportedColumnType(new Utf8()),
+      UnservablePageError,
+      'unsupported_column_type',
+      'The dataframe has an unsupported column type Utf8.',
+    ],
+  ])('%s gives its error class, reason and message', (_, error, errorClass, reason, message) => {
+    expect(error).toBeInstanceOf(errorClass)
     expect(error).toMatchObject({ reason, message })
   })
 })
