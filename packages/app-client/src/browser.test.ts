@@ -14,9 +14,13 @@ const API_ORIGIN = 'https://api.deepnote.test'
 const SHELL_ORIGIN = 'https://deepnote.test'
 const POLL_INTERVAL_MS = 2_000
 const HANDSHAKE_TIMEOUT_MS = 8_000
+const ORIGIN_TOKEN_TIMEOUT_MS = 30_000
 
 const jsonResponse = (status: number, body: unknown) =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+
+const stallUntilAborted = <T>(signal?: AbortSignal | null) =>
+  new Promise<T>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
 
 const UNREACHABLE_MESSAGE =
   'Could not reach Deepnote. Open the app from its Deepnote link and make sure API access is allowed for this app.'
@@ -78,6 +82,12 @@ describe('static-files-app-client', () => {
     const script = document.createElement('script')
     script.src = `${SHELL_ORIGIN}/static/app-client/v1.js`
     Object.defineProperty(document, 'currentScript', { value: script, configurable: true })
+    // AbortSignal.timeout runs on a timer that the fake clock doesn't control.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController()
+      setTimeout(() => controller.abort(), ms)
+      return controller.signal
+    })
     await import('./browser')
   })
 
@@ -182,16 +192,64 @@ describe('static-files-app-client', () => {
       expect(fetchMock).toHaveBeenNthCalledWith(1, STATIC_FILES_API_TOKEN_PATH, {
         method: 'POST',
         headers: { [STATIC_FILES_API_TOKEN_EMBEDDED_HEADER]: '1' },
+        signal: expect.any(AbortSignal),
       })
       expect(fetchMock).toHaveBeenNthCalledWith(3, STATIC_FILES_API_TOKEN_PATH, {
         method: 'POST',
         headers: { authorization: 'Bearer viewer-token', [STATIC_FILES_API_TOKEN_EMBEDDED_HEADER]: '1' },
+        signal: expect.any(AbortSignal),
       })
     } finally {
       Reflect.deleteProperty(window.location, 'ancestorOrigins')
       parent.mockRestore()
       shellWindow.remove()
     }
+  })
+
+  it.each([
+    ['its response', (signal?: AbortSignal | null) => stallUntilAborted<Response>(signal)],
+    [
+      'its body',
+      (signal?: AbortSignal | null) =>
+        Promise.resolve({ status: 200, json: () => stallUntilAborted(signal) } as Response),
+    ],
+  ])('stops waiting for an app origin that stalls on %s and asks the shell', async (_case, stall) => {
+    window.postMessage = vi.fn() as typeof window.postMessage
+    window.fetch = ((url: string, init?: RequestInit) =>
+      url === STATIC_FILES_API_TOKEN_PATH ? stall(init?.signal) : fetchMock(url, init)) as typeof window.fetch
+    const onAuthExpired = vi.fn()
+
+    const settled = window.Deepnote.connect({ onAuthExpired })
+      .notebook('nb-1')
+      .inputs()
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(ORIGIN_TOKEN_TIMEOUT_MS - 1)
+    expect(window.postMessage).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(window.postMessage).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
+
+    expect(await settled).toEqual(new Error(UNREACHABLE_MESSAGE))
+    expect(onAuthExpired).toHaveBeenCalledTimes(1)
+  })
+
+  it('renews through the app origin once the timeout of the first token request has passed', async () => {
+    window.postMessage = vi.fn() as typeof window.postMessage
+    window.fetch = ((url: string, init?: RequestInit) =>
+      url !== STATIC_FILES_API_TOKEN_PATH
+        ? fetchMock(url, init)
+        : init?.signal?.aborted
+          ? Promise.reject(init.signal.reason)
+          : Promise.resolve(jsonResponse(200, tokenReply(30)))) as typeof window.fetch
+    fetchMock.mockResolvedValue(inputsResponse)
+    const notebook = window.Deepnote.connect().notebook('nb-1')
+    await notebook.inputs()
+    await vi.advanceTimersByTimeAsync(ORIGIN_TOKEN_TIMEOUT_MS)
+
+    const renewed = notebook.inputs().catch(error => error)
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
+
+    expect(await renewed).toEqual([{ blockId: 'i1', name: 'region', type: 'input-text', value: 'emea' }])
   })
 
   it('re-handshakes after the API reports the token expired', async () => {

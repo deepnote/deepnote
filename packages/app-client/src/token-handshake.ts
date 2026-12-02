@@ -9,6 +9,8 @@ import { DeepnoteTokenResponseMessageSchema } from './schemas'
 import type { DeepnoteAuth, DeepnoteConnectOptions } from './types'
 
 const HANDSHAKE_TIMEOUT_MS = 8_000
+// Longer than the shell's: an embedded app has no other token source, and a failed handshake is kept until reload.
+const ORIGIN_TOKEN_TIMEOUT_MS = 30_000
 const TOKEN_RENEWAL_MARGIN_MS = 60_000
 
 export interface TokenProvider {
@@ -55,6 +57,7 @@ export function createTokenProvider(options: Partial<DeepnoteConnectOptions>): T
           ...(auth ? { authorization: `Bearer ${auth.token}` } : {}),
           ...(originOptions.isEmbedded ? { [STATIC_FILES_API_TOKEN_EMBEDDED_HEADER]: '1' } : {}),
         },
+        signal: AbortSignal.timeout(ORIGIN_TOKEN_TIMEOUT_MS),
       })
       return response.status === 200
         ? parseTokenReply({ ...(await response.json()), type: STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE })
