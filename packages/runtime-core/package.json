@@ -46,7 +46,7 @@
     "@lumino/signaling": "^2.1.6",
     "ai": "^7.0.133",
     "tcp-port-used": "^1.0.3",
-    "ws": "^8.21.3",
+    "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
