@@ -1,5 +1,12 @@
 import * as z from 'zod/mini'
 
+import {
+  STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE,
+  STATIC_FILES_APP_PICK_START_MESSAGE,
+  STATIC_FILES_APP_PICK_STOP_MESSAGE,
+  STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE,
+} from './protocol'
+
 export const DeepnoteInputSchema = z.looseObject({
   blockId: z.string(),
   name: z.string(),
@@ -70,3 +77,32 @@ export const DeepnoteRunResponseSchema = z.object({ run: DeepnoteRunSchema })
 
 /** The body of any non-2xx answer from the `/v2` API. */
 export const DeepnoteErrorResponseSchema = z.object({ message: z.string() })
+
+/**
+ * The 200 body of `POST /__deepnote/api-token`, and the shell's token reply without `type`. A missing or malformed
+ * `projectId` or `notebookId` parses as `null`.
+ */
+export const DeepnoteTokenReplySchema = z.object({
+  token: z.string(),
+  apiOrigin: z.string(),
+  expiresAtSeconds: z.number(),
+  // Older shells and token routes omit these, and a bad ID should fail only the calls that need it, not the handshake.
+  projectId: z.catch(z.nullable(z.string()), null),
+  notebookId: z.catch(z.nullable(z.string()), null),
+})
+
+/** The shell's `STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE`, which answers a token request. */
+export const DeepnoteTokenResponseMessageSchema = z.extend(DeepnoteTokenReplySchema, {
+  type: z.literal(STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE),
+})
+
+/** The shell's `STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE`. */
+export const DeepnotePreviewRequestMessageSchema = z.object({
+  type: z.literal(STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE),
+})
+
+/** The shell's `STATIC_FILES_APP_PICK_START_MESSAGE`. */
+export const DeepnotePickStartMessageSchema = z.object({ type: z.literal(STATIC_FILES_APP_PICK_START_MESSAGE) })
+
+/** The shell's `STATIC_FILES_APP_PICK_STOP_MESSAGE`. */
+export const DeepnotePickStopMessageSchema = z.object({ type: z.literal(STATIC_FILES_APP_PICK_STOP_MESSAGE) })

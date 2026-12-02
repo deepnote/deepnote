@@ -34,9 +34,14 @@ export {
   DeepnoteErrorResponseSchema,
   DeepnoteInputSchema,
   DeepnoteNotebookResponseSchema,
+  DeepnotePickStartMessageSchema,
+  DeepnotePickStopMessageSchema,
+  DeepnotePreviewRequestMessageSchema,
   DeepnoteRunResponseSchema,
   DeepnoteRunSchema,
   DeepnoteSnapshotBlockSchema,
+  DeepnoteTokenReplySchema,
+  DeepnoteTokenResponseMessageSchema,
 } from './schemas'
 export type {
   DeepnoteAppData,

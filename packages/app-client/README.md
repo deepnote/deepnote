@@ -13,8 +13,8 @@ Data app pages load the client with:
 The client treats the origin it was loaded from as the shell's: it posts messages to the parent
 window only at that origin, and accepts token replies and element-picking messages only from it.
 
-The package's main entry provides the constants and types for servers and shells that talk to the
-client. It ships ESM and CJS builds and imports no DOM code, so it loads in Node.
+The package's main entry provides the constants, types and zod/mini schemas for servers and shells
+that talk to the client. It ships ESM and CJS builds and imports no DOM code, so it loads in Node.
 
 ## Installation
 
@@ -87,6 +87,11 @@ The client validates each `/v2` body with a zod/mini schema, also exported: `Dee
 `DeepnoteDataframePageSchema` and `DeepnoteErrorResponseSchema`, and `DeepnoteInputSchema`,
 `DeepnoteRunSchema`, `DeepnoteSnapshotBlockSchema` and `DeepnoteDataframeColumnSchema` for the objects
 in them. Each body's type is its schema's output.
+
+It checks the token reply and the shell's messages the same way, with `DeepnoteTokenReplySchema`,
+`DeepnoteTokenResponseMessageSchema`, `DeepnotePreviewRequestMessageSchema`,
+`DeepnotePickStartMessageSchema` and `DeepnotePickStopMessageSchema`. Their outputs are
+`DeepnoteTokenReply` and the shell's message types.
 
 The page API's types are exported too: `DeepnoteClient`, `DeepnoteConnectOptions`,
 `DeepnoteNotebook`, `DeepnoteInput`, `DeepnoteInputValue`, `DeepnoteRun`, `DeepnoteRunOptions`,

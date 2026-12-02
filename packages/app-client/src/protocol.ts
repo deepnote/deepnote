@@ -1,3 +1,13 @@
+import type * as z from 'zod/mini'
+
+import type {
+  DeepnotePickStartMessageSchema,
+  DeepnotePickStopMessageSchema,
+  DeepnotePreviewRequestMessageSchema,
+  DeepnoteTokenReplySchema,
+  DeepnoteTokenResponseMessageSchema,
+} from './schemas'
+
 // A static app page asks the shell for a short-lived public API bearer token so
 // in-page JavaScript can run the project's notebooks.
 export const STATIC_FILES_API_TOKEN_REQUEST_MESSAGE = 'deepnote-static-files-api-token-request'
@@ -26,16 +36,10 @@ export const STATIC_FILES_APP_PICK_STOP_MESSAGE = 'deepnote-static-files-app-pic
 export const STATIC_FILES_APP_PICK_MESSAGE = 'deepnote-static-files-app-pick'
 
 /** The 200 body of `POST /__deepnote/api-token`, and the shell's token reply without `type`. */
-export interface DeepnoteTokenReply {
-  token: string
-  apiOrigin: string
-  expiresAtSeconds: number
-  projectId: string | null
-  notebookId: string | null
-}
+export type DeepnoteTokenReply = z.output<typeof DeepnoteTokenReplySchema>
 
 /** The shell's `STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE`, which answers a token request. */
-export type DeepnoteTokenResponseMessage = DeepnoteTokenReply & { type: typeof STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE }
+export type DeepnoteTokenResponseMessage = z.output<typeof DeepnoteTokenResponseMessageSchema>
 
 /** The client's `STATIC_FILES_API_TOKEN_REQUEST_MESSAGE`, which asks the shell for an API token. */
 export interface DeepnoteTokenRequestMessage {
@@ -70,19 +74,13 @@ export type DeepnoteClientMessage =
   | DeepnoteAppPickMessage
 
 /** The shell's `STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE`; the reply is posted on `ports[0]` as a PNG `Blob`, or `null`. */
-export interface DeepnotePreviewRequestMessage {
-  type: typeof STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE
-}
+export type DeepnotePreviewRequestMessage = z.output<typeof DeepnotePreviewRequestMessageSchema>
 
 /** The shell's `STATIC_FILES_APP_PICK_START_MESSAGE`, which starts element picking. */
-export interface DeepnotePickStartMessage {
-  type: typeof STATIC_FILES_APP_PICK_START_MESSAGE
-}
+export type DeepnotePickStartMessage = z.output<typeof DeepnotePickStartMessageSchema>
 
 /** The shell's `STATIC_FILES_APP_PICK_STOP_MESSAGE`, which stops element picking. */
-export interface DeepnotePickStopMessage {
-  type: typeof STATIC_FILES_APP_PICK_STOP_MESSAGE
-}
+export type DeepnotePickStopMessage = z.output<typeof DeepnotePickStopMessageSchema>
 
 /** Every message the shell posts to the client. */
 export type DeepnoteShellMessage =
@@ -90,10 +88,3 @@ export type DeepnoteShellMessage =
   | DeepnotePreviewRequestMessage
   | DeepnotePickStartMessage
   | DeepnotePickStopMessage
-
-export function isShellMessage<
-  M extends (DeepnotePreviewRequestMessage | DeepnotePickStartMessage | DeepnotePickStopMessage) &
-    Record<Exclude<keyof M, 'type'>, never>,
->(data: unknown, type: M['type']): data is M {
-  return typeof data === 'object' && data !== null && 'type' in data && data.type === type
-}

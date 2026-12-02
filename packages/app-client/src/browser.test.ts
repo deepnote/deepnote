@@ -7,6 +7,7 @@ import {
   STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE,
   STATIC_FILES_APP_PICK_MESSAGE,
   STATIC_FILES_APP_PICK_START_MESSAGE,
+  STATIC_FILES_APP_PICK_STOP_MESSAGE,
 } from './protocol'
 
 const API_ORIGIN = 'https://api.deepnote.test'
@@ -368,14 +369,17 @@ describe('static-files-app-client', () => {
     )
   })
 
-  it('asks for a notebook ID when the page names none and the app has no notebook of its own', async () => {
-    answerHandshake(tokenReply(900))
+  it.each([
+    ['the app has no notebook of its own', tokenReply(900)],
+    ['the Deepnote page sends an app notebook ID that is not a string', { ...tokenReply(900), notebookId: 42 }],
+  ])('asks for a notebook ID when the page names none and %s', async (_case, reply) => {
+    answerHandshake(reply)
 
     const settled = window.Deepnote.connect()
       .notebook()
       .appData()
       .catch(error => error)
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
     expect(await settled).toEqual(
       new Error('This app has no notebook of its own. Pass the notebook ID to Deepnote.connect().notebook().')
@@ -399,20 +403,23 @@ describe('static-files-app-client', () => {
     }
   )
 
-  it('ignores a malformed reply, reports the unanswered handshake once and fails later calls at once', async () => {
-    answerHandshake({ ...tokenReply(900), expiresAtSeconds: undefined })
-    const onAuthExpired = vi.fn()
-    const notebook = window.Deepnote.connect({ onAuthExpired }).notebook('nb-1')
+  it.each([undefined, Number.POSITIVE_INFINITY])(
+    'ignores a reply whose expiry is %s, reports the unanswered handshake once and fails later calls at once',
+    async expiresAtSeconds => {
+      answerHandshake({ ...tokenReply(900), expiresAtSeconds })
+      const onAuthExpired = vi.fn()
+      const notebook = window.Deepnote.connect({ onAuthExpired }).notebook('nb-1')
 
-    const settled = notebook.inputs().catch(error => error)
-    await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
+      const settled = notebook.inputs().catch(error => error)
+      await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
-    expect(await settled).toEqual(new Error(UNREACHABLE_MESSAGE))
-    expect(await notebook.inputs().catch(error => error)).toEqual(new Error(UNREACHABLE_MESSAGE))
-    expect(window.postMessage).toHaveBeenCalledTimes(1)
-    expect(onAuthExpired).toHaveBeenCalledTimes(1)
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
+      expect(await settled).toEqual(new Error(UNREACHABLE_MESSAGE))
+      expect(await notebook.inputs().catch(error => error)).toEqual(new Error(UNREACHABLE_MESSAGE))
+      expect(window.postMessage).toHaveBeenCalledTimes(1)
+      expect(onAuthExpired).toHaveBeenCalledTimes(1)
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
 
   it('ignores a well-formed reply that does not come from the parent window', async () => {
     const iframe = document.createElement('iframe')
@@ -513,6 +520,25 @@ describe('static-files-app-client', () => {
       SHELL_ORIGIN
     )
     expect(handleAppClick).not.toHaveBeenCalled()
+  })
+
+  it('stops picking and clears the highlight when the shell says so', () => {
+    window.postMessage = vi.fn() as typeof window.postMessage
+    const button = document.createElement('button')
+    const handleAppClick = vi.fn()
+    button.addEventListener('click', handleAppClick)
+    document.body.replaceChildren(button)
+    const fromShell = (type: string) =>
+      window.dispatchEvent(new MessageEvent('message', { data: { type }, origin: SHELL_ORIGIN, source: window }))
+
+    fromShell(STATIC_FILES_APP_PICK_START_MESSAGE)
+    button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    fromShell(STATIC_FILES_APP_PICK_STOP_MESSAGE)
+    button.click()
+
+    expect(button.hasAttribute('style')).toBe(false)
+    expect(handleAppClick).toHaveBeenCalledTimes(1)
+    expect(window.postMessage).not.toHaveBeenCalled()
   })
 
   it('ignores a pick start that does not come from the parent window', () => {
@@ -655,13 +681,16 @@ describe('static-files-app-client', () => {
       expect(await pagePromise).toEqual(dataframePage)
     })
 
-    it('asks for a reload, without calling the API, when the Deepnote page names no project', async () => {
-      answerHandshake(tokenReply(900))
+    it.each([
+      ['names no project', tokenReply(900)],
+      ['sends a project ID that is not a string', { ...tokenReply(900), projectId: 42 }],
+    ])('asks for a reload, without calling the API, when the Deepnote page %s', async (_case, reply) => {
+      answerHandshake(reply)
 
       const settled = window.Deepnote.connect()
         .dataframe('customers')
         .catch(error => error)
-      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
       expect(await settled).toEqual(new Error('Reload the page to read dataframes.'))
       expect(fetchMock).not.toHaveBeenCalled()

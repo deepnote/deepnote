@@ -1,12 +1,6 @@
 import { postToParent, shellOrigin } from './error-reporting'
-import {
-  type DeepnotePickStartMessage,
-  type DeepnotePickStopMessage,
-  isShellMessage,
-  STATIC_FILES_APP_PICK_MESSAGE,
-  STATIC_FILES_APP_PICK_START_MESSAGE,
-  STATIC_FILES_APP_PICK_STOP_MESSAGE,
-} from './protocol'
+import { STATIC_FILES_APP_PICK_MESSAGE } from './protocol'
+import { DeepnotePickStartMessageSchema, DeepnotePickStopMessageSchema } from './schemas'
 
 const BLOCKED_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup'] as const
 
@@ -95,11 +89,11 @@ export function listenForElementPicking() {
       return
     }
 
-    if (isShellMessage<DeepnotePickStartMessage>(event.data, STATIC_FILES_APP_PICK_START_MESSAGE)) {
+    if (DeepnotePickStartMessageSchema.safeParse(event.data).success) {
       startPicking()
       return
     }
-    if (isShellMessage<DeepnotePickStopMessage>(event.data, STATIC_FILES_APP_PICK_STOP_MESSAGE)) {
+    if (DeepnotePickStopMessageSchema.safeParse(event.data).success) {
       stopPicking()
       highlight(null)
     }

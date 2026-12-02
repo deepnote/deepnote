@@ -1,10 +1,6 @@
 import { domToBlob } from 'modern-screenshot'
-import {
-  type DeepnotePreviewRequestMessage,
-  isShellMessage,
-  STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE,
-  STATIC_FILES_APP_PREVIEW_WIDTH,
-} from './protocol'
+import { STATIC_FILES_APP_PREVIEW_WIDTH } from './protocol'
+import { DeepnotePreviewRequestMessageSchema } from './schemas'
 
 const PREVIEW_ASPECT_RATIO = 16 / 10
 
@@ -40,10 +36,7 @@ export function answerPreviewRequests() {
   }
 
   window.addEventListener('message', async (event: MessageEvent<unknown>) => {
-    if (
-      event.source !== window.parent ||
-      !isShellMessage<DeepnotePreviewRequestMessage>(event.data, STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE)
-    ) {
+    if (event.source !== window.parent || !DeepnotePreviewRequestMessageSchema.safeParse(event.data).success) {
       return
     }
 
