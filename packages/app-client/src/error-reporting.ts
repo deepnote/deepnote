@@ -7,7 +7,7 @@ import {
 } from './protocol'
 
 // The Deepnote app serves this script, so its URL names the shell's origin. Any site can embed a public
-// app, and only the shell may hear from the page or drive its element picker.
+// app, and only the shell may exchange messages with the page.
 const script = document.currentScript
 export const shellOrigin = script instanceof HTMLScriptElement && script.src ? new URL(script.src).origin : null
 

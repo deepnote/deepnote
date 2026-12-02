@@ -11,7 +11,8 @@ Data app pages load the client with:
 
 `@deepnote/app-client/v1` is the browser script that defines `window.Deepnote` (`dist/v1.iife.js`).
 The client treats the origin it was loaded from as the shell's: it posts messages to the parent
-window only at that origin, and accepts token replies and element-picking messages only from it.
+window only at that origin, and accepts token replies, preview requests and element-picking messages
+only from it.
 
 The package's main entry provides the constants, types and zod/mini schemas for servers and shells
 that talk to the client. It ships ESM and CJS builds and imports no DOM code, so it loads in Node.

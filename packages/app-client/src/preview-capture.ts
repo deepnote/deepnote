@@ -1,4 +1,5 @@
 import { domToBlob } from 'modern-screenshot'
+import { shellOrigin } from './error-reporting'
 import { STATIC_FILES_APP_PREVIEW_WIDTH } from './protocol'
 import { DeepnotePreviewRequestMessageSchema } from './schemas'
 
@@ -36,7 +37,11 @@ export function answerPreviewRequests() {
   }
 
   window.addEventListener('message', async (event: MessageEvent<unknown>) => {
-    if (event.source !== window.parent || !DeepnotePreviewRequestMessageSchema.safeParse(event.data).success) {
+    if (
+      event.source !== window.parent ||
+      event.origin !== shellOrigin ||
+      !DeepnotePreviewRequestMessageSchema.safeParse(event.data).success
+    ) {
       return
     }
 
