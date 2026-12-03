@@ -13,10 +13,10 @@ The Deepnote identity integration gives SQL blocks the email and user groups of 
 
 ## Connecting Deepnote identity
 
-Deepnote identity is available on the Team and Enterprise plans, including the Team trial. Workspace admins create the integration. Project admins and editors can then connect it to other projects:
+Deepnote identity is available on the Team and Enterprise plans, including the Team trial. Workspace admins create the integration. Project admins and editors can then connect it to a project:
 
-1. Open the **Settings** panel from the top-right of your project. Under **Integrations**, click **+**, then **Add a new integration**.
-2. Select **Deepnote identity** and create the integration.
+1. Open the **Settings** panel from the top-right of your project. Under **Integrations**, click **+**.
+2. Select **Deepnote identity** under **Connect existing integration**. If your workspace doesn't have it yet, a workspace admin selects it under **Add new integration** and creates it.
 3. In the **Keep outputs private?** dialog, click **Connect and keep outputs private**.
 
 Connecting Deepnote identity turns on [private outputs](/docs/private-outputs), so everyone, app viewers included, runs the project on their own machine and sees only their own results. The page reloads after you connect it.
@@ -79,6 +79,7 @@ To give people the app and nothing else:
 
 1. Click **Share** and add the viewers, or their groups, with **App user** access. App users can use the app, but can't open the notebook.
 2. Set the project's workspace access to **No access**. Otherwise every workspace member can open the project, including new members who join through [domain invites](/docs/team-permissions#domain-invites).
+3. For a [legacy block app](/docs/data-apps#legacy-block-apps), set **Sharing** in **App settings** to **Same as this project**. With **Anyone with a link** or **Public**, any signed-in person with the link can open it.
 
 Anyone with **Edit** access to the project can change the conditions and run their own queries, so they can read every row the data integration can reach. Give **Edit** access only to the app's authors.
 
