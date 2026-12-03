@@ -1,7 +1,7 @@
 ---
 title: Private outputs
 description: Run a project privately so each person's results, variables and input values stay their own, while code and files stay shared.
-noIndex: true
+noIndex: false
 noContent: false
 ---
 
