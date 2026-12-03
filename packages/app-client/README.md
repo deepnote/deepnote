@@ -49,8 +49,8 @@ const sales = await client.dataframe("sales", { pageSize: 50 });
 `'executing'` or `'storing-result'`, and `options.timeoutMs`, which defaults to 20 minutes. Past
 `timeoutMs` a run that has not ended rejects the call with `Run <runId> did not finish in time.` and
 is not stopped. A successful run whose result is still unreadable about 30 seconds after it succeeds,
-or past `timeoutMs`, resolves with `result()` returning `null`. A `timeoutMs` that is not a number,
-or is `NaN`, rejects the call before the run starts.
+or past `timeoutMs`, resolves with `result()` returning `null`. A `timeoutMs` of `null` also gets the
+default; any other `timeoutMs` that is not a number, or is `NaN`, rejects the call before the run starts.
 
 `result(schema?)` returns the first `application/json` output of the run that is an object, or the
 first whose `schema` field equals `schema`, and `null` when there is none.
