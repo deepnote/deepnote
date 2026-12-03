@@ -20,7 +20,7 @@ resolve to the same copy of apache-arrow.
 
 The package registers no compression codec in apache-arrow's `compressionRegistry`. Stored frames
 are usually zstd-compressed, so register a zstd codec before reading one, as the usage example does.
-`zlib.zstdDecompressSync` needs Node.js 22.15.0 or later.
+`zlib.zstdDecompressSync` needs Node.js 22.15.0 or later on the 22 line, or 23.8.0 or later.
 
 ## Stored frames
 

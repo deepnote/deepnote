@@ -10,6 +10,8 @@ import { type DataframePage, planDataframePage, slicePageColumns } from './page'
 import { MANIFEST_FILE_NAME } from './storage-layout'
 
 const fixturesDirectory = path.join(__dirname, '../../../test-fixtures/stored-dataframes')
+// Both fixtures are zstd-compressed, and engines admits Node.js versions whose zlib has no zstd: before 22.15, and 23.0 to 23.7.
+const zlibLacksZstd = typeof zlib.zstdDecompressSync !== 'function'
 
 async function readFixturePage(directory: string, pageIndex: number, pageSize: number): Promise<DataframePage> {
   const manifest = parseManifest(await readFile(path.join(directory, MANIFEST_FILE_NAME), 'utf8'))
@@ -46,7 +48,7 @@ beforeAll(() => {
   compressionRegistry.set(CompressionType.ZSTD, { decode: bytes => zlib.zstdDecompressSync(bytes) })
 })
 
-describe('the encoding fixture', () => {
+describe.skipIf(zlibLacksZstd)('the encoding fixture', () => {
   function readEncodingPage(pageIndex: number, pageSize: number): Promise<DataframePage> {
     return readFixturePage(path.join(fixturesDirectory, 'encoding'), pageIndex, pageSize)
   }
@@ -263,7 +265,7 @@ describe('the encoding fixture', () => {
   })
 })
 
-it('reads page 0 of a frame deepnote-toolkit 2.9.1 stored', async () => {
+it.skipIf(zlibLacksZstd)('reads page 0 of a frame deepnote-toolkit 2.9.1 stored', async () => {
   expect(await readFixturePage(path.join(fixturesDirectory, 'toolkit_frame'), 0, 10)).toStrictEqual({
     referenceId: '4f988928-3050-43ab-ab95-15554633d002',
     rowCount: 3,
