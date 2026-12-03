@@ -117,6 +117,8 @@ If the orchestrator itself is down, nothing triggers the notebook. A schedule th
 - `GET /v2/notebooks/{notebookId}/schedule` returns the next run time, whether the schedule is paused, and why: `access-revoked` or `consecutive-failures`.
 - `DELETE /v2/notebooks/{notebookId}/schedule` removes it.
 
+These routes answer 409 for a notebook that has more than one schedule: list its schedules with `GET /v2/schedules?notebookId={notebookId}` and change or remove one with `PATCH` or `DELETE /v2/schedules/{scheduleId}`.
+
 Schedules created through the API start with auto-pause off; turn it on in the scheduling settings if you want repeated failures to pause the schedule. Schedules more frequent than hourly need the Enterprise plan.
 
 ## Monitor from one place
@@ -134,6 +136,13 @@ Scheduled runs can also notify Slack channels or email recipients on success, on
 ## Limits
 
 API requests are rate limited per minute for each API key, at a level set by the workspace's plan. Starting runs and polling them are counted separately. Polling every 15 seconds uses 4 requests a minute per run, so if many runs are in progress at once and you start getting `429` responses, poll less often or spread the runs across keys. The helper waits and retries when starting or polling a run is rate limited, and keeps polling through network errors. It never retries a start request that timed out, because that run may already have started.
+
+## Example
+
+The [Account health app](https://github.com/deepnote/deepnote/tree/main/examples/lindquett-software/account-health) in the Lindquett Software example includes a GitHub Actions
+workflow, `ci/after-warehouse-load.yml`, that an upstream pipeline triggers with a `repository_dispatch`
+event when the warehouse load finishes. It runs the data checks in Deepnote first and, only if they
+pass, the churn-risk notebook that alerts customer success.
 
 ## Plan requirements
 

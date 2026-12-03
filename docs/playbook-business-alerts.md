@@ -19,7 +19,7 @@ This playbook shows two ways to turn a scheduled notebook into an alert, and how
 | [Environment variables](/docs/environment-variables) | Store the webhook or bot token for richer alerts |
 | [Slack](/docs/slack) or [Telegram](/docs/telegram)   | Where alerts arrive                              |
 | [Run snapshots](/docs/run-snapshots)                 | The data each alert was based on                 |
-| [Data app projects](/docs/data-app-projects)         | Where people go to investigate                   |
+| [Data app projects](/docs/data-apps)                 | Where people go to investigate                   |
 
 ## Option 1 (recommended): send the message from the notebook
 
@@ -75,7 +75,7 @@ This works well for a small team, but has three limits:
 ## Make alerts worth reading
 
 - **Include the numbers and the comparison** in the message, so people can judge it without clicking.
-- **Link to an app, not the notebook.** Build a [data app](/docs/data-app-projects) that breaks the number down, with its own notebook, and put its link in the alert. Don't build it on the alert notebook: every viewer's run executes the whole notebook, so it would run the alert block again and could send a second alert. To open the app on the right slice, ask the agent to fill its inputs from the link, such as `?country=DE`.
+- **Link to an app, not the notebook.** Build a [data app](/docs/data-apps) that breaks the number down, with its own notebook, and put its link in the alert. Don't build it on the alert notebook: every viewer's run executes the whole notebook, so it would run the alert block again and could send a second alert. To open the app on the right slice, ask the agent to fill its inputs from the link, such as `?country=DE`.
 - **Compare like with like.** Compare against the same weekday last week or a trailing average rather than yesterday, to avoid alerting on every weekend.
 - **Run at the right frequency.** Hourly checks are available on Team and Enterprise, but not during a Team trial. Checking more often than hourly needs Enterprise.
 - **Keep the evidence.** Every scheduled run creates a [run snapshot](/docs/run-snapshots), so you can see what the data looked like when an alert fired.
@@ -84,6 +84,13 @@ This works well for a small team, but has three limits:
 
 - The webhook URL or bot token is a secret. Keep it in an environment variables integration, which stores it encrypted, rather than in a code block.
 - The scheduled run executes as the schedule's owner. If they leave the workspace, the schedule pauses until someone else saves it and becomes its owner. A paused alert is silent, and the pause doesn't trigger a failure notification: the pause email goes only to the owner and, unless the project is private, the workspace admins. Agree who takes the schedule over before its owner leaves, and have the admins watch for pause emails.
+
+## Example
+
+The [Account health app](https://github.com/deepnote/deepnote/tree/main/examples/lindquett-software/account-health) in the Lindquett Software example scores every account for
+churn risk with the reasons behind the score. After each warehouse load, its notebook posts the accounts
+that crossed the threshold to Slack, and each one links to that account's page in the app. Viewers who
+open the app run the same notebook with posting turned off.
 
 ## Plan requirements
 
