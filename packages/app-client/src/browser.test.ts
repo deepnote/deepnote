@@ -620,6 +620,7 @@ describe('static-files-app-client', () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         data: { type: STATIC_FILES_APP_PICK_START_MESSAGE },
+        origin: SHELL_ORIGIN,
         source: iframe.contentWindow as Window,
       })
     )
@@ -717,7 +718,7 @@ describe('static-files-app-client', () => {
       const settled = window.Deepnote.connect()
         .dataframe('customers')
         .catch(error => error)
-      await vi.advanceTimersByTimeAsync(300_000)
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(await settled).toEqual(new Error('Rate limit exceeded. Please retry later.'))
       expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -730,7 +731,7 @@ describe('static-files-app-client', () => {
       const settled = window.Deepnote.connect()
         .dataframe('customers')
         .catch(error => error)
-      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(await settled).toEqual(new Error('The server is busy reading other dataframe pages. Retry in a second.'))
       expect(fetchMock).toHaveBeenCalledTimes(1)
