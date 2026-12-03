@@ -15,9 +15,9 @@ Queries still run with the credentials of the project's data integration. The co
 
 ## Connecting Deepnote identity
 
-Deepnote identity is available on the Pro plan, including the Pro trial, and on the Enterprise plan. Workspace admins create the integration, and project admins and editors connect it to a project:
+Deepnote identity is available on the Team and Enterprise plans, including the Team trial. Workspace admins create the integration, and project admins and editors connect it to a project:
 
-1. Open the project settings sidebar. Under **Integrations**, click **+**, then **Add a new integration**.
+1. Open the **Settings** panel from the top-right of your project. Under **Integrations**, click **+**, then **Add a new integration**.
 2. Select **Deepnote identity** and create the integration.
 3. In the **Keep outputs private?** dialog, click **Connect and keep outputs private**.
 
@@ -71,7 +71,7 @@ Deepnote reads both values from the person's signed-in session on every run, and
 - **Matching your data.** The condition matches on email or group name. If your data identifies people another way, such as employee IDs, map those to emails in your data.
 
 <Callout status="warning">
-Deepnote makes sure the email and groups are correct and can't be changed. You write and maintain the conditions: Deepnote doesn't check that a SQL block has one, and a SQL block without a condition shows every viewer all of its rows.
+You write and maintain the conditions. Deepnote doesn't check that a SQL block has one, and a SQL block without a condition shows every viewer all of its rows.
 </Callout>
 
 ## Sharing the app
@@ -86,12 +86,12 @@ To give people the app and nothing else:
 1. Click **Share** and add the viewers' groups with **App user** access. App users can use the app, but can't open the notebook or run code in it.
 2. Set the project's workspace access to **No access**. Otherwise every workspace member, including new members who join through [domain invites](/docs/team-permissions#domain-invites), gets the workspace's access to the project.
 
-Anyone with **Edit** access to the project can change the conditions and run their own queries, so they can read every row the data integration can reach. Give edit access only to the app's authors.
+Anyone with **Edit** access to the project can change the conditions and run their own queries, so they can read every row the data integration can reach. Give **Edit** access only to the app's authors.
 
 ## Disconnecting Deepnote identity
 
 Disconnect the integration in the project's **Integrations** section and confirm. SQL blocks that use `deepnote_logged_in_user()` or `deepnote_user_groups()` stop working, and a legacy block app shared publicly or by link opens for signed-out people again. Private outputs stay on.
 
-## Known limitations
+## Limitations
 
 - Only Python kernels get the functions. In a project with an R kernel, SQL blocks that use them fail.
