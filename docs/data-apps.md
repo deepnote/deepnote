@@ -135,6 +135,7 @@ Visitors can't open the project or the notebook. Before you make an app public, 
 - All visitors of an app share one limit on runs. A busy app asks them to try again in a few minutes.
 - Making the app public turns on **Let everyone with access see results without running the app**, so everyone with access to the project sees the same results until they run the app.
 - When **Private outputs** is on, visitors see only the results of their own runs, so an app with **View** access shows them no results.
+- An app in a project with [Deepnote identity](/docs/deepnote-identity) can't be made public.
 
 To make the app private again, choose **Disabled**. The app also stops being public when you unpublish it.
 
@@ -175,6 +176,8 @@ Set the app's visibility through the **Sharing** dropdown in **App settings**. I
 - **Same as this project.** Only people who can view the project can open the app.
 - **Anyone with a link.** Only people who have the link can open the app. It's hidden from your public profile and search engines.
 - **Public.** The app is visible in your public profile and can be indexed by search engines.
+
+In a project with [Deepnote identity](/docs/deepnote-identity), only signed-in people can open the app, whatever this setting is.
 
 Anyone with access to the app can reach the content of every block in its notebook, hidden blocks included. Keep sensitive data out of notebooks behind widely shared apps.
 
