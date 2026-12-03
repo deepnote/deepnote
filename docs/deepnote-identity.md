@@ -11,10 +11,6 @@ Deepnote identity is in beta. This is an early version, so expect it to change, 
 
 The Deepnote identity integration gives SQL blocks the email and user groups of the person running them. Use it to filter an app by who is viewing it: you share one app with many people, and the conditions in your queries decide which rows each viewer gets, including viewers who don't have an account in your warehouse.
 
-<Callout status="warning">
-Deepnote identity isn't a security control. Deepnote tells your queries who is running them and keeps each person's results private, but it doesn't check your SQL or limit what a query can read. Every query runs with the credentials of the project's data integration and can reach everything they can, and a SQL block without a condition shows every viewer all of its rows. To enforce access to data for each person, use row-level security in your warehouse, or an integration with federated authentication, such as [BigQuery with Google OAuth](/docs/bigquery-oauth) or [Snowflake OAuth](/docs/snowflake-oauth).
-</Callout>
-
 ## Connecting Deepnote identity
 
 Deepnote identity is available on the Team and Enterprise plans, including the Team trial. Workspace admins create the integration, and project admins and editors connect it to a project:
