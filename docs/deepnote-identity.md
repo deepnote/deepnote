@@ -1,6 +1,6 @@
 ---
 title: Deepnote identity
-description: Give SQL blocks the email and user groups of the person running them, so each app viewer sees only their own rows.
+description: Give SQL blocks the email and user groups of the person running them, so your queries can filter what each app viewer sees.
 noIndex: true
 noContent: false
 ---
@@ -9,9 +9,11 @@ noContent: false
 Deepnote identity is in beta. This is an early version, so expect it to change, and tell us what you'd like it to do.
 </Callout>
 
-The Deepnote identity integration gives SQL blocks the email and user groups of the person running them. Use it for row-level security: you share one app with many people, and each viewer sees only the rows they're allowed to see, including viewers who don't have an account in your warehouse.
+The Deepnote identity integration gives SQL blocks the email and user groups of the person running them. Use it to filter an app by who is viewing it: you share one app with many people, and the conditions in your queries decide which rows each viewer gets, including viewers who don't have an account in your warehouse.
 
-Queries still run with the credentials of the project's data integration. The condition you write in SQL decides which rows each person gets.
+<Callout status="warning">
+Deepnote identity isn't a security control. Deepnote tells your queries who is running them and keeps each person's results private, but it doesn't check your SQL or limit what a query can read. Every query runs with the credentials of the project's data integration and can reach everything they can, and a SQL block without a condition shows every viewer all of its rows. To enforce access to data for each person, use row-level security in your warehouse, or an integration with federated authentication, such as [BigQuery with Google OAuth](/docs/bigquery-oauth) or [Snowflake OAuth](/docs/snowflake-oauth).
+</Callout>
 
 ## Connecting Deepnote identity
 
@@ -63,16 +65,12 @@ WHERE manager_email = {{ deepnote_logged_in_user() }}
    OR 'HR-All' IN {{ deepnote_user_groups() | inclause }}
 ```
 
-Deepnote reads both values from the person's signed-in session on every run, and passes them to the query as parameters. Viewers can't change them.
+Deepnote reads both values from the person's signed-in session on every run, and passes them to the query as parameters.
 
 - **Who a run belongs to.** In the notebook, the values are yours, so you see your own rows while you build the app. An app run uses the viewer's, a [scheduled run](/docs/scheduling) the schedule owner's, and a run through the [Deepnote API](/docs/deepnote-api) or [Deepnote MCP](/docs/deepnote-mcp) the caller's.
 - **No groups.** A person without groups gets no rows from a group condition, and the query doesn't fail.
 - **User groups** are available on the Enterprise plan. Groups that [directory sync](/docs/sso#directory-sync) creates from your identity provider count too. A change in your identity provider applies after the next sync.
 - **Matching your data.** The condition matches on email or group name. If your data identifies people another way, such as employee IDs, map those to emails in your data.
-
-<Callout status="warning">
-You write and maintain the conditions. Deepnote doesn't check that a SQL block has one, and a SQL block without a condition shows every viewer all of its rows.
-</Callout>
 
 ## Sharing the app
 

@@ -11,7 +11,7 @@ Private outputs are in beta. This is an early version, so expect it to change, a
 
 With private outputs on, a project runs privately: everyone works on the same notebooks, but each person runs them on their own machine, and only they see the results. Turn them on when people query data with their own identity, for example through a [BigQuery](/docs/bigquery-oauth) or [Snowflake](/docs/snowflake-oauth) OAuth integration, and one person's results must never be shown to another.
 
-To let an app query data with one shared integration and still show each viewer only their own rows, connect [Deepnote identity](/docs/deepnote-identity). It turns on private outputs.
+To let an app query data with one shared integration and filter its rows by viewer, connect [Deepnote identity](/docs/deepnote-identity). It turns on private outputs.
 
 This is different from a [private project](/docs/share-projects), which controls who can open a project. Private outputs control who sees the results inside it.
 
