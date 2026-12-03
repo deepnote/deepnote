@@ -9,7 +9,7 @@ noContent: false
 Private outputs are in beta. This is an early version, so expect it to change, and tell us what you'd like it to do.
 </Callout>
 
-With private outputs on, a project runs privately: everyone works on the same notebooks, but each person runs them on their own machine with their own credentials, and only they see the results. Use it when people query data with their own identity, for example through a [BigQuery](/docs/bigquery-oauth) or [Snowflake](/docs/snowflake-oauth) OAuth integration, and one person's results must never be shown to another.
+With private outputs on, a project runs privately: everyone works on the same notebooks, but each person runs them on their own machine with their own credentials, and only they see the results. Turn them on when people query data with their own identity, for example through a [BigQuery](/docs/bigquery-oauth) or [Snowflake](/docs/snowflake-oauth) OAuth integration, and one person's results must never be shown to another.
 
 This is different from a [private project](/docs/share-projects), which controls who can open a project. Private outputs control who sees the results inside it.
 
@@ -17,13 +17,13 @@ This is different from a [private project](/docs/share-projects), which controls
 
 Project admins and editors can turn on private outputs:
 
-1. Open the project settings sidebar and go to the **Machine** section.
+1. Open the **Settings** panel from the top-right of your project and go to the **Machine** section.
 2. Under **More options**, set **Private outputs** to **On**.
 3. Confirm in the dialog.
 
-When you connect an OAuth integration to a project that doesn't run privately, Deepnote suggests turning it on with the dialog **Run this project privately?**.
+When you connect an OAuth integration to a project that doesn't run privately, Deepnote suggests turning them on with the dialog **Run this project privately?**.
 
-Private outputs are available on the Pro plan, including the Pro trial, and on the Enterprise plan. If the plan lapses later, the project keeps running privately.
+Private outputs are available on the Team and Enterprise plans, including the Team trial. If the plan lapses later, the project keeps running privately.
 
 <Callout status="warning">
 Private outputs can't be turned off. Turning them on also clears the project's existing results, so everyone starts empty:
@@ -33,7 +33,7 @@ Private outputs can't be turned off. Turning them on also clears the project's e
 - outputs are removed from every version in the version history
 </Callout>
 
-Your editor reloads after the change. Anyone else with the project open sees **This project now runs privately. Reload to continue.** the next time they run a block. The notebook status bar shows a **Private outputs** icon in every project that runs privately.
+The page reloads after the change. The notebook status bar shows a **Private outputs** icon in every project that runs privately.
 
 A duplicate of the project also runs privately, unless you uncheck **Keep outputs private** in the duplicate dialog.
 
@@ -53,11 +53,11 @@ Input values you change stay in your browser and aren't saved. When you open the
 Files are shared. A file your code saves to the project, such as a CSV or a chart image, is visible to everyone in the project. Keep personal results in memory or return them as outputs.
 </Callout>
 
-Workspace admins don't see other people's results either. People with view access, who can't run the notebook, see code only; share a [published app](/docs/data-apps) with them instead.
+Workspace admins don't see other people's results either. People with **View** access can't run the notebook, so they see no results. Share a [published app](/docs/data-apps) with them instead.
 
 ## Machines
 
-Everyone runs on their own machine in a project that runs privately, and each app viewer session gets its own machine as well. The project's own machine doesn't run notebook code; it only hosts [Streamlit apps](#streamlit-apps).
+Everyone runs on their own machine in a project that runs privately, and each app viewer session gets its own machine as well.
 
 Every machine uses the project's machine type and environment. Changes to the machine settings apply to everyone from their next machine start. Machine time is billed to the workspace in [machine hours](/docs/machine-hours).
 
@@ -66,16 +66,10 @@ Every machine uses the project's machine type and environment. Changes to the ma
 These features aren't available in a project that runs privately, because their results would reach other people:
 
 - **[Agent blocks](/docs/deepnote-agent)** stop with a message when they run.
-- **The Slack agent** refuses requests about the project, including reading its runs, because a Slack thread is shared. Slack notifications still link to the project.
+- **The Slack agent** refuses requests about the project, because a Slack thread is shared.
 - **The [terminal](/docs/terminal)** can't be opened.
 - **Exporting a table as CSV** is refused, because the file would be saved to the shared project files.
 - **[Modules](/docs/modules)** from a project that runs privately can't be imported into other notebooks.
-
-Exports, duplicates, templates and [embedded blocks](/docs/sharing-and-embedding-blocks) work as usual, but carry code only: the project holds no shared results.
-
-### Known limitations
-
-- Connecting or disconnecting an integration can fail while a Streamlit app in the project is running. Stop the app and try again.
 
 ## Schedules, apps and history
 
