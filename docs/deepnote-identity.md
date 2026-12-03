@@ -13,7 +13,7 @@ The Deepnote identity integration gives SQL blocks the email and user groups of 
 
 ## Connecting Deepnote identity
 
-Deepnote identity is available on the Team and Enterprise plans, including the Team trial. Workspace admins create the integration, and project admins and editors connect it to a project:
+Deepnote identity is available on the Team and Enterprise plans, including the Team trial. Workspace admins create the integration. Project admins and editors can then connect it to other projects:
 
 1. Open the **Settings** panel from the top-right of your project. Under **Integrations**, click **+**, then **Add a new integration**.
 2. Select **Deepnote identity** and create the integration.
@@ -25,7 +25,7 @@ Connecting Deepnote identity turns on [private outputs](/docs/private-outputs), 
 Private outputs can't be turned off, and turning them on clears the project's existing results. See [Turning on private outputs](/docs/private-outputs#turning-on-private-outputs).
 </Callout>
 
-Deepnote identity connects only to a project with private outputs, and not while the project's data app is public. A duplicate of the project keeps the connection only if it keeps its outputs private.
+Deepnote identity connects only to a project with private outputs, and not while the project's data app is public.
 
 ## Filtering rows by viewer
 
@@ -65,7 +65,7 @@ Deepnote reads both values from the person's signed-in session on every run, and
 
 - **Who a run belongs to.** In the notebook, the values are yours, so you see your own rows while you build the app. An app run uses the viewer's, a [scheduled run](/docs/scheduling) the schedule owner's, and a run through the [Deepnote API](/docs/deepnote-api) or [Deepnote MCP](/docs/deepnote-mcp) the caller's.
 - **No groups.** A person without groups gets no rows from a group condition, and the query doesn't fail.
-- **User groups** are available on the Enterprise plan. Groups that [directory sync](/docs/sso#directory-sync) creates from your identity provider count too. A change in your identity provider applies after the next sync.
+- **User groups** are available on the Enterprise plan. Groups that [directory sync](/docs/sso#directory-sync) creates from your identity provider count too.
 - **Matching your data.** The condition matches on email or group name. If your data identifies people another way, such as employee IDs, map those to emails in your data.
 
 ## Sharing the app
@@ -77,8 +77,8 @@ Apps in a project with Deepnote identity open only for signed-in people. Signed-
 
 To give people the app and nothing else:
 
-1. Click **Share** and add the viewers' groups with **App user** access. App users can use the app, but can't open the notebook or run code in it.
-2. Set the project's workspace access to **No access**. Otherwise every workspace member, including new members who join through [domain invites](/docs/team-permissions#domain-invites), gets the workspace's access to the project.
+1. Click **Share** and add the viewers, or their groups, with **App user** access. App users can use the app, but can't open the notebook.
+2. Set the project's workspace access to **No access**. Otherwise every workspace member can open the project, including new members who join through [domain invites](/docs/team-permissions#domain-invites).
 
 Anyone with **Edit** access to the project can change the conditions and run their own queries, so they can read every row the data integration can reach. Give **Edit** access only to the app's authors.
 
