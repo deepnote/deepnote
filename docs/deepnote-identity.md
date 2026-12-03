@@ -79,7 +79,7 @@ To give people the app and nothing else:
 
 1. Click **Share** and add the viewers, or their groups, with **App user** access. App users can use the app, but can't open the notebook.
 2. Set the project's workspace access to **No access**. Otherwise every workspace member can open the project, including new members who join through [domain invites](/docs/team-permissions#domain-invites).
-3. For a [legacy block app](/docs/data-apps#legacy-block-apps), set **Sharing** in **App settings** to **Same as this project**. With **Anyone with a link** or **Public**, any signed-in person with the link can open it.
+3. For a [legacy block app](/docs/data-apps#legacy-block-apps), set **Sharing** in **App settings** to **Same as this project**. With **Anyone with a link** or **Public**, any signed-in person with the link can open it. Its viewers can also read every block in the notebook, hidden blocks included, so keep data they shouldn't see out of it. See [App sharing settings](/docs/data-apps#app-sharing-settings).
 
 Anyone with **Edit** access to the project can change the conditions and run their own queries, so they can read every row the data integration can reach. Give **Edit** access only to the app's authors.
 
