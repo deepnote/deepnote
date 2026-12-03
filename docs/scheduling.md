@@ -55,7 +55,7 @@ Scheduled notebooks can use integrations that rely on federated (OAuth) authenti
 
 ### Projects with private outputs
 
-In a project with [private outputs](/docs/private-outputs), a scheduled run uses its owner's machine and credentials, and only the owner sees its results. The option to update the notebook with the run's results isn't available.
+In a project with [private outputs](/docs/private-outputs), a scheduled run uses its owner's machine, and the owner's credentials for OAuth integrations, and only the owner sees its results. The option to update the notebook with the run's results isn't available.
 
 ### Alerts
 

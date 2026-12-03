@@ -59,7 +59,7 @@ Workspace admins don't see other people's results either. People with **View** a
 
 ## Machines
 
-Everyone runs on their own machine in a project that runs privately, and each app viewer session gets its own machine as well.
+Everyone runs on their own machine in a project that runs privately, and each viewer session of a [published app](/docs/data-apps) gets its own machine as well.
 
 Every machine uses the project's machine type and environment. Changes to the machine settings apply to everyone from their next machine start. Machine time is billed to the workspace in [machine hours](/docs/machine-hours).
 
@@ -75,7 +75,7 @@ These features aren't available in a project that runs privately, because their 
 
 ## Schedules, apps and history
 
-- **[Scheduled runs](/docs/scheduling)** run on their owner's machine with the owner's credentials, and only the owner sees their results. The option to update the notebook with the run's results isn't available.
+- **[Scheduled runs](/docs/scheduling)** run on their owner's machine, with the owner's credentials for OAuth integrations, and only the owner sees their results. The option to update the notebook with the run's results isn't available.
 - **[Published apps](/docs/data-apps)** run in isolated mode: each viewer runs the app in their own session and sees only their own results.
 - **Run history** shows each person only their own runs, including runs from before private outputs were turned on.
 - **The History tab** shows who ran a notebook and when, never the results. **View run** is available only for your own runs.
