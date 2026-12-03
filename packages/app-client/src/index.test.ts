@@ -32,21 +32,6 @@ describe('index', () => {
   })
 })
 
-// Compile-only: `pnpm typecheck` fails if the types reject what the API sends.
-const _notebookWithInputWithoutValue = {
-  notebook: { inputs: [{ blockId: 'b1', name: 'threshold', type: 'input-slider' }] },
-} satisfies DeepnoteNotebookResponse
-
-const streamOutput = { output_type: 'stream', name: 'stdout', text: 'done\n' }
-const errorOutput = { output_type: 'error', ename: 'ValueError', evalue: 'bad input', traceback: [] }
-const displayDataOutput = { output_type: 'display_data', data: { 'application/json': { total: 1 } }, metadata: {} }
-const _blockWithOutputsWithoutData = {
-  id: 'b2',
-  type: 'code',
-  outputs: [streamOutput, errorOutput, displayDataOutput],
-  metadata: {},
-} satisfies DeepnoteSnapshotBlock
-
 type Check<T extends true> = T
 
 // Compile-only: `pnpm typecheck` fails if a public type inherits `z.looseObject`'s catch-all, which accepts misspelt

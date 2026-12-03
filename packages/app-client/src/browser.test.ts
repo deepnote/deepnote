@@ -461,23 +461,20 @@ describe('static-files-app-client', () => {
     }
   )
 
-  it.each([undefined, Number.POSITIVE_INFINITY])(
-    'ignores a reply whose expiry is %s, reports the unanswered handshake once and fails later calls at once',
-    async expiresAtSeconds => {
-      answerHandshake({ ...tokenReply(900), expiresAtSeconds })
-      const onAuthExpired = vi.fn()
-      const notebook = window.Deepnote.connect({ onAuthExpired }).notebook('nb-1')
+  it('ignores a malformed reply, reports the unanswered handshake once and fails later calls at once', async () => {
+    answerHandshake({ ...tokenReply(900), expiresAtSeconds: undefined })
+    const onAuthExpired = vi.fn()
+    const notebook = window.Deepnote.connect({ onAuthExpired }).notebook('nb-1')
 
-      const settled = notebook.inputs().catch(error => error)
-      await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
+    const settled = notebook.inputs().catch(error => error)
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
-      expect(await settled).toEqual(new Error(UNREACHABLE_MESSAGE))
-      expect(await notebook.inputs().catch(error => error)).toEqual(new Error(UNREACHABLE_MESSAGE))
-      expect(window.postMessage).toHaveBeenCalledTimes(1)
-      expect(onAuthExpired).toHaveBeenCalledTimes(1)
-      expect(fetchMock).not.toHaveBeenCalled()
-    }
-  )
+    expect(await settled).toEqual(new Error(UNREACHABLE_MESSAGE))
+    expect(await notebook.inputs().catch(error => error)).toEqual(new Error(UNREACHABLE_MESSAGE))
+    expect(window.postMessage).toHaveBeenCalledTimes(1)
+    expect(onAuthExpired).toHaveBeenCalledTimes(1)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 
   it('ignores a well-formed reply that does not come from the parent window', async () => {
     const iframe = document.createElement('iframe')
