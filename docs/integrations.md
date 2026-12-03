@@ -101,6 +101,7 @@ Explore integrations by category and dive deeper into any of the listed integrat
 
 #### Deepnote utilities
 
+- [Deepnote identity](/docs/deepnote-identity)
 - [Environment variables](/docs/environment-variables)
 - [Shared datasets for large files](/docs/deepnote-shared-datasets)
 - [SSH keys](/docs/ssh-key)
