@@ -72,6 +72,7 @@ export function planDataframePage(
 
 /**
  * The page's columns: for each field of `schema`, the rows `pageBatches` take from `batches`, joined into one vector.
+ * No columns when `pageBatches` is empty, as for an empty frame's page.
  *
  * Pass the reader's schema, not `batch.schema`: apache-arrow rebuilds `batch.schema` by field name, which gives the
  * first of two same-named columns the other's type. Pass exactly the record batches `pageBatches` lists, in its order.
