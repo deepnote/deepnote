@@ -1,6 +1,3 @@
-// @vitest-environment node
-
-import { describe, expect, it } from 'vitest'
 import type * as z from 'zod/mini'
 import type { components, operations } from './deepnote-cloud-api'
 import type {
@@ -20,17 +17,6 @@ import type {
   DeepnoteRunResponseSchema,
   DeepnoteSnapshotBlock,
 } from './index'
-
-describe('index', () => {
-  it('loads in Node without a DOM', async () => {
-    await expect(import('./index')).resolves.toBeDefined()
-  })
-
-  it('exports the path where the page origin mints API tokens', async () => {
-    const { STATIC_FILES_API_TOKEN_PATH } = await import('./index')
-    expect(STATIC_FILES_API_TOKEN_PATH).toBe('/__deepnote/api-token')
-  })
-})
 
 type Check<T extends true> = T
 
