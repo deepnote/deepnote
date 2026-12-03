@@ -50,7 +50,7 @@ A duplicate of the project also runs privately, unless you uncheck **Keep output
 Input values you change stay in your browser and aren't saved. When you open the notebook again, including after a reload, inputs start from their **Default value**, which editors set in the block sidebar.
 
 <Callout status="warning">
-Files are shared. A file your code saves to the project, such as a CSV or a chart image, is visible to everyone in the project. Keep personal results in memory or return them as outputs.
+Files are shared. A file your code saves to the project, such as a CSV or a chart image, and a file uploaded through a file input block are visible to everyone in the project. Keep personal results in memory or return them as outputs.
 </Callout>
 
 Workspace admins don't see other people's results either. People with **View** access can't run the notebook, so they see no results. Share a [published app](/docs/data-apps) with them instead.
