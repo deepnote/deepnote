@@ -70,7 +70,7 @@ def build_frame() -> pd.DataFrame:
                 },
             ),
             "flag": column(lambda row: row % 2 == 0, {1: None, 15: None}),
-            "text": column(lambda row: f"row {row}", {0: None, 9: "", 11: LONG_TEXT, 12: "žluťoučký kůň 🐎", 17: None}),
+            "text": column(lambda row: f"row {row}", {0: None, 9: "", 11: LONG_TEXT, 12: "café 🐎", 17: None}),
             "level": pd.Categorical(column(lambda row: LEVELS[row % 3], {4: None, 20: None}), categories=LEVELS),
             "event_at": pd.Series(
                 column(

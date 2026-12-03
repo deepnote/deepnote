@@ -132,7 +132,7 @@ describe('the encoding fixture', () => {
 
     expect(cellsByRow(page, 'flag')).toStrictEqual(expect.objectContaining({ 0: true, 1: null, 3: false }))
     expect(cellsByRow(page, 'text')).toStrictEqual(
-      expect.objectContaining({ 0: null, 1: 'row 1', 9: '', 11: 'lorem ipsum '.repeat(100), 12: 'žluťoučký kůň 🐎' })
+      expect.objectContaining({ 0: null, 1: 'row 1', 9: '', 11: 'lorem ipsum '.repeat(100), 12: 'café 🐎' })
     )
     expect(cellsByRow(page, 'level')).toStrictEqual(
       expect.objectContaining({ 0: 'low', 1: 'medium', 2: 'high', 4: null })

@@ -270,7 +270,7 @@ describe('encodeRows', () => {
         [null, null, null],
       ],
       ['a boolean', vectorFromArray([true, false, null], new Bool()), [true, false, null]],
-      ['a string', vectorFromArray(['žluťoučký', '', 'a"b\\c\n'], new Utf8()), ['žluťoučký', '', 'a"b\\c\n']],
+      ['a string', vectorFromArray(['café', '', 'a"b\\c\n'], new Utf8()), ['café', '', 'a"b\\c\n']],
       ['a large string', vectorFromArray(['x'], new LargeUtf8()), ['x']],
       [
         'a string view',
@@ -704,7 +704,7 @@ describe('encodeRows', () => {
         { field: new Field('flag', new Bool()), vector: vectorFromArray([true, false, null], new Bool()) },
         {
           field: new Field('text', new Utf8()),
-          vector: vectorFromArray(['žluťoučký', 'a"b\\c\n\u0001', null], new Utf8()),
+          vector: vectorFromArray(['café', 'a"b\\c\n\u0001', null], new Utf8()),
         },
         { field: new Field('nothing', new Null()), vector: makeVector(makeData({ type: new Null(), length: 3 })) },
         {
