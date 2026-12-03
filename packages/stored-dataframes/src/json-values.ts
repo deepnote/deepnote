@@ -443,7 +443,7 @@ function rowsPerEventLoopYield(columns: readonly ArrowPageColumn[]): number {
 
 /**
  * Encodes the rows of `columns` as JSON values, letting the event loop turn as it goes. Expects `columns` that
- * describeColumns accepted, each holding `rowCount` rows.
+ * describeColumns accepted, each holding `rowCount` rows, read with the apache-arrow module this package loads.
  *
  * The hooks charge the caller's budget: `chargeJsonBytes` with the UTF-8 bytes of the rows' JSON, and `chargeValues`
  * with one value for each cell, list item, struct field, map key and map value. An array, an object, a decimal's text
@@ -458,6 +458,12 @@ export async function encodeRows(
   rowCount: number,
   hooks: EncodeRowsHooks = {}
 ): Promise<DataframeRow[]> {
+  // apache-arrow reads a struct's fields as null when their types come from another apache-arrow module, such as
+  // its ESM build when this package loaded its CJS build.
+  assert(
+    columns.every(({ vector }) => vector.type instanceof DataType),
+    'the columns were read with the apache-arrow module this package loads'
+  )
   const rowsPerYield = rowsPerEventLoopYield(columns)
   const readableColumns = columns.map(({ field, vector }) => ({
     field,

@@ -14,9 +14,11 @@ import it from browser bundles. It ships ESM and CJS builds and runs on Node.js 
 npm install @deepnote/stored-dataframes apache-arrow
 ```
 
-`apache-arrow` ^21.2.0 is a peer dependency. The encoder checks values read from the caller's record
-batches with `instanceof` against apache-arrow's classes, so the caller and this package must
-resolve to the same copy of apache-arrow.
+`apache-arrow` ^21.2.0 is a peer dependency. The caller must read frames with the apache-arrow module
+this package loads: the same installed copy, through the same module system. Node.js loads
+apache-arrow's ESM and CJS builds as two modules, so import this package where the caller imports
+apache-arrow, and require it where the caller requires apache-arrow. `encodeRows` throws an
+`AssertionError` for columns read with another apache-arrow module.
 
 The package registers no compression codec in apache-arrow's `compressionRegistry`. Stored frames
 are usually zstd-compressed, so register a zstd codec before reading one, as the usage example does.

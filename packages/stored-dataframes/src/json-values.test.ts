@@ -1,4 +1,6 @@
 // cspell:ignore AQID AQIDBA
+import { AssertionError } from 'node:assert'
+import { createRequire } from 'node:module'
 import {
   Binary,
   BinaryView,
@@ -235,6 +237,21 @@ describe('encodeRows', () => {
       [1, 'x'],
       [2, null],
     ])
+  })
+
+  it('rejects columns read with another apache-arrow module', async () => {
+    const otherArrow: typeof import('apache-arrow') = createRequire(import.meta.url)('apache-arrow')
+    const type = new otherArrow.Struct([new otherArrow.Field('a', new otherArrow.Int32())])
+    const columns = [{ field: new Field('s', type), vector: otherArrow.vectorFromArray([{ a: 1 }], type) }]
+
+    await expect(encodeRows(columns, 1)).rejects.toThrow(AssertionError)
+    await expect(encodeRows(columns, 1)).rejects.toThrow(
+      'the columns were read with the apache-arrow module this package loads'
+    )
+  })
+
+  it('encodes a page with no columns, which an empty frame gives', async () => {
+    expect(await encodeRows([], 0)).toEqual([])
   })
 
   it('reads a column made of two chunks as one', async () => {
