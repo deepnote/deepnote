@@ -1,7 +1,7 @@
 ---
 title: Deepnote identity
 description: Give SQL blocks the email and user groups of the person running them, so your queries can filter what each app viewer sees.
-noIndex: true
+noIndex: false
 noContent: false
 ---
 
