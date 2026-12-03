@@ -445,12 +445,13 @@ function rowsPerEventLoopYield(columns: readonly ArrowPageColumn[]): number {
  * Encodes the rows of `columns` as JSON values, letting the event loop turn as it goes. Expects `columns` that
  * describeColumns accepted, each holding `rowCount` rows.
  *
- * The hooks charge the caller's budget before each allocation they pay for: `chargeJsonBytes` with the UTF-8 bytes of
- * the rows' JSON, and `chargeValues` with one value for each cell, list item, struct field, map key and map value. A
- * hook refuses the page by throwing one of this package's errors, normally an UnservablePageError. Its error reaches
- * the caller unchanged, unless it is an InvalidArrowFileError thrown while a cell is encoded, which arrives as the
- * `cause` of an `unreadable_row` error. An error that is not a DataframePageError is the caller's to handle as an
- * unknown error.
+ * The hooks charge the caller's budget: `chargeJsonBytes` with the UTF-8 bytes of the rows' JSON, and `chargeValues`
+ * with one value for each cell, list item, struct field, map key and map value. An array, an object, a decimal's text
+ * and a binary value's base64 are charged before they are built. A string is charged its length and quotes once read,
+ * before it is escaped, and the rest after; a struct's field names are charged after they are escaped. A hook refuses
+ * the page by throwing one of this package's errors, normally an UnservablePageError. Its error reaches the caller
+ * unchanged, unless it is an InvalidArrowFileError thrown while a cell is encoded, which arrives as the `cause` of an
+ * `unreadable_row` error. An error that is not a DataframePageError is the caller's to handle as an unknown error.
  */
 export async function encodeRows(
   columns: readonly ArrowPageColumn[],
