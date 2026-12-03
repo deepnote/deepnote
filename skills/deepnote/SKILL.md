@@ -44,6 +44,8 @@ project:
 
 **Top-level fields:** `version` (required, "1.0.0"), `metadata` (required), `project` (required), `integrations` (optional), `environment` (optional).
 
+**`project.type`** (optional): the project's Deepnote type, `standard`, `notebook`, `agent`, `data_app` or `streamlit_app`. Absent means `standard`.
+
 ### Schema Reference
 
 - [TypeScript schema](references/schema.ts) — auto-generated types for .deepnote and .snapshot.deepnote files
@@ -357,7 +359,7 @@ Apps published from notebook blocks are deprecated; do not build new ones.
 | `deepnote dag show\|vars\|downstream`         | Dependency analysis                                                                                                                                                                                                                                                                                 |
 | `deepnote split <path>`                       | Split a multi-notebook file into one `.deepnote` per notebook. The init notebook (if any) becomes its own standalone file; each main file keeps `initNotebookId` so `deepnote run` resolves and runs the sibling init as a prelude.                                                                 |
 | `deepnote open <path>`                        | Open in Deepnote Cloud                                                                                                                                                                                                                                                                              |
-| `deepnote schedule <path>`                    | Create, update, or remove (`--remove`) a notebook's recurring Deepnote Cloud schedule                                                                                                                                                                                                               |
+| `deepnote schedule <path>`                    | Create, update, list (`--list`), add (`--add`), or remove (`--remove`) a notebook's recurring Deepnote Cloud schedules; `--schedule-id` picks one of several                                                                                                                                        |
 | `deepnote publish <dir>`                      | Publish a build directory as a data app. Needs a data app project; `--create <name>` makes one.                                                                                                                                                                                                     |
 | `deepnote unpublish`                          | Make a data app editor-only again without changing its files.                                                                                                                                                                                                                                       |
 | `deepnote streamlit publish <file>`           | Serve a file already in the project as a Streamlit app.                                                                                                                                                                                                                                             |

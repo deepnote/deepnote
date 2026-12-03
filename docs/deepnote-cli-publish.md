@@ -8,7 +8,7 @@ noContent: false
 The Deepnote CLI publishes data apps and Streamlit apps to an existing Deepnote project:
 
 - **Data app:** an HTML page, with its CSS, JavaScript, and assets, hosted by a
-  [data app project](/docs/data-app-projects) and backed by the project's notebook.
+  [data app project](/docs/data-apps) and backed by the project's notebook.
 - **Streamlit app:** a Python UI that runs on the project's hardware.
 
 Choose the command that matches your source:
@@ -18,7 +18,7 @@ Choose the command that matches your source:
 | Data app      | A local directory of HTML, CSS, JavaScript, and assets | `deepnote publish ./dist --project-id <project-id>`                      |
 | Streamlit app | A Python entrypoint already in the project's Files     | `deepnote streamlit publish apps/dashboard.py --project-id <project-id>` |
 
-To have Deepnote Agent build the page for you instead, see [Data app projects](/docs/data-app-projects).
+To have Deepnote Agent build the page for you instead, see [Data apps](/docs/data-apps).
 
 ## Prerequisites
 
@@ -90,7 +90,7 @@ The command uploads files below `_deepnote_static`, replaces matching files, and
 after all uploads succeed, so people with access to the project can open it. Remote files absent from
 the build are retained unless you use `--prune`. Use the URL printed by the command.
 
-The project must be a [data app project](/docs/data-app-projects). For any other project type, the
+The project must be a [data app project](/docs/data-apps). For any other project type, the
 command exits with code `2` before uploading anything. Publishing HTML files from a notebook project as
 a static website is no longer supported.
 
@@ -122,7 +122,7 @@ Project editors can always open the app; everyone else can open it once it is pu
 Publishing also requires **Allow static file sharing in projects** in the workspace settings. These
 permissions are checked on every request.
 
-A published data app can also be [made public](/docs/data-app-projects#sharing-an-app-publicly), so
+A published data app can also be [made public](/docs/data-apps#sharing-an-app-publicly), so
 anyone with its link can open it, including people without a Deepnote account. Only a project admin
 can do that, and only in the app's **Share** dialog in Deepnote: `deepnote publish` publishes an app
 to the people with project access and can't make it public.
@@ -133,10 +133,11 @@ A published data app can read notebook inputs and run the project's notebook as 
 it. Deepnote hands the page a viewer token that expires after 15 minutes. It can read notebook
 inputs and block metadata (without source), read the notebook's
 [app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), start detached runs in this project or other projects
-in the workspace where the viewer has direct access, and poll the viewer's own runs for their
-`snapshotBlocks`. Runs in other projects also require execute permission. Visitors of a public app
-can start runs only with **Execute** access and get an empty `snapshotBlocks` and no `error` for
-them, so read their results from app data once the run succeeds. Every other endpoint
+in the workspace where the viewer has direct access (runs in other projects also require execute
+permission), poll the viewer's own runs for their `snapshotBlocks`, and read pages of
+[DataFrames that notebooks stored by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page).
+Visitors of a public app can start runs only with **Execute** access and get an empty
+`snapshotBlocks` and no `error` for them, so read their results from app data once the run succeeds. Every other endpoint
 answers `403`, so features you built against a local preview with a personal token can fail in the
 published app. See the
 [cloud app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/cloud-app)
@@ -273,4 +274,4 @@ is not a data app), and `2` for invalid arguments or a missing token.
   directory and push notebook edits back
 - [Deepnote file sync](/docs/deepnote-file-sync) — the in-product feature that keeps a project synced
   with a `.deepnote` file in a Git repository
-- [Data app projects](/docs/data-app-projects) — building data apps with Deepnote Agent
+- [Data apps](/docs/data-apps) — building data apps with Deepnote Agent

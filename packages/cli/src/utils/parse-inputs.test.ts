@@ -91,9 +91,18 @@ describe('parseInputs', () => {
     expect(parseInputs(file(), [' greeting =hi'])).toEqual({ greeting: 'hi' })
   })
 
-  it('rejects a malformed flag', () => {
-    expect(() => parseInputs(file(), ['bad'])).toThrow('Invalid input format')
-    expect(() => parseInputs(file(), ['=value'])).toThrow('empty key')
+  it.each([
+    ['private-value', 'Invalid input format. Expected key=value'],
+    ['=private-value', 'Invalid input: empty key. Expected key=value'],
+    ['  =private-value', 'Invalid input: empty key. Expected key=value'],
+  ])('rejects malformed input without exposing its contents (case %#)', (flag, message) => {
+    const parse = () => parseInputs(file(), [flag])
+    expect(parse).toThrow(InvalidInputError)
+    expect(parse).toThrow(new InvalidInputError(message))
+  })
+
+  it('accepts an empty value for a defined text input', () => {
+    expect(parseInputs(file(), ['greeting='])).toEqual({ greeting: '' })
   })
 
   it('rejects an input that no block in scope defines', () => {
