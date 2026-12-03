@@ -461,7 +461,7 @@ export async function encodeRows(
   // apache-arrow reads a struct's fields as null when their types come from another apache-arrow module, such as
   // its ESM build when this package loaded its CJS build.
   assert(
-    columns.every(({ vector }) => vector.type instanceof DataType),
+    columns.every(({ vector }) => vector.data.every(({ type }) => type instanceof DataType)),
     'the columns were read with the apache-arrow module this package loads'
   )
   const rowsPerYield = rowsPerEventLoopYield(columns)

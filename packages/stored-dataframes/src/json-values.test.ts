@@ -250,6 +250,19 @@ describe('encodeRows', () => {
     )
   })
 
+  it('rejects a column whose later chunk was read with another apache-arrow module', async () => {
+    const otherArrow: typeof import('apache-arrow') = createRequire(import.meta.url)('apache-arrow')
+    const type = new Struct([new Field('a', new Int32())])
+    const otherType = new otherArrow.Struct([new otherArrow.Field('a', new otherArrow.Int32())])
+    const vector = vectorFromArray([{ a: 1 }], type).concat(otherArrow.vectorFromArray([{ a: 2 }], otherType))
+    const columns = [{ field: new Field('s', type), vector }]
+
+    await expect(encodeRows(columns, 2)).rejects.toThrow(AssertionError)
+    await expect(encodeRows(columns, 2)).rejects.toThrow(
+      'the columns were read with the apache-arrow module this package loads'
+    )
+  })
+
   it('encodes a page with no columns, which an empty frame gives', async () => {
     expect(await encodeRows([], 0)).toEqual([])
   })
