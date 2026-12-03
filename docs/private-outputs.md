@@ -9,7 +9,7 @@ noContent: false
 Private outputs are in beta. This is an early version, so expect it to change, and tell us what you'd like it to do.
 </Callout>
 
-With private outputs on, a project runs privately: everyone works on the same notebooks, but each person runs them on their own machine with their own credentials, and only they see the results. Turn them on when people query data with their own identity, for example through a [BigQuery](/docs/bigquery-oauth) or [Snowflake](/docs/snowflake-oauth) OAuth integration, and one person's results must never be shown to another.
+With private outputs on, a project runs privately: everyone works on the same notebooks, but each person runs them on their own machine, and only they see the results. Turn them on when people query data with their own identity, for example through a [BigQuery](/docs/bigquery-oauth) or [Snowflake](/docs/snowflake-oauth) OAuth integration, and one person's results must never be shown to another.
 
 To let an app query data with one shared integration and still show each viewer only their own rows, connect [Deepnote identity](/docs/deepnote-identity). It turns on private outputs.
 
@@ -76,7 +76,7 @@ These features aren't available in a project that runs privately, because their 
 ## Schedules, apps and history
 
 - **[Scheduled runs](/docs/scheduling)** run on their owner's machine with the owner's credentials, and only the owner sees their results. The option to update the notebook with the run's results isn't available.
-- **[Published apps](/docs/data-apps)** run in isolated mode: each viewer runs the app in their own session, with their own credentials, and sees only their own results.
+- **[Published apps](/docs/data-apps)** run in isolated mode: each viewer runs the app in their own session and sees only their own results.
 - **Run history** shows each person only their own runs, including runs from before private outputs were turned on.
 - **The History tab** shows who ran a notebook and when, never the results. **View run** is available only for your own runs.
 - **[Version history](/docs/history)** keeps the code of every version. Viewing or restoring a version brings back its code without outputs.
