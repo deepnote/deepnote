@@ -11,15 +11,15 @@ In Deepnote you can build that layer from [modules](/docs/modules), notebooks th
 
 ## What you'll combine
 
-| Feature                                                                 | Role in this playbook                               |
-| ----------------------------------------------------------------------- | --------------------------------------------------- |
-| [Modules](/docs/modules)                                                | Each metric's single definition                     |
-| [Input blocks](/docs/input-blocks)                                      | Parameters such as date range, region or plan       |
-| [Team permissions](/docs/team-permissions) and groups                   | Who can change a definition and who can only use it |
-| [Notebook locking](/docs/notebook-locking)                              | Guards against accidental edits                     |
-| [Version history](/docs/history) and [comments](/docs/comments)         | Records why a definition changed                    |
-| [Scheduling](/docs/scheduling) and [data apps](/docs/data-app-projects) | Consume the definitions in reports and dashboards   |
-| [Deepnote Agent](/docs/deepnote-agent)                                  | Uses the definitions when answering questions       |
+| Feature                                                         | Role in this playbook                               |
+| --------------------------------------------------------------- | --------------------------------------------------- |
+| [Modules](/docs/modules)                                        | Each metric's single definition                     |
+| [Input blocks](/docs/input-blocks)                              | Parameters such as date range, region or plan       |
+| [Team permissions](/docs/team-permissions) and groups           | Who can change a definition and who can only use it |
+| [Notebook locking](/docs/notebook-locking)                      | Guards against accidental edits                     |
+| [Version history](/docs/history) and [comments](/docs/comments) | Records why a definition changed                    |
+| [Scheduling](/docs/scheduling) and [data apps](/docs/data-apps) | Consume the definitions in reports and dashboards   |
+| [Deepnote Agent](/docs/deepnote-agent)                          | Uses the definitions when answering questions       |
 
 ## How modules behave
 
@@ -62,7 +62,7 @@ Sharing with [user groups](/docs/team-permissions#user-groups) keeps step 2 mana
 ### 4. Use the definitions everywhere
 
 - **Ad-hoc analysis:** import the module and set its inputs. The imported variables appear in your notebook like any other.
-- **Apps:** have the notebook behind a [data app](/docs/data-app-projects) import the modules, so the app shows the same numbers as everyone else. Each viewer's run imports them as that viewer, so app users need at least Execute access to the metrics project. Execute access lets them open every notebook in the metrics project and see its outputs, not only the modules the app imports, so keep metrics that the app's users shouldn't see in a separate project. Step 3 gives every workspace member that, but guests and restricted users need the metrics project shared with them directly, or their runs fail on the import.
+- **Apps:** have the notebook behind a [data app](/docs/data-apps) import the modules, so the app shows the same numbers as everyone else. Each viewer's run imports them as that viewer, so app users need at least Execute access to the metrics project. Execute access lets them open every notebook in the metrics project and see its outputs, not only the modules the app imports, so keep metrics that the app's users shouldn't see in a separate project. Step 3 gives every workspace member that, but guests and restricted users need the metrics project shared with them directly, or their runs fail on the import.
 - **Scheduled reports:** a scheduled notebook that imports a module runs it as the schedule's owner on every run, so the report always uses the current definition.
 - **Deepnote Agent:** Agent sees a limited number of the modules you can access, those whose notebooks were created most recently first, and in Edit mode, can insert a module block with the right inputs. See [Trustworthy AI answers on your data](/docs/playbook-trustworthy-ai-answers).
 
@@ -82,6 +82,15 @@ With the setup above:
 | Restricted users and guests          | None, unless the project is shared with them directly | Nothing                                    |
 
 Version history is kept for 7 days on Free, 30 days on Team and without limit on Enterprise.
+
+## Example
+
+The [Lindquett Software example](https://github.com/deepnote/deepnote/tree/main/examples/lindquett-software) runs five apps on one pair of modules in a
+[shared metrics project](https://github.com/deepnote/deepnote/tree/main/examples/lindquett-software/metrics). `Revenue data` exports the governed tables, and every
+notebook imports it: the revenue dashboard, the renewal pricing desk, the churn-risk scores, the data
+checks and the pricing baseline. `Revenue metrics` exports ARR, NRR, GRR and pipeline coverage as
+functions, and the dashboard, the pricing desk and the churn-risk scores all calculate with them, so no
+two apps disagree about a number.
 
 ## Plan requirements
 

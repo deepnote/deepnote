@@ -15,7 +15,7 @@ import type { RequestOptions } from './projects'
  * Endpoints:
  * - `GET  {baseUrl}/v2/projects`                — list projects, paginated via `pageToken`
  * - `GET  {baseUrl}/v2/projects/{id}`           — project detail, including its file inventory
- * - `PATCH {baseUrl}/v2/projects/{id}`           — update static-file sharing/API-access settings
+ * - `PATCH {baseUrl}/v2/projects/{id}`           — publish or unpublish a data app (`dataApp.published`)
  * - `GET  {baseUrl}/v2/projects/{id}/export`    — the whole project as a ZIP of `.deepnote` documents,
  *                                                 one per notebook
  * - `POST {baseUrl}/v2/projects/{id}/import`    — reconcile a ZIP of `.deepnote` documents (the exact
@@ -41,7 +41,7 @@ export const MAX_BUFFERED_PROJECT_FILE_BYTES = 100 * 1024 * 1024
 const MAX_RATE_LIMIT_RETRIES = 5
 const MAX_RATE_LIMIT_WAIT_MS = 60_000
 
-/** Reserved project-file directory for static-site content. */
+/** Reserved project-file directory for data app files. */
 export const PROJECT_STATIC_ROOT = '_deepnote_static'
 
 /**
@@ -74,6 +74,7 @@ const syncProjectSchema = z
   .object({
     id: z.string(),
     name: z.string(),
+    projectType: z.string().optional(),
     createdAt: z.string().optional(),
     updatedAt: z.string().nullish(),
     folder: folderSchema.nullish(),
@@ -97,10 +98,9 @@ const projectFileEntrySchema = z
   })
   .passthrough()
 
-const projectStaticFilesSettingsSchema = z
+const projectDataAppSettingsSchema = z
   .object({
-    sharingEnabled: z.boolean(),
-    apiAccessEnabled: z.boolean(),
+    published: z.boolean(),
     url: z.string().url(),
   })
   .passthrough()
@@ -109,15 +109,24 @@ const projectDetailSchema = z
   .object({
     project: syncProjectSchema.extend({
       files: z.array(projectFileEntrySchema),
-      /** Optional so sync remains compatible with servers deployed before this field existed. */
-      staticFiles: projectStaticFilesSettingsSchema.optional(),
+      /** Optional so a response without notebooks still parses; sync reads notebooks from the export. */
+      notebooks: z.array(z.object({ id: z.string(), name: z.string() }).passthrough()).optional(),
+      /** `null` for projects that are not data apps. Optional so sync keeps working against servers
+       * deployed before this field existed. */
+      dataApp: projectDataAppSettingsSchema.nullable().optional(),
     }),
   })
   .passthrough()
 
-const updateProjectStaticFilesResponseSchema = z
+const updateProjectDataAppResponseSchema = z
   .object({
-    project: syncProjectSchema.extend({ staticFiles: projectStaticFilesSettingsSchema }),
+    project: syncProjectSchema.extend({ dataApp: projectDataAppSettingsSchema.nullable() }),
+  })
+  .passthrough()
+
+const createDataAppProjectResponseSchema = z
+  .object({
+    project: z.object({ id: z.string().min(1), name: z.string() }).passthrough(),
   })
   .passthrough()
 
@@ -168,6 +177,7 @@ export interface ProjectFolder {
 export interface SyncProject {
   id: string
   name: string
+  projectType?: string
   createdAt?: string
   updatedAt?: string | null
   /** `null`/absent when the project sits at the workspace root. */
@@ -181,24 +191,20 @@ export interface ProjectFileEntry {
   updatedAt: string
 }
 
-/** Static website settings and the canonical, server-generated public URL for a project. */
-export interface ProjectStaticFilesSettings {
-  sharingEnabled: boolean
-  apiAccessEnabled: boolean
+/** A data app project's publishing state and the server-generated app URL. */
+export interface ProjectDataAppSettings {
+  /** Whether people with access to the project can open the app. Editors can always open it. */
+  published: boolean
   url: string
 }
-
-/** Fields accepted by `PATCH /v2/projects/{id}` for the project's static website. */
-export type ProjectStaticFilesUpdate =
-  | { sharingEnabled: true; apiAccessEnabled?: boolean }
-  | { sharingEnabled: false; apiAccessEnabled?: false }
-  | { sharingEnabled?: never; apiAccessEnabled: boolean }
 
 export interface ProjectDetail extends SyncProject {
   /** Recursive file inventory (files only, no directories, no contents). */
   files: ProjectFileEntry[]
-  /** Absent only when talking to a server version from before static website settings were exposed. */
-  staticFiles?: ProjectStaticFilesSettings
+  /** The project's notebooks. A data app project has exactly one: the notebook its page runs. */
+  notebooks?: { id: string; name: string }[]
+  /** `null` when the project is not a data app; absent only on servers from before data app settings were exposed. */
+  dataApp?: ProjectDataAppSettings | null
 }
 
 /**
@@ -385,36 +391,71 @@ export async function getProjectDetail(
   return parsed.project
 }
 
+/** A data app project created by {@link createDataAppProject}. */
+export interface CreatedDataAppProject {
+  id: string
+  name: string
+}
+
 /**
- * Update a project's static website settings (`PATCH {baseUrl}/v2/projects/{id}`). The API requires
- * at least one field. Enabling API access also requires sharing to already be enabled or enabled in
- * the same request; disabling sharing disables API access server-side. Contradictory settings throw
- * before a request is sent.
+ * Create an empty data app project (`POST {baseUrl}/v2/projects` with `projectType: 'data_app'`), at the
+ * workspace root or in `folderId`. Deepnote seeds it with a notebook; the app itself is unpublished
+ * until {@link setDataAppPublished} publishes it.
  */
-export async function updateProjectStaticFiles(
+export async function createDataAppProject(
+  baseUrl: string,
+  token: string,
+  project: { name: string; folderId?: string },
+  options: RequestOptions = {}
+): Promise<CreatedDataAppProject> {
+  if (!project.name.trim()) {
+    throw new TypeError('A data app project needs a name.')
+  }
+  const response = await requestOk(
+    `${trimTrailingSlash(baseUrl)}/v2/projects`,
+    {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: project.name.trim(),
+        projectType: 'data_app',
+        ...(project.folderId === undefined ? {} : { folderId: project.folderId }),
+      }),
+    },
+    options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
+    'Failed to create Deepnote project'
+  )
+  const parsed = await parseJsonResponse(response, createDataAppProjectResponseSchema, 'create project')
+  return { id: parsed.project.id, name: parsed.project.name }
+}
+
+/**
+ * Publish or unpublish a data app project (`PATCH {baseUrl}/v2/projects/{id}` with `{ dataApp: { published } }`).
+ * Only `data_app` projects can be published; the API answers 400 for any other project type, and 403
+ * when publishing while **Allow static file sharing in projects** is off for the workspace.
+ */
+export async function setDataAppPublished(
   baseUrl: string,
   token: string,
   projectId: string,
-  update: ProjectStaticFilesUpdate,
+  published: boolean,
   options: RequestOptions = {}
-): Promise<ProjectStaticFilesSettings> {
-  const uncheckedUpdate = update as { sharingEnabled?: boolean; apiAccessEnabled?: boolean }
-  if (uncheckedUpdate.sharingEnabled === false && uncheckedUpdate.apiAccessEnabled === true) {
-    throw new TypeError('API access cannot be enabled while static file sharing is disabled.')
-  }
-
+): Promise<ProjectDataAppSettings> {
   const response = await requestOk(
     `${trimTrailingSlash(baseUrl)}/v2/projects/${encodeURIComponent(projectId)}`,
     {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ staticFiles: update }),
+      body: JSON.stringify({ dataApp: { published } }),
     },
     options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS,
     'Failed to update Deepnote project'
   )
-  const parsed = await parseJsonResponse(response, updateProjectStaticFilesResponseSchema, 'update project')
-  return parsed.project.staticFiles
+  const parsed = await parseJsonResponse(response, updateProjectDataAppResponseSchema, 'update project')
+  if (!parsed.project.dataApp) {
+    throw new Error(`Project ${projectId} is not a data app.`)
+  }
+  return parsed.project.dataApp
 }
 
 /**
@@ -579,6 +620,12 @@ export interface UploadedFile {
 export interface ProjectFileTransferOptions extends RequestOptions {
   /** Optional lower buffered-byte ceiling for this transfer. The hard limit is 100 MiB. */
   maxBytes?: number
+  /**
+   * Replace the file at `path` if one exists, instead of letting the server store the upload at a
+   * unique path beside it. The file never disappears, so anything bound to its path, such as a
+   * Streamlit app serving it, stays in place.
+   */
+  overwrite?: boolean
 }
 
 function projectFileTooLarge(filePath: string, maxBytes: number): ApiError {
@@ -638,10 +685,11 @@ async function readProjectFileBytes(response: Response, filePath: string, maxByt
 /**
  * Upload a working-directory file (`POST {baseUrl}/v2/files`, multipart).
  *
- * **The server generates a *unique* path when `path` already exists — it does not overwrite.** To
- * replace a file, {@link deleteProjectFile} it first (last-write-wins; there is no content-hash or
- * staleness check on the files surface). Buffered uploads are limited to 100 MiB. Returns the stored
- * file's inventory fields.
+ * **Without `options.overwrite`, the server generates a *unique* path when `path` already exists.**
+ * To replace a file, pass `overwrite: true` (last-write-wins; there is no content-hash or staleness
+ * check on the files surface). Deleting first and then uploading also replaces it, but leaves a gap
+ * with no file and drops anything bound to the path, such as a Streamlit app's registration.
+ * Buffered uploads are limited to 100 MiB. Returns the stored file's inventory fields.
  */
 export async function uploadProjectFile(
   baseUrl: string,
@@ -658,6 +706,9 @@ export async function uploadProjectFile(
   const form = new FormData()
   form.set('projectId', projectId)
   form.set('path', filePath)
+  if (options.overwrite) {
+    form.set('overwrite', 'true')
+  }
   // A basename is enough; the destination is `path`. Copy into a fresh ArrayBuffer so the Blob is
   // backed by exactly these bytes regardless of the view's offset into a larger buffer.
   const buffer = new Uint8Array(bytes).buffer
@@ -676,8 +727,8 @@ export async function uploadProjectFile(
 /**
  * Delete a working-directory file (`DELETE {baseUrl}/v2/files?projectId=&path=`).
  *
- * Returns `true` when the file was deleted, `false` when it did not exist (a 404 is not an error for
- * the overwrite-by-delete-then-upload pattern). Other non-2xx responses throw {@link ApiError}.
+ * Returns `true` when the file was deleted, `false` when it did not exist (a 404 is not an error
+ * when the caller only needs the file gone). Other non-2xx responses throw {@link ApiError}.
  */
 export async function deleteProjectFile(
   baseUrl: string,

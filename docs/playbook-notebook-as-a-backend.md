@@ -84,13 +84,20 @@ The machines API controls a project's machine, which the editor, live runs and h
 ## Security
 
 - **A key acts as the person who created it.** Runs use that person's permissions, and runs in private projects work only with the project owner's key. If they leave the workspace or are suspended or deactivated, the key stops working. Create keys for production systems from an account whose lifetime matches the integration, and replace them when people change roles.
-- **Keep the key on the server.** Never put an API key in a browser, a mobile app or a spreadsheet. For a web front end that runs notebooks as the signed-in viewer, build a [data app project](/docs/data-app-projects) instead.
+- **Keep the key on the server.** Never put an API key in a browser, a mobile app or a spreadsheet. For a web front end that runs notebooks as the signed-in viewer, build a [data app project](/docs/data-apps) instead.
 - **Credentials stay in Deepnote.** The calling system never sees database passwords. It sends inputs and receives results.
 - **Validate inputs in the notebook.** Inputs come from another system. Check them before they reach a SQL query, and bind them as [SQL parameters](/docs/sql-cells) rather than building query strings by hand.
 
 ## Limits
 
 Requests are rate limited per minute for each API key, at a level set by the workspace's plan. A response with status 429 means the limit was reached. Wait for the number of seconds in its `Retry-After` header, then retry.
+
+## Example
+
+The `Renewal quote` notebook behind the [Renewal deal desk](https://github.com/deepnote/deepnote/tree/main/examples/lindquett-software/deal-desk) in the Lindquett Software
+example serves two callers. The deal desk app runs it when an account manager picks an account, and
+`crm-client.mjs` shows what a CRM does to get the same quote through the runs API: pass `account_id` and
+`term_years`, wait for the run, and read the `quote` from its `application/json` output.
 
 ## Plan requirements
 

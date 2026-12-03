@@ -12,6 +12,7 @@ import {
 } from '@deepnote/database-integrations'
 import { Command } from 'commander'
 import { afterEach, beforeEach, describe, expect, it, type Mock, type MockedFunction, vi } from 'vitest'
+import { stringify } from 'yaml'
 import { DEEPNOTE_TOKEN_ENV } from '../constants'
 
 // Create mock engine functions
@@ -2305,18 +2306,19 @@ describe('run command', () => {
       it('throws error for invalid input format (no equals)', async () => {
         await expect(action(HELLO_WORLD_FILE, { input: ['missing-equals'] })).rejects.toThrow('program.error called')
 
-        expect(programErrorSpy).toHaveBeenCalled()
-        const errorArg = programErrorSpy.mock.calls[0][0]
-        expect(errorArg).toContain('Invalid input format')
-        expect(errorArg).toContain('missing-equals')
+        expect(programErrorSpy).toHaveBeenCalledWith(
+          'Invalid input format. Expected key=value',
+          expect.objectContaining({ exitCode: 2 })
+        )
       })
 
       it('throws error for empty key', async () => {
         await expect(action(HELLO_WORLD_FILE, { input: ['=value'] })).rejects.toThrow('program.error called')
 
-        expect(programErrorSpy).toHaveBeenCalled()
-        const errorArg = programErrorSpy.mock.calls[0][0]
-        expect(errorArg).toContain('empty key')
+        expect(programErrorSpy).toHaveBeenCalledWith(
+          'Invalid input: empty key. Expected key=value',
+          expect.objectContaining({ exitCode: 2 })
+        )
       })
 
       it('passes empty inputs when no --input flags provided', async () => {
@@ -2509,6 +2511,10 @@ describe('run command', () => {
         blocksToExecuteWithDeps: [],
         newlyComputedBlocksContentDeps: [],
       })
+      mockParseIntegrationsFile.mockResolvedValue({
+        integrations: [],
+        issues: [],
+      })
 
       program = new Command()
       program.exitOverride()
@@ -2524,6 +2530,28 @@ describe('run command', () => {
       consoleLogSpy.mockRestore()
       programErrorSpy.mockRestore()
       process.exitCode = originalExitCode
+    })
+
+    it('lists executable blocks with uppercase sortingKeys before lowercase ones, as Deepnote Cloud orders them', async () => {
+      const file = parseDeepnoteFixture(HELLO_WORLD_FILE)
+      file.project.notebooks[0].blocks = [
+        { id: 'listed-second', type: 'code', content: '', blockGroup: 'g1', sortingKey: 'a0', metadata: {} },
+        { id: 'not-listed', type: 'text-cell-p', content: 'Prose', blockGroup: 'g2', sortingKey: '0', metadata: {} },
+        { id: 'listed-first', type: 'code', content: '', blockGroup: 'g3', sortingKey: 'Z0', metadata: {} },
+      ]
+      const tempDir = fs.mkdtempSync(join(os.tmpdir(), 'run-test-'))
+      const tempFile = join(tempDir, 'mixed-case-keys.deepnote')
+      // Not serializeDeepnoteFile: it renumbers sortingKeys by array position, erasing the keys under test.
+      fs.writeFileSync(tempFile, stringify(file))
+
+      try {
+        await action(tempFile, { dryRun: true, output: 'json' })
+      } finally {
+        fs.rmSync(tempDir, { recursive: true })
+      }
+
+      const jsonOutput = getJsonOutput(consoleLogSpy) as { blocks: Array<{ id: string }> }
+      expect(jsonOutput.blocks.map(block => block.id)).toEqual(['listed-first', 'listed-second'])
     })
 
     it('does not start ExecutionEngine in dry-run mode', async () => {

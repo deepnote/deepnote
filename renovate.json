@@ -1,5 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "constraints": {
+    "ghActionsLock": "v0.4.1"
+  },
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "draftPR": true,
   "pinDigests": true,
@@ -19,6 +22,12 @@
       "groupName": "non-major dependencies",
       "groupSlug": "non-major",
       "matchPackageNames": ["*"]
+    },
+    {
+      "description": "openapi-typescript 7 runs only on TypeScript 5 (peer ^5.x)",
+      "matchFileNames": ["openapi-types/package.json"],
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6"
     },
     {
       "description": "Security updates with high priority",

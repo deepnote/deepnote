@@ -1,13 +1,9 @@
 ---
 title: Streamlit app projects
 description: Describe an interactive Python app, and Deepnote Agent writes and hosts it with Streamlit.
-noIndex: true
+noIndex: false
 noContent: false
 ---
-
-<Callout status="info">
-Streamlit app projects are in beta. This is an early version, so expect it to change, and tell us what you'd like it to do.
-</Callout>
 
 A Streamlit app project is a [Streamlit](https://streamlit.io) app you build by chatting with [Deepnote Agent](/docs/deepnote-agent). Describe what you need, such as a forecasting tool, a CSV explorer, or a dashboard, and the agent writes the Python code, hosts the app, and adds controls that rerun your analysis as people use them. Refine it in chat and share it with your team.
 
@@ -110,10 +106,11 @@ API key with
 
 For other API calls as the viewer, `deepnote_toolkit.streamlit.current_user_api_credentials()`
 returns the viewer's short-lived token and the API origin it is valid for. The token can read the
-notebook's inputs, start detached runs, and read the viewer's own runs and their
-[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook); other endpoints return
-`403`. To build the same kind of app as a web page instead of in Python, see
-[Data app projects](/docs/data-app-projects).
+notebook's inputs, start detached runs, read the viewer's own runs and their
+[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), and read pages of
+[DataFrames stored in this project by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page);
+other endpoints return `403`. To build the same kind of app as a web page instead of in Python, see
+[Data apps](/docs/data-apps).
 
 ## Changing the look
 
