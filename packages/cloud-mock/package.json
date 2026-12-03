@@ -48,7 +48,7 @@
     "@deepnote/cloud": "workspace:*"
   },
   "engines": {
-    "node": ">=22.14.0",
+    "node": ">=22.15.0",
     "pnpm": ">=10.17.1"
   },
   "publishConfig": {
