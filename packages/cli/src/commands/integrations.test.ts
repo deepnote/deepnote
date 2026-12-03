@@ -20,11 +20,15 @@ vi.mock('@deepnote/database-integrations', async importOriginal => {
 
 // Mock output functions to suppress console output during tests
 const mockDebug = vi.hoisted(() => vi.fn())
+const mockLog = vi.hoisted(() => vi.fn())
+const mockOutput = vi.hoisted(() => vi.fn())
+const mockWarn = vi.hoisted(() => vi.fn())
 vi.mock('../output', () => ({
   debug: mockDebug,
-  log: vi.fn(),
-  output: vi.fn(),
+  log: mockLog,
+  output: mockOutput,
   error: vi.fn(),
+  warn: mockWarn,
 }))
 
 import { existsSync } from 'node:fs'
@@ -316,7 +320,7 @@ describe('integrations command', () => {
 
       await updateDotEnv(envPath, { PASS: 'p$ss#word=123' })
       const result = await readDotEnv(envPath)
-      expect(result.PASS).toBe('p\\$ss#word=123')
+      expect(result.PASS).toBe('p$ss#word=123')
     })
   })
 
@@ -832,6 +836,51 @@ integrations:
         expect(mockDebug).toHaveBeenCalledWith(
           expect.stringContaining('Skipping invalid or unsupported integration "Comet ML" (env)')
         )
+      })
+
+      it('stores only the secrets that the .env file reads back unchanged', async () => {
+        const badIntegration = createMockIntegration({
+          id: 'bad-id',
+          metadata: {
+            host: 'localhost',
+            database: 'test-database',
+            user: 'test-user',
+            password: 'a\nb\\nc',
+          },
+        })
+        mockFetchIntegrations.mockResolvedValueOnce([createMockIntegration(), badIntegration])
+
+        const filePath = join(tempDir, 'test-skipped-secret.yaml')
+        const envFilePath = join(tempDir, 'test-skipped-secret.env')
+
+        await runPullCommand(['--file', filePath, '--env-file', envFilePath])
+
+        const envContent = await readFile(envFilePath, 'utf-8')
+        expect(envContent).toBe('TEST_ID_123__PASSWORD=secret123\n')
+        expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('BAD_ID__PASSWORD'))
+        expect(mockOutput).toHaveBeenCalledWith(expect.stringContaining('Stored 1 secret(s)'))
+      })
+
+      it('reports no stored secrets when every secret is skipped', async () => {
+        const badIntegration = createMockIntegration({
+          id: 'bad-id',
+          metadata: {
+            host: 'localhost',
+            database: 'test-database',
+            user: 'test-user',
+            password: 'a\nb\\nc',
+          },
+        })
+        mockFetchIntegrations.mockResolvedValueOnce([badIntegration])
+
+        const filePath = join(tempDir, 'test-all-skipped.yaml')
+        const envFilePath = join(tempDir, 'test-all-skipped.env')
+
+        await runPullCommand(['--file', filePath, '--env-file', envFilePath])
+
+        expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('BAD_ID__PASSWORD'))
+        expect(mockLog).not.toHaveBeenCalledWith(expect.stringContaining('Updated'))
+        expect(mockOutput).not.toHaveBeenCalledWith(expect.stringContaining('Stored'))
       })
 
       it('fails with exit code 2 and writes nothing when the local file has invalid YAML', async () => {

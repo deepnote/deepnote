@@ -324,8 +324,11 @@ export async function editIntegration(options: IntegrationsEditOptions): Promise
 
   const secretCount = Object.keys(secrets).length
   if (secretCount > 0) {
-    await updateDotEnv(envFilePath, secrets)
-    log(chalk.dim(`Updated ${envFilePath} with ${secretCount} secret(s)`))
+    const skippedSecrets = await updateDotEnv(envFilePath, secrets)
+    const writtenSecretCount = secretCount - skippedSecrets.length
+    if (writtenSecretCount > 0) {
+      log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
+    }
   }
 
   await writeIntegrationsFile(filePath, doc)

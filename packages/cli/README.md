@@ -890,6 +890,8 @@ deepnote integrations pull
 
 If the local integrations file contains invalid YAML (for example, unresolved merge conflict markers), the command fails with exit code 2 and does not modify any files — fix or delete the file manually, then re-run.
 
+`integrations pull`, `integrations add`, and `integrations edit` do not write a secret to the `.env` file when the file would not read it back unchanged, for example a value with a line break that also contains the two characters `\n`, or a value that conflicts with lines already in the file. The command prints a warning naming the env var, leaves any existing `.env` entry for that env var as it was, and writes every other secret.
+
 **Examples:**
 
 ```bash
