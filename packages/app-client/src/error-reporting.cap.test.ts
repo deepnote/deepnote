@@ -8,7 +8,13 @@ it('reports no more than STATIC_FILES_APP_MAX_ERRORS distinct errors per page lo
   script.src = 'https://deepnote.test/static/app-client/v1.js'
   Object.defineProperty(document, 'currentScript', { value: script, configurable: true })
   const postMessage = vi.fn()
-  vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window)
+  const shell = document.createElement('iframe')
+  document.body.append(shell)
+  if (shell.contentWindow == null) {
+    throw new Error('iframe contentWindow is null')
+  }
+  vi.spyOn(shell.contentWindow, 'postMessage').mockImplementation(postMessage)
+  vi.spyOn(window, 'parent', 'get').mockReturnValue(shell.contentWindow)
   const { reportErrorsToParent } = await import('./error-reporting')
   reportErrorsToParent()
   postMessage.mockClear()

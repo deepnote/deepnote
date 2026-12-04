@@ -19,8 +19,11 @@ describe('answerPreviewRequests', () => {
     document.body.append(shell)
     // jsdom has no FontFaceSet.
     Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } })
+    if (shell.contentWindow == null) {
+      throw new Error('iframe contentWindow is null')
+    }
     // The client answers only inside a frame, and jsdom's window is its own parent.
-    vi.spyOn(window, 'parent', 'get').mockReturnValue(shell.contentWindow as Window)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(shell.contentWindow)
     const { answerPreviewRequests } = await import('./preview-capture')
     answerPreviewRequests()
   })

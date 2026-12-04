@@ -21,7 +21,13 @@ describe('reportErrorsToParent', () => {
     const script = document.createElement('script')
     script.src = `${SHELL_ORIGIN}/static/app-client/v1.js`
     Object.defineProperty(document, 'currentScript', { value: script, configurable: true })
-    vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage } as unknown as Window)
+    const shell = document.createElement('iframe')
+    document.body.append(shell)
+    if (shell.contentWindow == null) {
+      throw new Error('iframe contentWindow is null')
+    }
+    vi.spyOn(shell.contentWindow, 'postMessage').mockImplementation(postMessage)
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(shell.contentWindow)
     console.error = writtenToConsole
     const { reportErrorsToParent } = await import('./error-reporting')
     reportErrorsToParent()
