@@ -34,7 +34,7 @@ The app can query the integrations connected to the project, the same way as oth
 
 The app can show text written by an agent block in the notebook, such as a summary of the latest numbers. Ask the agent to add one. The app runs the notebook for each viewer once per session, so the summary matches the data they see.
 
-This uses the app's API access, which is on by default. You can turn it off with **Allow API access for all Streamlit apps in this project** in the app's settings.
+This uses the app's API access, which is on by default. You can turn it off with **Allow API access for all Streamlit apps in this project** in the app's settings. Workspace admins can turn it off for every app in the workspace with **Allow API access for apps** in **Settings & members → Project settings**.
 
 ### Running the notebook from the app
 

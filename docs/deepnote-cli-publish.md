@@ -144,6 +144,10 @@ published app. See the
 for the token handshake. The handshake reply also names the project's notebook as `notebookId`, so the
 page doesn't need to set it.
 
+Workspace admins can turn off API access for every data app and Streamlit app in the workspace with
+**Allow API access for apps** in **Settings & members → Project settings**. While it is off, the
+page gets no viewer token, even for the project's editors, and tokens it already holds answer `403`.
+
 ### Remove files from an earlier build
 
 ```bash
