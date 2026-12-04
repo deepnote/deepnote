@@ -385,7 +385,8 @@ integrations:
 
     await screen.next()
     expect(screen.getScreen()).toContain('Password:')
-    screen.type('a\u2028b')
+    // With every quote character, a #, and no backslash, no single-line .env encoding reads this value back.
+    screen.type('a\'b"c`d#e')
     screen.keypress('enter')
 
     await screen.next()

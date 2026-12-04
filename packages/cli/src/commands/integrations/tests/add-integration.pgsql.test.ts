@@ -142,7 +142,8 @@ describe('add-integration pgsql', () => {
 
     const promise = createIntegration({ file: filePath, envFile: envFilePath })
 
-    await fillBaseFields({ password: 'a\u2028b' })
+    // With every quote character, a #, and no backslash, no single-line .env encoding reads this value back.
+    await fillBaseFields({ password: 'a\'b"c`d#e' })
     await declineSshAndSsl()
 
     await promise
