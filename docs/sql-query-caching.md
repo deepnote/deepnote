@@ -64,7 +64,7 @@ These options are only displayed if project-level caching is enabled.
 
 ## Exceptions
 
-Caching has the following limitations: - If the returned result is larger than 5GB, caching won’t be applied to that given query. - Caching only works for SQL blocks connected to integrations; DataFrame SQL blocks do not utilize the cache. - Caching is disabled for integrations that uses OAuth for authentication.
+Caching has the following limitations: - If the returned result is larger than 5GB, caching won’t be applied to that given query. - If the returned result contains values that can’t be stored in the Parquet format, such as integers that don’t fit in 64 bits, caching won’t be applied to that given query. - Caching only works for SQL blocks connected to integrations; DataFrame SQL blocks do not utilize the cache. - Caching is disabled for integrations that uses OAuth for authentication.
 
 In addition, while query caching offers great benefits, there may be specific scenarios where relying on caching may not be ideal.
 
