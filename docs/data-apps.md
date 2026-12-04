@@ -110,7 +110,7 @@ A new data app is unpublished, so only editors of the project can open it. To le
 
 To make the app editor-only again, set it to **Unpublished**.
 
-Published apps open only when **Allow static file sharing in projects** is on in **Settings & members → Project settings**.
+Published apps open only when **Allow static file sharing in projects** is on in **Settings & members → Project settings**. An app that runs the notebook or reads its results also needs **Allow API access for apps** there; it is on by default, and turning it off stops API access for every data app and Streamlit app in the workspace.
 
 To publish from code, upload a local build with [`deepnote publish`](/docs/deepnote-cli-publish), or call
 `PATCH /v2/projects/{projectId}` with `{ "dataApp": { "published": true } }` through the

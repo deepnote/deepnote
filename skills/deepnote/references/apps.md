@@ -55,7 +55,8 @@ created in the UI retain their registration.
 For ordinary Python integration access, use the project's integrations. Federated-auth integrations
 require each viewer to authenticate; see [Streamlit apps](https://deepnote.com/docs/streamlit).
 
-For public API calls as the viewer, the project owner must enable Streamlit app API access, and
+For public API calls as the viewer, the project owner must enable Streamlit app API access, the
+workspace must allow API access for apps (on by default), and
 the viewer must be signed in with direct project access. This token can access notebooks and stored
 DataFrames only in the hosting project. Handle missing viewer credentials with a sign-in/access
 hint or saved results instead of offering a run that will fail.
@@ -79,7 +80,8 @@ directory's `index.html`. Other paths serve exact filenames, so link to `about.h
 
 ### Add viewer API access
 
-A published data app always has viewer API access. When it needs notebook inputs or runs, use the token handshake in
+A published data app has viewer API access unless a workspace admin turned off **Allow API access for
+apps** in the workspace settings; then the shell hands out no token and existing tokens answer `403`. When it needs notebook inputs or runs, use the token handshake in
 [cloud app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/cloud-app): request a token from the Deepnote shell over `postMessage`, pin
 the shell origin when sending and receiving messages, and send API requests to the returned API
 origin. Keep personal development tokens out of the published build.
