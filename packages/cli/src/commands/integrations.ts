@@ -176,9 +176,13 @@ async function pullIntegrations(options: IntegrationsPullOptions): Promise<void>
   }
 
   // Write secrets to .env file
+  let writtenSecretCount = 0
   if (secretCount > 0) {
-    await updateDotEnv(envFilePath, secrets)
-    log(chalk.dim(`Updated ${envFilePath} with ${secretCount} secret(s)`))
+    const skippedSecrets = await updateDotEnv(envFilePath, secrets)
+    writtenSecretCount = secretCount - skippedSecrets.length
+    if (writtenSecretCount > 0) {
+      log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
+    }
   }
 
   // Write YAML file (with comments and formatting preserved)
@@ -199,8 +203,8 @@ async function pullIntegrations(options: IntegrationsPullOptions): Promise<void>
   if (preservedCount > 0) {
     output(chalk.dim(`  Preserved ${preservedCount} local-only integration(s)`))
   }
-  if (secretCount > 0) {
-    output(chalk.dim(`  Stored ${secretCount} secret(s) in ${envFilePath}`))
+  if (writtenSecretCount > 0) {
+    output(chalk.dim(`  Stored ${writtenSecretCount} secret(s) in ${envFilePath}`))
   }
 }
 
