@@ -85,8 +85,9 @@ the shell origin when sending and receiving messages, and send API requests to t
 origin. Keep personal development tokens out of the published build.
 
 An app's viewer token can access notebooks and stored DataFrames in the hosting project and other
-projects in the same workspace where the viewer has direct access; starting runs in other projects
-also requires execute permission. The token cannot list notebooks. Use the handshake reply's
+projects in the same workspace where the viewer has direct access, except private projects (whose
+workspace members have No access), even the viewer's own; starting runs in other projects also
+requires execute permission. The token cannot list notebooks. Use the handshake reply's
 `notebookId` for the app's own notebook and supply other notebooks' IDs explicitly. Design the UI
 around its supported operations:
 
