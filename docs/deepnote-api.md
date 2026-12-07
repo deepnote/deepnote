@@ -85,6 +85,14 @@ A data app's token reads them in the app's own project, even for visitors of a p
 other projects in the workspace where the viewer has direct access. A Streamlit app's token reads
 them only in its own project, and neither reads them in a project that runs privately.
 
+<Callout status="warning">
+The viewer token carries the viewer's access, and the app's page decides what to do with it. A data
+app's page is a file in its project, so anyone who can edit the project, in Deepnote, with
+`deepnote publish` or through this API, can make the page read and run notebooks in any project its
+viewers can access, including projects the editor can't open. Give edit access to a data app only to
+people you'd trust with the access of everyone who opens it.
+</Callout>
+
 ## Related
 
 - [API reference](/docs/api-reference): every endpoint, parameter and response

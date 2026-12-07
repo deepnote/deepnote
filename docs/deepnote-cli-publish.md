@@ -144,6 +144,10 @@ published app. See the
 for the token handshake. The handshake reply also names the project's notebook as `notebookId`, so the
 page doesn't need to set it.
 
+Because the page decides what the token is used for, anyone who can publish to the project can act
+with the access of each person who opens the app. See
+[Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
+
 ### Remove files from an earlier build
 
 ```bash
