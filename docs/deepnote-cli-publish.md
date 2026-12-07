@@ -132,8 +132,8 @@ to the people with project access and can't make it public.
 A published data app can read notebook inputs and run the project's notebook as the person viewing
 it. Deepnote hands the page a viewer token that expires after 15 minutes. It can read notebook
 inputs and block metadata (without source), read the notebook's
-[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), start detached runs in this project or other projects
-in the workspace where the viewer has direct access, except private ones (runs in other projects
+[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), start detached runs in this project or other
+non-private projects in the workspace where the viewer has direct access (runs in other projects
 also require execute permission), poll the viewer's own runs for their `snapshotBlocks`, and read pages of
 [DataFrames that notebooks stored by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page).
 Visitors of a public app can start runs only with **Execute** access and get an empty

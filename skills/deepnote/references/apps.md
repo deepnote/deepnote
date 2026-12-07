@@ -84,10 +84,11 @@ A published data app always has viewer API access. When it needs notebook inputs
 the shell origin when sending and receiving messages, and send API requests to the returned API
 origin. Keep personal development tokens out of the published build.
 
-An app's viewer token can access notebooks and stored DataFrames in the hosting project and other
-projects in the same workspace where the viewer has direct access, except private projects (whose
-workspace members have No access), even the viewer's own; starting runs in other projects also
-requires execute permission. The token cannot list notebooks. Use the handshake reply's
+An app's viewer token can access notebooks and stored DataFrames in the hosting project, even when
+it is private, and in other projects in the same workspace where the viewer has direct access,
+unless they are private (workspace members have No access). Another private project is refused
+even when the viewer owns it or was invited to it. Starting runs in other projects also requires
+execute permission. The token cannot list notebooks. Use the handshake reply's
 `notebookId` for the app's own notebook and supply other notebooks' IDs explicitly. Design the UI
 around its supported operations:
 
