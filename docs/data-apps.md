@@ -1,133 +1,246 @@
 ---
 title: Data apps
-description: Some analyses are best presented with the journey to get there, while others call for a more polished interface. You may wish to hide some code blocks so they don’t distract from the story you are trying to tell, or parametrize the notebook with a couple of inputs so your audience knows which knobs to turn. With Deepnote, you can now create stunning apps that will impress your CEO.
+description: Describe a dashboard or data tool, and Deepnote Agent builds it as a web app backed by a notebook.
 noIndex: false
 noContent: false
 ---
 
-<Callout status="warning">
-Apps published from notebook blocks are deprecated. To build a new app, use a [data app project](/docs/data-app-projects), a custom HTML page backed by a notebook, or a [Streamlit app project](/docs/streamlit-app-projects). [Choosing how to build an app](/docs/playbook-choosing-an-app-type) compares them. Neither can be embedded in another site or shared with anyone who has the link; to put a chart or table in another tool, [embed the block](/docs/sharing-and-embedding-blocks). This page describes block apps for people who still maintain one.
+A data app is a web app you build by chatting with [Deepnote Agent](/docs/deepnote-agent). Describe what you need, such as a sales dashboard, a data explorer, or an interactive tool, and the agent builds the app and connects it to a notebook that queries and prepares the data. Refine it in chat and share it with your team.
+
+Each data app lives in its own project, so you'll also see it called a data app project.
+
+For a Python app, see [Streamlit app projects](/docs/streamlit-app-projects). To put a chart or table in another tool, [embed the block](/docs/sharing-and-embedding-blocks). Not sure which one fits? [Choosing how to build an app](/docs/playbook-choosing-an-app-type) compares them.
+
+<Callout status="info">
+Looking for apps published from notebook blocks? They're deprecated. See [Legacy block apps](#legacy-block-apps) at the end of this page.
 </Callout>
+
+## Creating a data app
+
+1. Click **Create new** in your workspace and choose **New data app**.
+2. Describe the app you want, or pick one of the suggested prompts.
+3. The agent looks for data in your connected integrations and project files and builds a first version. If nothing fits, it uses clearly labeled sample data and offers to connect real data.
+
+After your first prompt, the app opens next to the chat. Keep asking for changes, such as a new chart, another filter, or a different layout, and the agent updates the app.
+
+## How a data app works
+
+A data app has two parts:
+
+- **The page:** an HTML page with its own styles and scripts, stored in `_deepnote_static/index.html`. Filtering, sorting, and charts run in the page.
+- **The notebook:** runs the SQL and Python behind the app and returns the data the page needs. Queries, credentials, and heavy computation stay in the notebook, never in the page.
+
+To see the notebook, click **Show notebook** in the top bar. Click **Show app** to go back.
+
+### Data and refreshes
+
+Runs are per person. Once someone has run the app, opening or reloading it shows the results of their own latest run rather than running anything again. To get fresh numbers they submit the app's inputs, or use its rerun control if it has one, and the whole notebook runs again for them.
+
+Until someone has run the app themselves, what they see depends on **Let everyone with access see results without running the app**, under **General** in the project's **Settings** sidebar:
+
+- **On:** they see the results of the latest run by an editor or admin, a scheduled run included.
+- **Off:** the app shows no data apart from [stored DataFrames](#stored-dataframes), and asks them to run it.
+
+The setting is always on while the app is scheduled or public, unless **Private outputs** is on, which always turns it off.
+
+Running blocks in the editor doesn't change what the app shows, except for [stored DataFrames](#stored-dataframes).
+
+### Scheduling
+
+To keep the app's data fresh, schedule its notebook. Click **Schedule notebook** next to **Run** at the top of the notebook, or **Scheduled Runs** under **Triggers** in the project's **Settings** sidebar. See [Scheduling](/docs/scheduling) for the options. Scheduling turns on **Let everyone with access see results without running the app**, so everyone with access who hasn't run the app sees the latest scheduled results.
+
+### Inputs
+
+The app's controls use the notebook's [input blocks](/docs/input-blocks). When someone changes a control and submits, the notebook runs with their values.
+
+### Stored DataFrames
+
+For a table too large to load on every run, ask the agent to store it in the project as a DataFrame. The app then pages through the stored DataFrame without running the notebook, so it loads even for people who haven't run the app.
+
+Every viewer, including visitors of a public app, sees the same stored DataFrame, whatever inputs they choose. It changes when the block that stores it runs, in the editor or in a scheduled run, not when viewers reload the app or submit inputs. Stored DataFrames aren't available when **Private outputs** is on.
+
+### AI summaries
+
+The app can show text written by an agent block in the notebook, such as a summary of the latest numbers. Ask the agent to add one. The summary is written on each run, so it matches the data the viewer sees.
+
+### Using data from another app
+
+A data app can show another app's data by connecting to that app's notebook instead of copying its queries. Ask the agent to use the other app's data. People who open your app need at least **View** access to the other app's project.
+
+## Fixing errors
+
+After each change, the agent reloads the app, checks it for errors, and fixes them on its own. If an error is still there after two tries, it tells you what's still failing.
+
+If the app hits an error while you're using it, a message appears above the app. Click **Fix** to let the agent fix it.
+
+## Changing the look
+
+New apps use a calm, Deepnote-like theme with light and dark modes. Ask the agent for another look, such as your brand's colors and fonts.
+
+## Examples
+
+Three data apps built on public data are in the Deepnote repository, under [`examples/data-apps`](https://github.com/deepnote/deepnote/tree/main/examples/data-apps). Each folder is one project: a notebook that downloads and prepares the data, and the page that shows it.
+
+- **[Global ship traffic](https://github.com/deepnote/deepnote/tree/main/examples/data-apps/ship-traffic-globe)** turns six years of AIS position reports into a 3D globe and a flat map of the world's shipping lanes, down to the busiest straits and canals.
+
+  ![A dark 3D globe with the world's shipping lanes drawn as glowing tracks, beside a ranked list of the busiest passages and their share of world traffic](../assets/examples/data-apps/ship-traffic-globe.webp)
+
+- **[The Night Shift](https://github.com/deepnote/deepnote/tree/main/examples/data-apps/bird-migration-europe)** shows a season of nightly bird migration over Europe, measured by weather radars, beside the wind that shapes it.
+
+  ![A night map of Europe where each weather radar glows with the birds flying over it, with wind streaks behind them and a timeline of the migration season below](../assets/examples/data-apps/bird-migration-europe.webp)
+
+- **[The coastline paradox](https://github.com/deepnote/deepnote/tree/main/examples/data-apps/coastline-paradox)** walks a ruler along nine Greek islands, from tens of kilometers down to tens of meters, and plots each coastline growing as the ruler shrinks.
+
+  ![Satellite view of Milos with straight measuring sticks walked around its coastline, and a panel giving the measured length, stick count and fractal dimension](../assets/examples/data-apps/coastline-paradox.webp)
+
+None of them need an API key, and each notebook caches its downloads in the project, so only the first run is slow. Their pages are written by hand rather than by the agent, which is how to take an app past what chat gives you: the page is yours, and the notebook still does the querying and the heavy work behind it.
+
+For apps built on a company's own data, see [`examples/lindquett-software`](https://github.com/deepnote/deepnote/tree/main/examples/lindquett-software), five tools one fictional SaaS company runs on Deepnote.
+
+## Publishing and sharing
+
+A new data app is unpublished, so only editors of the project can open it. To let others use it:
+
+1. Click **Share** in the top bar and set the app to **Published**.
+2. Invite people, groups, or your workspace, and choose their access:
+   - **App user:** can open and use the published app, but can't see the notebook or the app's code. New collaborators get this access by default.
+   - **View:** can also open the project and see the notebook and the app's code, without changing them.
+   - **Edit:** can change the app and the notebook, use the agent, and publish or unpublish the app.
+3. Click **Copy link to app** and send the link.
+
+To make the app editor-only again, set it to **Unpublished**.
+
+Published apps open only when **Allow static file sharing in projects** is on in **Settings & members → Project settings**.
+
+To publish from code, upload a local build with [`deepnote publish`](/docs/deepnote-cli-publish), or call
+`PATCH /v2/projects/{projectId}` with `{ "dataApp": { "published": true } }` through the
+[Deepnote API](/docs/deepnote-api). Send `false` to unpublish.
+
+### Sharing an app publicly
+
+A published app can be made public, so anyone with its link can open it, including people without a Deepnote account. Public apps are available on the Team and Enterprise plans, and only a project admin can make an app public.
+
+Public access can be turned on only here, in the app's **Share** dialog. The [CLI](/docs/deepnote-cli-publish) and the [API](/docs/deepnote-api) can publish an app to the people with project access, but can't open it to anyone with the link: making an app public is a deliberate step someone takes in Deepnote, not something a script or a pipeline can do.
+
+1. Click **Share** in the top bar.
+2. Under **Anyone with a link to this app**, choose the access:
+   - **View:** visitors see the latest saved results from runs by the app's editors and admins. Results from their later runs become public too.
+   - **Execute:** visitors can also run the app with their own inputs and see their own results.
+3. Click **Copy link to app** and send the link.
+
+Visitors can't open the project or the notebook. Before you make an app public, keep in mind:
+
+- Check the app for sensitive information. Anyone can forward the link or keep a copy of what they see.
+- Visitor runs use your workspace's machines and integrations. They can read the project's files but can't change them.
+- All visitors of an app share one limit on runs. A busy app asks them to try again in a few minutes.
+- Making the app public turns on **Let everyone with access see results without running the app**, so everyone with access to the project sees the same results until they run the app.
+- When **Private outputs** is on, visitors see only the results of their own runs, so an app with **View** access shows them no results.
+- An app in a project with [Deepnote identity](/docs/deepnote-identity) can't be made public.
+
+To make the app private again, choose **Disabled**. The app also stops being public when you unpublish it.
+
+Public apps open only when **Allow apps to be shared publicly** and **Allow static file sharing in projects** are on in **Settings & members → Project settings**. Turning off **Allow apps to be shared publicly** removes public access from every app in the workspace and keeps the apps published for collaborators.
+
+### Embedding a public app
+
+The link of a public app also works in an iframe on another site:
+
+```html
+<iframe
+  src="https://deepnote.com/apps/your-app"
+  width="100%"
+  height="600"
+></iframe>
+```
+
+Use the link from **Copy link to app** as the `src`. An embedded app shows a compact Deepnote top bar, and everyone uses it as a visitor, even when they are signed in to Deepnote.
+
+## Legacy block apps
+
+Before data apps, you published an app by picking blocks from a notebook. That experience is deprecated, so build new apps as data apps instead. This section is for people who still maintain a block app.
 
 ![Airbnb pricing app with maps and a borough price summary](../assets/docs/data-apps/airbnb-pricing-app.webp)
 
 ### How to create an app
 
-To publish a project as an app, open the notebook you would like to publish and select **Create app** in the top right corner.
-
-Next, click the **Add all blocks** button to add all blocks to the app, or add blocks individually by using the **Add block to app** button in the top right corner of your blocks.
-
-For executable blocks you can choose to only display the output, the code, or both.
+Open the notebook and select **Create app** in the top right corner. Click **Add all blocks**, or add blocks one by one with **Add block to app**. For executable blocks, you choose whether to show the output, the code, or both.
 
 In **App settings**, you can turn on **Hide code blocks**, **Make app full-width**, or **Show table of contents**.
 
-<Callout status="info">
-Note there can be only **one**  app per project. In order to create more apps split your work across multiple projects.
-</Callout>
+There can be only one app per project. To create more apps, split your work across multiple projects.
 
 ### App sharing settings
 
-Just like you can set the [sharing settings for projects](/docs/share-projects), you can set the access controls for your app. For example, it is possible to have a private project with a public app. In this case, no one will be able to open and edit your project; however, the app will be visible to anyone.
+Set the app's visibility through the **Sharing** dropdown in **App settings**. It's separate from the [sharing settings of the project](/docs/share-projects), so a private project can have a public app.
 
-Set app visibility through the **Sharing** dropdown in **App settings**.
+- **Same as this project.** Only people who can view the project can open the app.
+- **Anyone with a link.** Only people who have the link can open the app. It's hidden from your public profile and search engines.
+- **Public.** The app is visible in your public profile and can be indexed by search engines.
 
-The following access levels are available:
+In a project with [Deepnote identity](/docs/deepnote-identity), only signed-in people can open the app, whatever this setting is.
 
-- **Same as this project.** Only people who can view the project can access the app. Access depends on your [project sharing settings](/docs/share-projects).
-- **Anyone with a link.** Only people with whom you share the link can access the app. It is hidden from your public profile and search engines.
-- **Public.** Your app is visible in your public profile and can be indexed by search engines. This is useful if you would like others to come across your work.
-
-It is important to note that these settings apply to all the content within the notebooks, regardless of the visibility of individual blocks. Even if certain blocks are hidden within the notebook, the content of these hidden blocks remains accessible to those who have access to the app. This means that sensitive or private data within hidden blocks is not excluded from the access permissions set for the app. You should be mindful of this when deciding what information to include in notebooks linked to apps with broader access settings.
+Anyone with access to the app can reach the content of every block in its notebook, hidden blocks included. Keep sensitive data out of notebooks behind widely shared apps.
 
 ### Live updates
 
-Changes in the notebook are now automatically saved to your app to improve your development speed.
-
-There are three ways to make changes to already published apps:
-
-1. **Small updates.** You can simply edit the notebook to make immediate changes to the app. The app viewers will need to refresh the tab in order to see them.
-2. **Duplicating the notebook and bringing changes over.** For larger changes, you may wish to first prepare them in a copy of the notebook, and once you are satisfied, you can paste them over to the original notebook.
-3. **Duplicating the notebook and republishing it.** If you want to ensure that your app is in a working state at all times, prepare them in a copy of the notebook, and once you are satisfied, publish the new notebook. Block visibility and other configuration options will be preserved, you only need to check how you want to display any new blocks you added. The link to the app will remain the same.
+Notebook changes save to the app automatically, and viewers refresh the tab to see them. For larger changes, prepare them in a copy of the notebook, then either paste them back into the original or publish the copy. Republishing keeps the app's link, block visibility, and settings.
 
 ### Modifying the layout
 
-The layout of an app can be modified independently of the notebook layout via the app preview pane. Simply drag and drop multiple blocks next to each other to organize your work. Changing the layout of an app does not affect the notebook layout.
+Arrange blocks in the app preview pane without changing the notebook layout. Drop blocks next to each other to make a row, drop blocks below them to make columns, and drag the border between blocks to change their width. Columns sit side by side on large screens and stack on small ones.
 
-Don't forget that you can organize blocks into columns! First create a row of blocks by dropping them next to each other. Then, drag and drop other blocks below the cells to create a column. This is useful for creating layouts that should render side-by-side on large screens, but stack vertically on smaller screens, like smartphones.
-
-You can change the width of a block or column by dragging the border between the blocks.
-
-Complex layouts work best when combined with the "full-width" setting - see an example of an app on the picture below:
+Complex layouts work best with the full-width setting:
 
 ![Books app with three filters and two charts arranged in columns](../assets/docs/data-apps/books-app-layout.webp)
 
 ### Show last run results
 
-New apps use **Run app from scratch**, which starts with empty outputs. To show the results from the last notebook run, select **Show last run results** under **App data** in **App settings**.
-
-Note, that when your app has multiple input blocks, your users might need to provide a value for each one before the notebook executes without any null values.
-
-With **Show last run results** selected, viewers see the input values and outputs from the last notebook run.
+New apps use **Run app from scratch**, which starts with empty outputs. To show the input values and outputs from the last notebook run instead, select **Show last run results** under **App data** in **App settings**.
 
 ### Embedding
 
-By embedding your app, you can render it within tools that support it - like Notion, Confluence, or Salesforce, or on your website. You can specify the width and height of the app by using the width and height attributes in the iframe HTML tag. The Deepnote app is responsive and will adjust to fit.
-
-Once your app is embedded, you can parameterize it the same way as a normal app - by adding input values in the URL. The \_\_run parameter can be attached to the URL to make the app run automatically right after it's loaded with the current parameters.
-
-To embed an app, click on the "Embed" button in the Sharing section of App settings.
+You can embed an app in tools like Notion, Confluence, or Salesforce, or on your own website. Click **Embed** in the **Sharing** section of **App settings**.
 
 ![App sharing settings with Anyone with a link selected and the Embed button](../assets/docs/data-apps/app-sharing-settings.webp)
 
-In the modal window, turn on embedding. Once the setting is enabled, Deepnote will allow the app to be rendered in an iframe, and the preview of the embedded app will render on the left side of the modal.
+In the dialog, turn on embedding. A preview of the embedded app appears on the left.
 
 ![Embed your app dialog with embedding turned off](../assets/docs/data-apps/embed-app-dialog.webp)
 
-To embed the app within tools like Notion, Confluence, or Medium, use the **Embed url**. These tools will automatically use the link to render an iframe. If you want to embed your app directly within a website where you have control over the HTML markup, you can use the Embed code link. You can adjust the width and height attributes of the iframe to get the desired size of the app.
+Use the **Embed url** in tools that turn a link into an iframe, or the embed code on a site where you control the HTML. Set the iframe's width and height to size the app. An embedded app takes input values from its URL like any other app.
 
 #### Embedding apps in Notion
 
-Type `/embed` in a Notion page and paste the embed link into the input. The Deepnote app should appear. You can resize the embedded app to make it look nicer (for example, not collapse columns if it's too narrow).
+Type `/embed` in a Notion page and paste the embed link. Resize the embedded app so its columns don't collapse.
 
 #### Embedding apps in Confluence
 
-To embed an app in Confluence, use `/iframe` command, and paste the link to **URL** field. We also recommend to set the **frameborder** parameter to "hide", since Deepnote app already renders a frame around itself.
+Use the `/iframe` command and paste the link into the **URL** field. Set the **frameborder** parameter to "hide", since the app already renders its own frame.
 
-Keep in mind that you can embed individual blocks as well! You can read more about how to do it [here](https://deepnote.com/docs/sharing-and-embedding-blocks).
+You can embed individual blocks too. See [sharing and embedding blocks](/docs/sharing-and-embedding-blocks).
 
 ### App interactivity
 
-The viewers can refresh the app results by clicking the **Run** button in the top-right corner, or by selecting a different value for any of the input blocks. This executes the notebook from top to bottom, or, with the [Reactivity](#reactivity) option turned on and kernel already existing for the session - only the blocks affected by the inputs.
-
-Apps are interactive by default. To disable interaction, turn off **Allow app to be run**.
+Viewers refresh the results by clicking **Run** in the top-right corner, or by changing an [input block](/docs/input-blocks) and clicking **Apply**. Apps are interactive by default. To disable interaction, turn off **Allow app to be run**.
 
 #### How does interactivity work?
 
-- Whenever a user interacts with an [Input block](/docs/input-blocks) (e.g. a dropdown menu, a text input) and then clicks on **Apply,** a kernel is created (unless it already exists for the session), and the blocks are executed with the new input values.
-- The kernel (which contains the app state) is kept alive for 10 minutes after the last execution, or unless the user closes the browser window for the app. Every run after 10 minutes of inactivity will result in the creation of a new kernel.
-- Every run is stateless - users interacting with a published project don't interfere with the project's notebook or app state of other users.
-- App runs use the same machines as the project. Execution of the app will wake up the project's machine and use its resources, and the machine will be shut down [after a period of inactivity](/docs/long-running-jobs#how-deepnote-decides-when-to-turn-off-hardware-of-a-project). If you expect a lot of concurrent users in your app, you can upgrade to a stronger machine in your environment settings, and change the project's inactivity settings.
-- The app will use the same environment settings (such as custom Docker images) as the underlying project.
-
-<Callout status="info">
-If the machine is not running when the app is run, the first execution may take longer due to machine startup time and execution of the initialization notebook.
-</Callout>
+- Each run executes the notebook from top to bottom, or only the affected blocks when [reactivity](#reactivity) is on.
+- The kernel that holds the app's state stays alive for 10 minutes after the last run, or until the viewer closes the app.
+- Runs are stateless. Viewers don't affect the notebook or each other.
+- Runs use the project's machine and environment. Running the app wakes the machine, which shuts down [after a period of inactivity](/docs/long-running-jobs#how-deepnote-decides-when-to-turn-off-hardware-of-a-project). The first run can take longer while the machine starts and the initialization notebook runs.
 
 #### Reactivity
 
-Reactivity can be enabled by turning on "Allow reactivity" settings in App settings. After any input block value is changed and the app is re-run, instead of executing all blocks in the app, only blocks that depend on the values of changed input blocks are executed. This makes app re-runs much quicker, by skipping the blocks that do not influence what the consumer sees in the app.
+Turn on **Allow reactivity** in **App settings** to rerun only the blocks that depend on a changed input, instead of every block in the app. Deepnote works out the dependencies from the notebook's Python code, and **Open Dependency Graph** in the app editor shows them.
 
-The analysis of dependencies between blocks is performed by examining the Abstract Syntax Tree (AST) of the Python code in your notebook, also considering the order in which they appear in the notebook. The resulting dependencies can be reviewed by clicking the "Open Dependency Graph" button in the app editor, located directly below the reactivity settings.
-
-<Callout status="info">
-Note that reactivity works only if a kernel with the app's state already exists. The first execution of the app, or an execution after 10 minutes of inactivity, will always require running all the blocks.
-</Callout>
+Reactivity needs an existing kernel, so the first run, and any run after 10 minutes of inactivity, runs every block.
 
 ### Advanced usage
 
 #### Automatically run the app on load
 
-If you add `__run==true` parameter to the app's url, it will run automatically on load. This is especially useful if you want to run an app with inputs in the url automatically. An example of how the app's url with inputs and auto-run could look like:
+Add `__run=true` to the app's URL to run it on load, with any input values the URL sets:
 
 ```
 https://deepnote.com/app/your-company/Movie-Recommendation-8dd173b0-d6bc-4212-b1b5-7c89dc0db780/?min_rating=1&max_rating=5&__run=true
@@ -135,32 +248,18 @@ https://deepnote.com/app/your-company/Movie-Recommendation-8dd173b0-d6bc-4212-b1
 
 #### Letting users download files from the project filesystem
 
-A common use case for apps is preparing some results as a CSV file, and letting the end user download it.
-
-When you publish your project as app, you can access the contents of the filesystem using a URL of this format:
+Once a project is published as an app, people with access to the app can download its files from a URL of this format:
 
 ```
 https://deepnote.com/publish/<project_id>/file?path=<file_path>
 ```
 
-You can find the `project_id` in the URL, it's in the form of a UUID. The general structure of the URL when editing a notebook is
+The `project_id` is the UUID at the end of the project's name in its URL. It's also in the `DEEPNOTE_PROJECT_ID` environment variable. Every file in the `/work` directory can be reached this way, so make sure nothing sensitive is there. Two viewers running the app at the same time can overwrite each other's files, so consider generating unique filenames.
 
-```
-https://deepnote.com/workspace/<workspace_name>-<workspace_id>/project/<project_name>-<project_id>/notebook/<notebook_name>-<notebook_id>
-```
-
-You can also find it in an environment variable `DEEPNOTE_PROJECT_ID` if you want to generate it programmatically.
-
-Here's an [example notebook](https://deepnote.com/@deepnote/Download-files-in-app-03df4fac-84e9-45c0-aff6-691016698a7b) demonstrating how to do that.
-
-The published app's access controls still apply. Only people with access to the app can access the files. Note: all files in the /work directory (what you see in the project's **Files** section) can be accessed this way, so make sure you are not exposing anything sensitive.
-
-Keep in mind that parallel executions of the app (two users at the same time) could overwrite each other's files. If that is a concern, consider generating unique filenames at execution time, and printing the generated URL for each user.
-
-_Watch it all come together in this 1-minute demo:_
+This [example notebook](https://deepnote.com/@deepnote/Download-files-in-app-03df4fac-84e9-45c0-aff6-691016698a7b) shows how, and so does this 1-minute demo:
 
 <Embed url='https://www.loom.com/share/4f7f5397f7a3481189102f3743f9afdf?hide_owner=true&hide_share=true&hide_title=true&hideEmbedTopBar=true' />
 
 ### Deleting apps
 
-You can remove an app at any time by opening **App settings** and selecting **Unpublish app**.
+Open **App settings** and select **Unpublish app**.

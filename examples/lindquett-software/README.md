@@ -20,7 +20,7 @@ price list in July.
 | [Data health](data-health/)                  | Anyone reading a dashboard | The data checks that also gate every pull request and warehouse load                                          | [Data quality checks](https://deepnote.com/docs/playbook-data-quality-checks)                                                                                                                                                                                                                   |
 | [Pricing scenario planner](pricing-planner/) | Finance                    | A scheduled notebook writes the pricing baseline; a Streamlit app models price changes on it                  | [Choosing how to build an app](https://deepnote.com/docs/playbook-choosing-an-app-type)                                                                                                                                                                                                         |
 
-The first four are [data apps](https://deepnote.com/docs/data-app-projects): an HTML page that runs its
+The first four are [data apps](https://deepnote.com/docs/data-apps): an HTML page that runs its
 notebook and reads the notebook's `application/json` output. The planner is a
 [Streamlit app](https://deepnote.com/docs/streamlit-app-projects), because it is all Python
 interaction on data that changes once a day.

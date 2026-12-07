@@ -1,6 +1,6 @@
 {
   "name": "@deepnote/runtime-core",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Core runtime for executing Deepnote projects",
   "keywords": [
     "deepnote",
@@ -46,7 +46,7 @@
     "@lumino/signaling": "^2.1.6",
     "ai": "^7.0.133",
     "tcp-port-used": "^1.0.3",
-    "ws": "^8.21.3",
+    "ws": "^8.23.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

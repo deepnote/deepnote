@@ -19,7 +19,7 @@ This playbook shows two ways to turn a scheduled notebook into an alert, and how
 | [Environment variables](/docs/environment-variables) | Store the webhook or bot token for richer alerts |
 | [Slack](/docs/slack) or [Telegram](/docs/telegram)   | Where alerts arrive                              |
 | [Run snapshots](/docs/run-snapshots)                 | The data each alert was based on                 |
-| [Data app projects](/docs/data-app-projects)         | Where people go to investigate                   |
+| [Data app projects](/docs/data-apps)                 | Where people go to investigate                   |
 
 ## Option 1 (recommended): send the message from the notebook
 
@@ -75,7 +75,7 @@ This works well for a small team, but has three limits:
 ## Make alerts worth reading
 
 - **Include the numbers and the comparison** in the message, so people can judge it without clicking.
-- **Link to an app, not the notebook.** Build a [data app](/docs/data-app-projects) that breaks the number down, with its own notebook, and put its link in the alert. Don't build it on the alert notebook: every viewer's run executes the whole notebook, so it would run the alert block again and could send a second alert. To open the app on the right slice, ask the agent to fill its inputs from the link, such as `?country=DE`.
+- **Link to an app, not the notebook.** Build a [data app](/docs/data-apps) that breaks the number down, with its own notebook, and put its link in the alert. Don't build it on the alert notebook: every viewer's run executes the whole notebook, so it would run the alert block again and could send a second alert. To open the app on the right slice, ask the agent to fill its inputs from the link, such as `?country=DE`.
 - **Compare like with like.** Compare against the same weekday last week or a trailing average rather than yesterday, to avoid alerting on every weekend.
 - **Run at the right frequency.** Hourly checks are available on Team and Enterprise, but not during a Team trial. Checking more often than hourly needs Enterprise.
 - **Keep the evidence.** Every scheduled run creates a [run snapshot](/docs/run-snapshots), so you can see what the data looked like when an alert fired.

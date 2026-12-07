@@ -65,8 +65,8 @@ Serves `dir`, or a new temp directory, and prints the API base URL.
 
 ## API types
 
-`src/deepnote-cloud-api.generated.d.ts` is generated from the public OpenAPI document:
+`openapi-types/deepnote-cloud-api.generated.d.ts` at the repository root is generated from the public OpenAPI document:
 
 ```bash
-pnpm --filter @deepnote/cloud-mock generate:api-types
+pnpm generate:api-types
 ```
