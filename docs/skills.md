@@ -9,6 +9,10 @@ A skill gives Deepnote Agent instructions for one kind of task, such as building
 
 ## Create a skill
 
+The quickest way is **New skill** in the new project menu, or **Create** in the Deepnote Agent chat. Give the skill a name and say when Agent should use it. Deepnote adds a project to your Skills folder, creates the folder if there is none, and starts the project's SKILL notebook with the description and an Instructions block for you to fill in.
+
+To create a skill by hand:
+
 1. Create a folder named **Skills** in your workspace. Any letter case works, and projects in folders inside it are skills too.
 2. Create a project in the folder. The project name is the skill name.
 3. Write the instructions in a notebook named **SKILL**. Without one, Agent uses the project's first notebook other than the init notebook.
@@ -34,7 +38,7 @@ Keep descriptions short and specific. When a workspace has many skills, Agent se
 
 ## Use a skill
 
-Agent finds and loads skills on its own when a request needs them. To use a specific skill, name it or @-mention its project in your message. A loaded skill applies for the rest of the chat, unless you say otherwise.
+Agent finds and loads skills on its own when a request needs them. To use a specific skill, type `/` in the chat and pick it from the list of skills you can use, or name it or @-mention its project in your message. A loaded skill applies for the rest of the chat, unless you say otherwise.
 
 ## Who can use and edit skills
 
