@@ -121,6 +121,7 @@ describe('server-starter', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
     vi.useRealTimers()
   })
 
@@ -139,7 +140,7 @@ describe('server-starter', () => {
       // The pythonEnv is resolved to the python executable by resolvePythonExecutable
       expect(spawn).toHaveBeenCalledWith(
         '/path/to/venv/bin/python',
-        ['-m', 'deepnote_toolkit', 'server', '--jupyter-port', '9000', '--ls-port', '9001'],
+        ['-c', expect.stringContaining('deepnote_toolkit'), 'server', '--jupyter-port', '9000', '--ls-port', '9001'],
         expect.objectContaining({
           cwd: '/project',
           env: expect.objectContaining({
@@ -148,6 +149,78 @@ describe('server-starter', () => {
           }),
         })
       )
+    })
+
+    it('binds the server to loopback, whatever the environment says', async () => {
+      vi.stubEnv('DEEPNOTE_SERVER__HOST', '0.0.0.0')
+
+      await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+
+      expect(spawn).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ env: expect.objectContaining({ DEEPNOTE_SERVER__HOST: '127.0.0.1' }) })
+      )
+    })
+
+    it('gives each server its own token when the caller sets none', async () => {
+      vi.stubEnv('DEEPNOTE_JUPYTER_TOKEN', '')
+
+      const first = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+      const second = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+
+      expect(first.token).toMatch(/^[0-9a-f]{64}$/)
+      expect(second.token).not.toBe(first.token)
+      expect(spawn).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({
+          env: expect.objectContaining({ DEEPNOTE_JUPYTER_TOKEN: first.token, JUPYTER_TOKEN: first.token }),
+        })
+      )
+    })
+
+    it('keeps a token the caller already set', async () => {
+      const server = await startServer({
+        pythonEnv: 'python',
+        workingDirectory: '/tmp',
+        env: { DEEPNOTE_JUPYTER_TOKEN: 'user-token' },
+      })
+
+      expect(server.token).toBe('user-token')
+      expect(spawn).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({
+          env: expect.objectContaining({ DEEPNOTE_JUPYTER_TOKEN: 'user-token', JUPYTER_TOKEN: 'user-token' }),
+        })
+      )
+    })
+
+    it('moves to other ports when another server answers on the chosen one', async () => {
+      const collided = createMockProcess()
+      vi.mocked(spawn).mockReturnValueOnce(collided)
+      fetchSpy.mockResolvedValueOnce(new Response('', { status: 403 }))
+
+      const server = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+
+      expect(collided.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(server.process).toBe(mockProcess)
+      expect(server.jupyterPort).toBeGreaterThan(8888)
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        `http://localhost:${server.jupyterPort}/api/status`,
+        expect.objectContaining({ headers: { Authorization: `token ${server.token}` } })
+      )
+    })
+
+    it('gives up when every port it tries already has another server', async () => {
+      fetchSpy.mockResolvedValue(new Response('', { status: 403 }))
+
+      const error = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' }).catch(e => e)
+
+      expect(error).toBeInstanceOf(ServerLaunchError)
+      expect(error.message).toContain('Another server is already running at http://localhost:')
+      expect(mockProcess.kill).toHaveBeenCalledTimes(5)
     })
 
     it('exposes the process before the first readiness probe', async () => {
@@ -236,6 +309,7 @@ describe('server-starter', () => {
         url: 'http://localhost:8000',
         jupyterPort: 8000,
         lspPort: 8001,
+        token: expect.any(String),
         process: mockProcess,
         exited: expect.any(Promise),
         stderrTail: '',
@@ -331,7 +405,7 @@ describe('server-starter', () => {
       await serverPromise
 
       expect(fetchSpy).toHaveBeenCalledWith(
-        'http://localhost:8888/api',
+        'http://localhost:8888/api/status',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     })
@@ -397,7 +471,7 @@ describe('server-starter', () => {
 
       const errorPromise = startServer({ pythonEnv: '/path/to/venv', workingDirectory: '/project' }).catch(e => e)
       await vi.advanceTimersByTimeAsync(10)
-      handlers.stderr?.(Buffer.from('/path/to/venv/bin/python: No module named deepnote_toolkit\n'))
+      handlers.stderr?.(Buffer.from("ModuleNotFoundError: No module named 'deepnote_toolkit'\n"))
       handlers.exit?.(1, null)
 
       const error = await errorPromise

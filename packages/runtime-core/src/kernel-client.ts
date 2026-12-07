@@ -21,6 +21,8 @@ export interface ExecutionCallbacks {
 export interface KernelConnectOptions {
   /** How long to wait for the kernel to report idle after it starts, in ms (default 30 000). */
   startupTimeoutMs?: number
+  /** Jupyter token of the server, when it requires one. */
+  token?: string
 }
 
 export interface KernelExecuteOptions {
@@ -83,6 +85,7 @@ export class KernelClient {
   private session: ISessionConnection | null = null
   private kernel: IKernelConnection | null = null
   private serverUrl: string | null = null
+  private token = ''
   private wasConnected = false
   private connectionWatchdog: ReturnType<typeof setTimeout> | null = null
   private connectionRetried = false
@@ -101,6 +104,7 @@ export class KernelClient {
 
     try {
       this.serverUrl = serverUrl
+      this.token = options.token ?? ''
       const url = new URL(serverUrl)
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
       const wsUrl = url.toString()
@@ -108,6 +112,7 @@ export class KernelClient {
       const serverSettings = ServerConnection.makeSettings({
         baseUrl: serverUrl,
         wsUrl,
+        token: this.token,
         WebSocket: createJsonWebSocketFactory(),
       })
 
@@ -408,6 +413,7 @@ export class KernelClient {
     if (!this.serverUrl) return 'server-down'
     try {
       const response = await fetch(`${this.serverUrl}/api/kernels/${kernelId}`, {
+        headers: this.token ? { Authorization: `token ${this.token}` } : undefined,
         signal: AbortSignal.timeout(CONNECTION_PROBE_TIMEOUT_MS),
       })
       return response.status === 404 ? 'kernel-gone' : 'ok'

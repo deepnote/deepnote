@@ -216,6 +216,18 @@ describe('ExecutionEngine', () => {
       expect(mockKernelClient.connect).toHaveBeenCalledWith('http://localhost:8888', expect.objectContaining({}))
     })
 
+    it('connects the kernel client with the server token and exposes it', async () => {
+      mockStartServer.mockResolvedValueOnce({ ...mockServerInfo, token: 'server-token' })
+
+      await engine.start()
+
+      expect(mockKernelClient.connect).toHaveBeenCalledWith(
+        'http://localhost:8888',
+        expect.objectContaining({ token: 'server-token' })
+      )
+      expect(engine.serverToken).toBe('server-token')
+    })
+
     it('stops server if kernel connection fails', async () => {
       mockKernelClient.connect.mockRejectedValueOnce(new Error('Connection failed'))
 

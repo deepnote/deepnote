@@ -568,6 +568,21 @@ describe('KernelClient', () => {
       expect(fetchSpy).toHaveBeenCalledWith('http://localhost:8888/api/kernels/kernel-1', expect.anything())
     })
 
+    it('authenticates the Jupyter client and the kernel probe with the server token', async () => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }))
+      await client.connect('http://localhost:8888', { token: 'server-token' })
+      expect(mockMakeSettings).toHaveBeenLastCalledWith(expect.objectContaining({ token: 'server-token' }))
+
+      mockKernel.connectionStatus = 'disconnected'
+      mockKernel.connectionStatusChanged.emit('disconnected')
+      await vi.advanceTimersByTimeAsync(10_100)
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'http://localhost:8888/api/kernels/kernel-1',
+        expect.objectContaining({ headers: { Authorization: 'token server-token' } })
+      )
+    })
+
     it('fails with KernelDiedError when the server reports the kernel is gone', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }))
       mockRequestExecute.mockReturnValue(createMockFuture(createDeferred().promise))

@@ -101,7 +101,7 @@ describe('metrics utilities', () => {
       })
       vi.stubGlobal('fetch', mockFetch)
 
-      await fetchMetrics(8888)
+      await fetchMetrics(8888, null)
 
       expect(mockFetch).toHaveBeenCalledWith(
         'http://localhost:8888/api/metrics/v1',
@@ -124,7 +124,7 @@ describe('metrics utilities', () => {
         })
       )
 
-      const result = await fetchMetrics(8888)
+      const result = await fetchMetrics(8888, null)
 
       expect(result).toEqual(expectedMetrics)
     })
@@ -138,7 +138,7 @@ describe('metrics utilities', () => {
         })
       )
 
-      const result = await fetchMetrics(8888)
+      const result = await fetchMetrics(8888, null)
 
       expect(result).toBeNull()
     })
@@ -146,23 +146,23 @@ describe('metrics utilities', () => {
     it('returns null on fetch error', async () => {
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Connection refused')))
 
-      const result = await fetchMetrics(8888)
+      const result = await fetchMetrics(8888, null)
 
       expect(result).toBeNull()
     })
 
-    it('uses custom port', async () => {
+    it('uses custom port and token', async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         ok: true,
         json: () => Promise.resolve({ rss: 0, limits: { memory: { rss: 0 } }, cpu_percent: 0, cpu_count: 1 }),
       })
       vi.stubGlobal('fetch', mockFetch)
 
-      await fetchMetrics(9000)
+      await fetchMetrics(9000, 'server-token')
 
       expect(mockFetch).toHaveBeenCalledWith(
         'http://localhost:9000/api/metrics/v1',
-        expect.objectContaining({ signal: expect.any(AbortSignal) })
+        expect.objectContaining({ headers: { Authorization: 'token server-token' } })
       )
     })
   })

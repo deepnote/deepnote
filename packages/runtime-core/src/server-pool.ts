@@ -73,7 +73,7 @@ export class ServerPool {
     const key = poolKey(options)
     let entry = this.entries.get(key)
 
-    // The supervisor survives a dead Jupyter child, so a warm server can be broken without having
+    // The supervisor can survive a dead Jupyter child, so a warm server can be broken without having
     // exited. Make sure an idle server still answers before handing it out again; replace it if
     // not. A server another run is using is not probed, so a false alarm cannot stop it from under
     // that run; a run on a broken server fails on its own and the next idle probe replaces it.

@@ -32,6 +32,7 @@ const METRICS_FETCH_TIMEOUT_MS = 5000
 /** Fetch resource metrics from the Jupyter server */
 export async function fetchMetrics(
   port: number,
+  token: string | null,
   timeoutMs: number = METRICS_FETCH_TIMEOUT_MS
 ): Promise<JupyterMetricsResponse | null> {
   const controller = new AbortController()
@@ -39,6 +40,7 @@ export async function fetchMetrics(
 
   try {
     const response = await fetch(`http://localhost:${port}/api/metrics/v1`, {
+      headers: token ? { Authorization: `token ${token}` } : undefined,
       signal: controller.signal,
     })
     clearTimeout(timeoutId)

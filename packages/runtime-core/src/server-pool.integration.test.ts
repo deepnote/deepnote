@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
@@ -83,7 +83,36 @@ describe('ServerPool against a real deepnote-toolkit server', () => {
     }
   })
 
+  it('gives servers that start at the same time different ports', async () => {
+    const pool = new ServerPool({ idleTimeoutMs: 0 })
+    const otherDir = await mkdtemp(join(tmpdir(), 'deepnote-pool-integration-'))
+    try {
+      const outputs = await Promise.all(
+        [workDir, otherDir].map(async workingDirectory => {
+          const serverOptions = { pythonEnv: python, workingDirectory }
+          const { server, release } = await pool.acquire(serverOptions)
+          const engine = new ExecutionEngine(serverOptions, { server })
+          await engine.start()
+          const { results } = await run(engine, codeNotebook('import os\nprint(os.path.realpath("."))'))
+          await engine.stop()
+          release()
+          return JSON.stringify(results[0].outputs)
+        })
+      )
+
+      expect(outputs).toEqual([expect.stringContaining(workDir), expect.stringContaining(otherDir)])
+    } finally {
+      await pool.shutdown()
+      await rm(otherDir, { recursive: true, force: true })
+    }
+  })
+
   it('replaces a pooled server whose Jupyter died and stops the old supervisor', async () => {
+    // The supervisor exits together with its last child, so it needs another one to outlive Jupyter.
+    await writeFile(
+      join(workDir, 'deepnote-toolkit.toml'),
+      '[server]\nstart_extra_servers = true\nextra_servers = ["sleep 600"]\n'
+    )
     const pool = new ServerPool({ idleTimeoutMs: 60_000 })
     const serverOptions = { pythonEnv: python, workingDirectory: workDir }
     try {
