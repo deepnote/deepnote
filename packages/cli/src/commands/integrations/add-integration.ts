@@ -14,7 +14,7 @@ import { input, select } from '@inquirer/prompts'
 import chalk from 'chalk'
 import type { Command } from 'commander'
 import { ExitCode } from '../../exit-codes'
-import { log, output } from '../../output'
+import { log, output, warn } from '../../output'
 import { updateDotEnv } from '../../utils/dotenv'
 import { MalformedIntegrationsFileError, readIntegrationsDocument, writeIntegrationsFile } from '../integrations'
 import { promptForFieldsAlloydb } from './integrations-prompts/alloydb'
@@ -147,17 +147,18 @@ export async function createIntegration(options: IntegrationsCreateOptions): Pro
   }
 
   const secretCount = Object.keys(secrets).length
-  if (secretCount > 0) {
-    const skippedSecrets = await updateDotEnv(envFilePath, secrets)
-    const writtenSecretCount = secretCount - skippedSecrets.length
-    if (writtenSecretCount > 0) {
-      log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
-    }
+  const skippedSecrets = secretCount > 0 ? await updateDotEnv(envFilePath, secrets) : []
+  const writtenSecretCount = secretCount - skippedSecrets.length
+  if (writtenSecretCount > 0) {
+    log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
   }
 
   await writeIntegrationsFile(filePath, doc)
 
   output(chalk.green(`Successfully created integration "${name}" (${type}) in ${filePath}`))
+  if (skippedSecrets.length > 0) {
+    warn(`Skipped ${skippedSecrets.length} of ${secretCount} secret(s) for ${envFilePath}. See the warnings above.`)
+  }
 }
 
 export function createIntegrationsAddAction(program: Command): (options: IntegrationsCreateOptions) => Promise<void> {

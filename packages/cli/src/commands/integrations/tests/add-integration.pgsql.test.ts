@@ -149,6 +149,7 @@ describe('add-integration pgsql', () => {
     await promise
 
     expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('AAAAAAAA_BBBB_CCCC_DDDD_EEEEEEEEEEEE__PASSWORD'))
+    expect(mockWarn).toHaveBeenLastCalledWith(expect.stringContaining('Skipped 1 of 1 secret(s)'))
     expect(mockLog).not.toHaveBeenCalledWith(expect.stringContaining('Updated'))
     expect(await readDotEnv(envFilePath)).toEqual({})
   })

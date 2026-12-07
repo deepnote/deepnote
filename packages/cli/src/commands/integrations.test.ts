@@ -457,6 +457,7 @@ describe('integrations command', () => {
           "TEST_ID_123__PASSWORD=secret123
           "
         `)
+        expect(mockWarn).not.toHaveBeenCalled()
       })
 
       it('handles empty integrations response', async () => {
@@ -859,6 +860,7 @@ integrations:
         expect(envContent).toBe('TEST_ID_123__PASSWORD=secret123\n')
         expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('BAD_ID__PASSWORD'))
         expect(mockOutput).toHaveBeenCalledWith(expect.stringContaining('Stored 1 secret(s)'))
+        expect(mockWarn).toHaveBeenLastCalledWith(expect.stringContaining('Skipped 1 of 2 secret(s)'))
       })
 
       it('reports no stored secrets when every secret is skipped', async () => {
@@ -881,6 +883,7 @@ integrations:
         expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('BAD_ID__PASSWORD'))
         expect(mockLog).not.toHaveBeenCalledWith(expect.stringContaining('Updated'))
         expect(mockOutput).not.toHaveBeenCalledWith(expect.stringContaining('Stored'))
+        expect(mockWarn).toHaveBeenLastCalledWith(expect.stringContaining('Skipped 1 of 1 secret(s)'))
       })
 
       it('fails with exit code 2 and writes nothing when the local file has invalid YAML', async () => {

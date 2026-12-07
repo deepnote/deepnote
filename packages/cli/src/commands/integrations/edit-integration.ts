@@ -16,7 +16,7 @@ import type { Command } from 'commander'
 import { type Document, isMap, isSeq } from 'yaml'
 import z from 'zod'
 import { ExitCode } from '../../exit-codes'
-import { debug, log, output } from '../../output'
+import { debug, log, output, warn } from '../../output'
 import { readDotEnv, updateDotEnv } from '../../utils/dotenv'
 import { getProcessEnv } from '../../utils/process-env'
 import {
@@ -323,17 +323,18 @@ export async function editIntegration(options: IntegrationsEditOptions): Promise
   }
 
   const secretCount = Object.keys(secrets).length
-  if (secretCount > 0) {
-    const skippedSecrets = await updateDotEnv(envFilePath, secrets)
-    const writtenSecretCount = secretCount - skippedSecrets.length
-    if (writtenSecretCount > 0) {
-      log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
-    }
+  const skippedSecrets = secretCount > 0 ? await updateDotEnv(envFilePath, secrets) : []
+  const writtenSecretCount = secretCount - skippedSecrets.length
+  if (writtenSecretCount > 0) {
+    log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
   }
 
   await writeIntegrationsFile(filePath, doc)
 
   output(chalk.green(`Successfully updated integration "${newConfig.name}" (${newConfig.type}) in ${filePath}`))
+  if (skippedSecrets.length > 0) {
+    warn(`Skipped ${skippedSecrets.length} of ${secretCount} secret(s) for ${envFilePath}. See the warnings above.`)
+  }
 }
 
 export function createIntegrationsEditAction(

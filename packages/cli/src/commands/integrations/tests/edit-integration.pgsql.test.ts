@@ -400,6 +400,7 @@ integrations:
     await promise
 
     expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('PG_ID_001__PASSWORD'))
+    expect(mockWarn).toHaveBeenLastCalledWith(expect.stringContaining('Skipped 1 of 1 secret(s)'))
     expect(mockLog).not.toHaveBeenCalledWith(expect.stringContaining('Updated'))
     expect(await readFile(envFilePath, 'utf-8')).toBe(EXISTING_ENV)
   })
