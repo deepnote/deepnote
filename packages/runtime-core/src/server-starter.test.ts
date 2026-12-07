@@ -208,7 +208,7 @@ describe('server-starter', () => {
       expect(server.process).toBe(mockProcess)
       expect(server.jupyterPort).toBeGreaterThan(8888)
       expect(fetchSpy).toHaveBeenLastCalledWith(
-        `http://localhost:${server.jupyterPort}/api/status`,
+        `http://127.0.0.1:${server.jupyterPort}/api/status`,
         expect.objectContaining({ headers: { Authorization: `token ${server.token}` } })
       )
     })
@@ -219,7 +219,7 @@ describe('server-starter', () => {
       const error = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' }).catch(e => e)
 
       expect(error).toBeInstanceOf(ServerLaunchError)
-      expect(error.message).toContain('Another server is already running at http://localhost:')
+      expect(error.message).toContain('Another server is already running at http://127.0.0.1:')
       expect(mockProcess.kill).toHaveBeenCalledTimes(5)
     })
 
@@ -271,7 +271,7 @@ describe('server-starter', () => {
 
       expect(info.jupyterPort).toBe(8890)
       expect(info.lspPort).toBe(8891)
-      expect(info.url).toBe('http://localhost:8890')
+      expect(info.url).toBe('http://127.0.0.1:8890')
     })
 
     it('skips port pair when second port is in use', async () => {
@@ -306,7 +306,7 @@ describe('server-starter', () => {
       const info = await serverPromise
 
       expect(info).toEqual({
-        url: 'http://localhost:8000',
+        url: 'http://127.0.0.1:8000',
         jupyterPort: 8000,
         lspPort: 8001,
         token: expect.any(String),
@@ -405,7 +405,7 @@ describe('server-starter', () => {
       await serverPromise
 
       expect(fetchSpy).toHaveBeenCalledWith(
-        'http://localhost:8888/api/status',
+        'http://127.0.0.1:8888/api/status',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     })

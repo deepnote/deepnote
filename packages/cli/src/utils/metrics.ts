@@ -39,7 +39,7 @@ export async function fetchMetrics(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    const response = await fetch(`http://localhost:${port}/api/metrics/v1`, {
+    const response = await fetch(`http://127.0.0.1:${port}/api/metrics/v1`, {
       headers: token ? { Authorization: `token ${token}` } : undefined,
       signal: controller.signal,
     })

@@ -104,7 +104,7 @@ describe('metrics utilities', () => {
       await fetchMetrics(8888, null)
 
       expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:8888/api/metrics/v1',
+        'http://127.0.0.1:8888/api/metrics/v1',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     })
@@ -161,7 +161,7 @@ describe('metrics utilities', () => {
       await fetchMetrics(9000, 'server-token')
 
       expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:9000/api/metrics/v1',
+        'http://127.0.0.1:9000/api/metrics/v1',
         expect.objectContaining({ headers: { Authorization: 'token server-token' } })
       )
     })

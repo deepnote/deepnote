@@ -151,7 +151,8 @@ async function launchServer(options: ServerOptions & { port: number }): Promise<
   })
 
   const serverInfo: ServerInfo = {
-    url: `http://localhost:${jupyterPort}`,
+    // Not `localhost`, which can resolve to ::1, where this server does not listen.
+    url: `http://127.0.0.1:${jupyterPort}`,
     jupyterPort,
     lspPort,
     token,

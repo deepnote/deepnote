@@ -80,7 +80,7 @@ describe('ExecutionEngine against a real deepnote-toolkit server', () => {
     const engine = new ExecutionEngine(config())
     await engine.start()
     try {
-      const url = `http://localhost:${engine.serverPort}/api/contents`
+      const url = `http://127.0.0.1:${engine.serverPort}/api/contents`
       const anonymous = await fetch(url)
       const authenticated = await fetch(url, { headers: { Authorization: `token ${engine.serverToken}` } })
 
