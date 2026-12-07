@@ -5,7 +5,7 @@ export const MANIFEST_FILE_NAME = 'manifest.json'
 
 /**
  * The largest `manifest.json` a reader needs to accept. Must be at least deepnote-toolkit's `MANIFEST_MAX_BYTES`, in
- * `deepnote_toolkit/artifacts/_dataframe_storage_manifest.py`. This package does not enforce it; each reader does.
+ * `deepnote_toolkit/artifacts/_dataframe_storage_manifest.py`. This package leaves enforcing it to each reader.
  */
 export const MANIFEST_MAX_BYTES = 64 * 1024
 

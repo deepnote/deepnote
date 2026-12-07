@@ -62,7 +62,8 @@ The frame file is in the Arrow IPC file format, with one record batch per `batch
 
 Read one page of the named frame `name` stored under `storageRoot`. `params` holds the page
 parameters as received, which `dataframePageParamsSchema` parses. [Errors](#errors) lists what it throws.
-An lz4-compressed frame throws `UnservablePageError.lz4Compressed()`.
+An lz4-compressed frame throws `UnservablePageError.lz4Compressed()`. The example does not
+limit the size of the manifest or of the record batches it reads.
 
 ```ts
 import { open, readFile } from "node:fs/promises";
