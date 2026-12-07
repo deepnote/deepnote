@@ -111,7 +111,7 @@ A new data app is unpublished, so only editors of the project can open it. To le
 To make the app editor-only again, set it to **Unpublished**.
 
 <Callout status="warning">
-A data app works with the access of whoever opens it. Its page gets a short-lived token that can read and run notebooks in the app's project and in the other projects in the workspace that the viewer can access, apart from private ones. Anyone with **Edit** access can change what the page does with that token, so they can act with the access of each person who opens the app, even in projects they can't open themselves. Give **Edit** access only to people you'd trust with the access of everyone who uses the app. See [Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
+A data app works with the access of whoever opens it. Its page gets a short-lived token that can read notebooks' inputs and results, and run them where the viewer is allowed to, in the app's project and in the other projects in the workspace that the viewer can access, apart from private ones. Anyone with **Edit** access can change what the page does with that token, so they can act with the access of each person who opens the app, even in projects they can't open themselves. Give **Edit** access only to people you'd trust with the access of everyone who uses the app. See [Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
 </Callout>
 
 Published apps open only when **Allow static file sharing in projects** is on in **Settings & members → Project settings**.
