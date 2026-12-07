@@ -88,13 +88,10 @@ execute access. A Streamlit app's token works only in its own project. Neither r
 DataFrames in a project that runs privately ([private outputs](/docs/private-outputs)).
 
 <Callout status="warning">
-The viewer token carries the viewer's access, and the app's page decides what to do with it. A data
-app's page is a file in its project, so anyone who can edit the project, in Deepnote, with
-`deepnote publish` or through this API, can make the page read notebooks' inputs and results, and
-run them where the viewer is allowed to, in other projects its viewers can access, including
-projects the editor can't open. Only private projects other than the app's own are out of its
-reach. Give edit access to a data app only to people you'd trust with the access of everyone who
-opens it.
+The viewer token carries the viewer's access, and the app's page decides what to do with it. Anyone
+who can edit a data app's page, in Deepnote, with `deepnote publish` or through this API, can act
+with the access of each person who opens the app, including in projects the editor can't open. Give
+edit access to a data app only to people you'd trust with the access of everyone who opens it.
 </Callout>
 
 ## Related
