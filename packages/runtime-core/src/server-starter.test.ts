@@ -184,20 +184,47 @@ describe('server-starter', () => {
       )
     })
 
-    it('fails when another server answers on the chosen port', async () => {
+    it('moves to other ports when another server answers on the chosen one', async () => {
+      const collided = createMockProcess()
+      vi.mocked(spawn).mockReturnValueOnce(collided)
+      fetchSpy.mockResolvedValueOnce(new Response('', { status: 403 }))
+
+      const server = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+
+      expect(collided.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(server.process).toBe(mockProcess)
+      expect(server.jupyterPort).toBeGreaterThan(8888)
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        `http://127.0.0.1:${server.jupyterPort}/api/status`,
+        expect.objectContaining({ headers: { Authorization: `token ${server.token}` } })
+      )
+    })
+
+    it('moves to other ports when the toolkit exits because a port is taken', async () => {
+      const collided = createMockProcess()
+      const handlers = captureProcessHandlers(collided)
+      vi.mocked(spawn).mockReturnValueOnce(collided)
+      fetchSpy.mockRejectedValueOnce(new Error('Connection refused'))
+
+      const serverPromise = startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+      await vi.advanceTimersByTimeAsync(10)
+      handlers.stderr?.(Buffer.from('OSError: [Errno 98] Address already in use\n'))
+      handlers.exit?.(1, null)
+      const server = await serverPromise
+
+      expect(server.process).toBe(mockProcess)
+      expect(server.jupyterPort).toBeGreaterThan(8888)
+    })
+
+    it('gives up when every port it tries already has another server', async () => {
       fetchSpy.mockResolvedValue(new Response('', { status: 403 }))
 
-      const onSpawn = vi.fn()
-      const server = startServer({ pythonEnv: 'python', workingDirectory: '/tmp', onSpawn })
+      const error = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' }).catch(e => e)
 
-      await expect(server).rejects.toThrow('Another server is already running at http://127.0.0.1:8888.')
-      await expect(server).rejects.toHaveProperty('hint', expect.stringContaining('NO_PROXY'))
-      const { token } = onSpawn.mock.calls[0][0]
-      expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(
-        'http://127.0.0.1:8888/api/status',
-        expect.objectContaining({ headers: { Authorization: `token ${token}` } })
-      )
-      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(error).toBeInstanceOf(ServerLaunchError)
+      expect(error.message).toContain('Another server is already running at http://127.0.0.1:')
+      expect(error.hint).toContain('NO_PROXY')
+      expect(mockProcess.kill).toHaveBeenCalledTimes(5)
     })
 
     it('exposes the process before the first readiness probe', async () => {
