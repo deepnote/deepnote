@@ -29,7 +29,7 @@ export interface ServerInfo {
   jupyterPort: number
   /** Passed to the toolkit, but only releases that ignore `DEEPNOTE_SERVER__START_LS` listen on it. */
   lspPort: number
-  /** Jupyter token of the server. */
+  /** Jupyter token of the server, generated for each launch. */
   token: string
   process: ChildProcess
   /** Settles once the server process has exited, however that happened. Never rejects. */
@@ -85,7 +85,8 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   env.DEEPNOTE_ENFORCE_PIP_CONSTRAINTS = 'true'
   env.DEEPNOTE_SERVER__HOST = '127.0.0.1'
   env.DEEPNOTE_SERVER__START_LS = 'false'
-  const token = env.DEEPNOTE_JUPYTER_TOKEN || randomBytes(32).toString('hex')
+  // Never the caller's token: the health check can only tell this server from another launch's if their tokens differ.
+  const token = randomBytes(32).toString('hex')
   env.DEEPNOTE_JUPYTER_TOKEN = token
   // A language server that starts anyway takes its token from here.
   env.JUPYTER_TOKEN = token

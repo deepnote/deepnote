@@ -167,11 +167,11 @@ describe('server-starter', () => {
       )
     })
 
-    it('gives each server its own token when the caller sets none', async () => {
-      vi.stubEnv('DEEPNOTE_JUPYTER_TOKEN', '')
+    it('gives each server its own token, whatever the environment says', async () => {
+      const options = { pythonEnv: 'python', workingDirectory: '/tmp', env: { DEEPNOTE_JUPYTER_TOKEN: 'user-token' } }
 
-      const first = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
-      const second = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+      const first = await startServer(options)
+      const second = await startServer(options)
 
       expect(first.token).toMatch(/^[0-9a-f]{64}$/)
       expect(second.token).not.toBe(first.token)
@@ -184,36 +184,17 @@ describe('server-starter', () => {
       )
     })
 
-    it('keeps a token the caller already set', async () => {
-      const server = await startServer({
-        pythonEnv: 'python',
-        workingDirectory: '/tmp',
-        env: { DEEPNOTE_JUPYTER_TOKEN: 'user-token' },
-      })
-
-      expect(server.token).toBe('user-token')
-      expect(spawn).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        expect.objectContaining({
-          env: expect.objectContaining({ DEEPNOTE_JUPYTER_TOKEN: 'user-token', JUPYTER_TOKEN: 'user-token' }),
-        })
-      )
-    })
-
     it('fails when another server answers on the chosen port', async () => {
       fetchSpy.mockResolvedValue(new Response('', { status: 403 }))
 
-      const server = startServer({
-        pythonEnv: 'python',
-        workingDirectory: '/tmp',
-        env: { DEEPNOTE_JUPYTER_TOKEN: 'user-token' },
-      })
+      const onSpawn = vi.fn()
+      const server = startServer({ pythonEnv: 'python', workingDirectory: '/tmp', onSpawn })
 
       await expect(server).rejects.toThrow('Another server is already running at http://127.0.0.1:8888.')
+      const { token } = onSpawn.mock.calls[0][0]
       expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(
         'http://127.0.0.1:8888/api/status',
-        expect.objectContaining({ headers: { Authorization: 'token user-token' } })
+        expect.objectContaining({ headers: { Authorization: `token ${token}` } })
       )
       expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
     })
