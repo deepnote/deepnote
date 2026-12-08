@@ -276,6 +276,7 @@ Because the assistant can chain tools together, a single natural-language reques
 
 - Your workspace API keys or OAuth grants control access. The server can only see and do what the authenticating identity is allowed to.
 - Revoking an API key (Settings & members > Security > API keys) or an OAuth grant immediately cuts off the connected client.
+- When a member leaves or is removed from the workspace, Deepnote deletes the API keys they created in it and the OAuth grants they gave, so their clients are signed out at once. If they're added back, they create new keys and connect their clients again. Their keys and grants in other workspaces aren't affected.
 - Tools are annotated as read-only or state-changing so well-behaved clients can warn you before making changes.
 
 ## Related
