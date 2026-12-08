@@ -365,7 +365,12 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 }
 
 /** A fetch that is aborted after `timeoutMs`, or as soon as `signal` aborts. */
-function fetchWithDeadline(url: string, token: string, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+export function fetchWithDeadline(
+  url: string,
+  token: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<Response> {
   const attempt = new AbortController()
   const abort = () => attempt.abort()
   signal?.addEventListener('abort', abort, { once: true })

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { type ServerInfo, type ServerOptions, startServer, stopServer } from './server-starter'
+import { fetchWithDeadline, type ServerInfo, type ServerOptions, startServer, stopServer } from './server-starter'
 
 const DEFAULT_IDLE_TIMEOUT_MS = 5 * 60 * 1000
 const HEALTH_PROBE_TIMEOUT_MS = 3000
@@ -268,7 +268,7 @@ export class ServerPool {
 /** True when the server still answers its API; a dead Jupyter child under a live supervisor does not. */
 async function isServerHealthy(server: ServerInfo): Promise<boolean> {
   try {
-    const response = await fetch(`${server.url}/api`, { signal: AbortSignal.timeout(HEALTH_PROBE_TIMEOUT_MS) })
+    const response = await fetchWithDeadline(`${server.url}/api/status`, server.token, HEALTH_PROBE_TIMEOUT_MS)
     return response.ok
   } catch {
     return false
