@@ -65,7 +65,7 @@ The app can show text written by an agent block in the notebook, such as a summa
 
 ### Using data from another app
 
-A data app can show another app's data by connecting to that app's notebook instead of copying its queries. Ask the agent to use the other app's data. People who open your app need at least **View** access to the other app's project.
+A data app can show another app's data by connecting to that app's notebook instead of copying its queries. Ask the agent to use the other app's data. People who open your app need at least **View** access to the other app's project, and it can't be [private](/docs/share-projects): a data app can't reach another private project, even for that project's owner.
 
 ## Fixing errors
 
@@ -109,6 +109,10 @@ A new data app is unpublished, so only editors of the project can open it. To le
 3. Click **Copy link to app** and send the link.
 
 To make the app editor-only again, set it to **Unpublished**.
+
+<Callout status="warning">
+A data app works with the access of whoever opens it: its page can read and run notebooks as that person, in this project and in other projects they can access. Anyone with **Edit** access decides what the page does, so give it only to people you'd trust with the access of everyone who uses the app. See [Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
+</Callout>
 
 Published apps open only when **Allow static file sharing in projects** is on in **Settings & members → Project settings**.
 

@@ -64,7 +64,12 @@ These options are only displayed if project-level caching is enabled.
 
 ## Exceptions
 
-Caching has the following limitations: - If the returned result is larger than 5GB, caching won’t be applied to that given query. - Caching only works for SQL blocks connected to integrations; DataFrame SQL blocks do not utilize the cache. - Caching is disabled for integrations that uses OAuth for authentication.
+Caching has the following limitations:
+
+- If the returned result is larger than 5GB, caching won’t be applied to that given query.
+- If the returned result contains values that can’t be stored in the Parquet format, such as integers that don’t fit in 64 bits, caching won’t be applied to that given query.
+- Caching only works for SQL blocks connected to integrations; DataFrame SQL blocks do not utilize the cache.
+- Caching is disabled for integrations that use OAuth for authentication.
 
 In addition, while query caching offers great benefits, there may be specific scenarios where relying on caching may not be ideal.
 
@@ -72,7 +77,11 @@ If you work on projects where **freshness of data is crucial**, such as analyzin
 
 When you use **non-deterministic functions** in your SQL queries. For example, date and time functions such as `CURRENT_TIMESTAMP()` and `CURRENT_DATE`, and other functions such as `SESSION_USER()`. These functions generate different values depending on the time of execution and caching cannot take that into account.
 
-Potential workarounds for these cases include: - [Using Python variables in your SQL queries](https://deepnote.com/docs/sql-cells#using-python-and-sql) instead of native SQL functions. These will evaluate before sending the query therefore cached results will be saved for each unique value. - Setting lower cache expiry periods in your project. For instance, if you have a 1 hour expiry set, using `CURRENT_DATE` in your SQL query is a suitable option. - Turning off caching in your project.
+Potential workarounds for these cases include:
+
+- [Using Python variables in your SQL queries](https://deepnote.com/docs/sql-cells#using-python-and-sql) instead of native SQL functions. These will evaluate before sending the query therefore cached results will be saved for each unique value.
+- Setting lower cache expiry periods in your project. For instance, if you have a 1 hour expiry set, using `CURRENT_DATE` in your SQL query is a suitable option.
+- Turning off caching in your project.
 
 ## **Data Retention**
 

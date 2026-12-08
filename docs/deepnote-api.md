@@ -81,9 +81,18 @@ person viewing them rather than with your key. Deepnote hands the app a short-li
 can read a notebook's inputs, start detached runs, read that viewer's own runs and their
 [app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), and read pages of
 [DataFrames that notebooks stored by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page).
-A data app's token reads them in the app's own project, even for visitors of a public app, and in
-other projects in the workspace where the viewer has direct access. A Streamlit app's token reads
-them only in its own project, and neither reads them in a project that runs privately.
+A data app's token works in the app's own project, even for visitors of a public app, and in
+other projects in the workspace where the viewer has direct access, unless they are
+[private](/docs/share-projects). Starting runs in those other projects also needs the viewer's
+execute access. A Streamlit app's token works only in its own project. Neither reads stored
+DataFrames in a project that runs privately ([private outputs](/docs/private-outputs)).
+
+<Callout status="warning">
+The viewer token carries the viewer's access, and the app's page decides what to do with it. Anyone
+who can edit a data app's page, in Deepnote, with `deepnote publish` or through this API, can act
+with the access of each person who opens the app, including in projects the editor can't open. Give
+edit access to a data app only to people you'd trust with the access of everyone who opens it.
+</Callout>
 
 ## Related
 
