@@ -10,7 +10,7 @@
     "*.min.js",
     "*.min.css",
     "**/__marimo__/**",
-    "packages/cloud-mock/src/deepnote-cloud-api.generated.d.ts",
+    "openapi-types/deepnote-cloud-api.generated.d.ts",
     "cspell.json"
   ],
   "language": "en",

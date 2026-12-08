@@ -20,6 +20,7 @@
     "example:local-runner": "pnpm --filter @deepnote/local-runner... build && node examples/local-runner/run-app/serve.mjs",
     "example:schedule-cloud": "pnpm --filter @deepnote/local-runner... build && node examples/local-runner/schedule-cloud.mjs",
     "example:snapshot-viewer": "pnpm --filter @deepnote/local-runner... build && node examples/local-runner/snapshot-viewer/serve.mjs",
+    "generate:api-types": "pnpm --filter ./openapi-types generate",
     "license-check": "license-checker-rseidelsohn --json --onlyAllow \"MIT;Apache-2.0;BSD-2-Clause;BSD-3-Clause;ISC\" --excludePackages \"deepnote\"",
     "lintAndFormat": "biome check . && pnpm run prettier:check",
     "lintAndFormat:fix": "biome check --write . && pnpm run prettier",
@@ -107,7 +108,7 @@
       "source-map-js": ">=1.2.2",
       "vite": ">=8.3.3",
       "vitest": "4.1.12",
-      "ws": ">=8.20.1",
+      "ws": ">=8.23.0",
       "yaml": ">=2.8.3"
     },
     "patchedDependencies": {

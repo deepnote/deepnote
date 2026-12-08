@@ -65,7 +65,7 @@ The app can show text written by an agent block in the notebook, such as a summa
 
 ### Using data from another app
 
-A data app can show another app's data by connecting to that app's notebook instead of copying its queries. Ask the agent to use the other app's data. People who open your app need at least **View** access to the other app's project.
+A data app can show another app's data by connecting to that app's notebook instead of copying its queries. Ask the agent to use the other app's data. People who open your app need at least **View** access to the other app's project, and it can't be [private](/docs/share-projects): a data app can't reach another private project, even for that project's owner.
 
 ## Fixing errors
 
@@ -110,6 +110,10 @@ A new data app is unpublished, so only editors of the project can open it. To le
 
 To make the app editor-only again, set it to **Unpublished**.
 
+<Callout status="warning">
+A data app works with the access of whoever opens it: its page can read and run notebooks as that person, in this project and in other projects they can access. Anyone with **Edit** access decides what the page does, so give it only to people you'd trust with the access of everyone who uses the app. See [Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
+</Callout>
+
 Published apps open only when **Allow static file sharing in projects** is on in **Settings & members → Project settings**.
 
 To publish from code, upload a local build with [`deepnote publish`](/docs/deepnote-cli-publish), or call
@@ -135,6 +139,7 @@ Visitors can't open the project or the notebook. Before you make an app public, 
 - All visitors of an app share one limit on runs. A busy app asks them to try again in a few minutes.
 - Making the app public turns on **Let everyone with access see results without running the app**, so everyone with access to the project sees the same results until they run the app.
 - When **Private outputs** is on, visitors see only the results of their own runs, so an app with **View** access shows them no results.
+- An app in a project with [Deepnote identity](/docs/deepnote-identity) can't be made public.
 
 To make the app private again, choose **Disabled**. The app also stops being public when you unpublish it.
 
@@ -175,6 +180,8 @@ Set the app's visibility through the **Sharing** dropdown in **App settings**. I
 - **Same as this project.** Only people who can view the project can open the app.
 - **Anyone with a link.** Only people who have the link can open the app. It's hidden from your public profile and search engines.
 - **Public.** The app is visible in your public profile and can be indexed by search engines.
+
+In a project with [Deepnote identity](/docs/deepnote-identity), only signed-in people can open the app, whatever this setting is.
 
 Anyone with access to the app can reach the content of every block in its notebook, hidden blocks included. Keep sensitive data out of notebooks behind widely shared apps.
 

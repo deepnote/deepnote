@@ -37,8 +37,7 @@
   "scripts": {
     "build": "tsdown",
     "test": "vitest",
-    "watch": "tsdown --watch",
-    "generate:api-types": "pnpm dlx openapi-typescript@7.13.0 https://api.deepnote.com/v2/openapi.json -o src/deepnote-cloud-api.generated.d.ts"
+    "watch": "tsdown --watch"
   },
   "dependencies": {
     "@deepnote/blocks": "workspace:*",
