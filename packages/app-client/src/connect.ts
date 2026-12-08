@@ -86,12 +86,16 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
     inputs: Record<string, DeepnoteInputValue>,
     runOptions: Partial<DeepnoteRunOptions> = {}
   ): Promise<DeepnoteRunResult> {
+    const timeoutMs = runOptions.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS
+    if (typeof timeoutMs !== 'number' || Number.isNaN(timeoutMs)) {
+      throw new Error('timeoutMs must be a number of milliseconds.')
+    }
     // Viewers' runs must not alter the project's files.
     const started = await api<{ runId: string }>('/v2/runs', {
       method: 'POST',
       body: JSON.stringify({ notebookId, inputs, detachedRunStorageMode: 'readonly' }),
     })
-    const deadline = Date.now() + (runOptions.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS)
+    const deadline = Date.now() + timeoutMs
     let resultWaitPolls = 0
     for (;;) {
       const { run: current } = await api<{ run: DeepnoteRun }>(`/v2/runs/${started.runId}`)
@@ -117,7 +121,7 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
       if (runOptions.onProgress) {
         runOptions.onProgress(current, isResultPending ? 'storing-result' : 'executing')
       }
-      await sleep(POLL_INTERVAL_MS)
+      await sleep(Math.min(POLL_INTERVAL_MS, deadline - Date.now()))
     }
   }
 

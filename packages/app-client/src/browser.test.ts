@@ -375,7 +375,7 @@ describe('static-files-app-client', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('rejects a run that outlives its timeout', async () => {
+  it('rejects a run when its timeout passes between two polls', async () => {
     answerHandshake(tokenReply(900))
     fetchMock.mockImplementation((url, init) =>
       Promise.resolve(
@@ -387,11 +387,24 @@ describe('static-files-app-client', () => {
 
     const settled = window.Deepnote.connect()
       .notebook('nb-1')
-      .run({}, { timeoutMs: POLL_INTERVAL_MS * 2 })
+      .run({}, { timeoutMs: POLL_INTERVAL_MS * 1.5 })
       .catch(error => error)
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3)
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 1.5)
 
     expect(await settled).toEqual(new Error('Run run-1 did not finish in time.'))
+  })
+
+  it.each([Number('invalid'), '30s'])('rejects a run whose timeout is %s without starting it', async timeoutMs => {
+    answerHandshake(tokenReply(900))
+
+    const settled = window.Deepnote.connect()
+      .notebook('nb-1')
+      .run({}, { timeoutMs: timeoutMs as number })
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(await settled).toEqual(new Error('timeoutMs must be a number of milliseconds.'))
   })
 
   it('returns a successful run with no result when storing the result outlives the timeout', async () => {
