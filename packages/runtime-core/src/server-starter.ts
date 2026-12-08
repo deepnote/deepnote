@@ -1,5 +1,5 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import tcpPortUsed from 'tcp-port-used'
 import { buildPythonEnv, resolvePythonExecutable } from './python-env'
 import { ServerLaunchError, TOOLKIT_INSTALL_HINT } from './runtime-errors'
@@ -16,7 +16,6 @@ export const DEFAULT_SERVER_STARTUP_TIMEOUT_MS = 120_000
 export const DEFAULT_SERVER_SHUTDOWN_TIMEOUT_MS = 10_000
 const HEALTH_CHECK_INTERVAL_MS = 200
 const OUTPUT_TAIL_CHARS = 5000
-const MAX_LAUNCH_ATTEMPTS = 5
 
 export interface ServerExit {
   code: number | null
@@ -70,33 +69,13 @@ export interface ServerOptions {
  * Python, a server dependency is missing, the process exited, or the health check timed out.
  */
 export async function startServer(options: ServerOptions): Promise<ServerInfo> {
-  const firstPort = options.port ?? DEFAULT_PORT
-  let port = firstPort
-
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await launchServer({ ...options, port })
-    } catch (error) {
-      if (!(error instanceof PortTakenError) || attempt === MAX_LAUNCH_ATTEMPTS) throw error
-      // Launches that collided retry at the same moment; a random offset keeps them from colliding again.
-      port = firstPort + 2 * randomInt(1, 50)
-    }
-  }
-}
-
-/**
- * Two launches can pick the same free port. The later one then exits, or Jupyter moves it to a port we don't know.
- */
-class PortTakenError extends ServerLaunchError {}
-
-async function launchServer(options: ServerOptions & { port: number }): Promise<ServerInfo> {
   const { pythonEnv, workingDirectory, port, startupTimeoutMs = DEFAULT_SERVER_STARTUP_TIMEOUT_MS, onLog } = options
 
   // Resolve the Python executable from the venv path
   const pythonPath = await resolvePythonExecutable(pythonEnv)
 
   // Find available consecutive ports (Jupyter + LSP)
-  const jupyterPort = await findConsecutiveAvailablePorts(port)
+  const jupyterPort = await findConsecutiveAvailablePorts(port ?? DEFAULT_PORT)
   const lspPort = jupyterPort + 1
 
   // Set up environment with correct Python paths (PATH, VIRTUAL_ENV)
@@ -368,10 +347,11 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
         return
       }
       if (response.status === 403) {
-        throw new PortTakenError(`Another server is already running at ${info.url}.`)
+        // Two launches can pick the same free port. Jupyter then moves the later one to a port we don't know.
+        throw new ServerLaunchError(`Another server is already running at ${info.url}.`)
       }
     } catch (error) {
-      if (error instanceof PortTakenError) throw error
+      if (error instanceof ServerLaunchError) throw error
       // Server not ready yet, or the request hit the deadline
     }
 
@@ -419,9 +399,7 @@ function describeStartupExit(pythonPath: string, exit: ServerExit): ServerLaunch
   }
 
   const detail = exit.stderr.trim() ? `\nstderr: ${exit.stderr.trim()}` : ''
-  const message = `Server process exited unexpectedly (${status}).${detail}`
-  // Unlike Jupyter, the language server does not move off a taken port, and the toolkit can exit with it.
-  return /Address already in use/.test(exit.stderr) ? new PortTakenError(message) : new ServerLaunchError(message)
+  return new ServerLaunchError(`Server process exited unexpectedly (${status}).${detail}`)
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
