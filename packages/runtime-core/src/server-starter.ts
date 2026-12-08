@@ -346,7 +346,9 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
       }
       if (response.status === 403) {
         // Two launches can pick the same free port. Jupyter then moves the later one to a port we don't know.
-        throw new ServerLaunchError(`Another server is already running at ${info.url}.`)
+        throw new ServerLaunchError(`Another server is already running at ${info.url}.`, {
+          hint: 'If you use an HTTP proxy, make sure NO_PROXY includes 127.0.0.1.',
+        })
       }
     } catch (error) {
       if (error instanceof ServerLaunchError) throw error

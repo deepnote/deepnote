@@ -191,6 +191,7 @@ describe('server-starter', () => {
       const server = startServer({ pythonEnv: 'python', workingDirectory: '/tmp', onSpawn })
 
       await expect(server).rejects.toThrow('Another server is already running at http://127.0.0.1:8888.')
+      await expect(server).rejects.toHaveProperty('hint', expect.stringContaining('NO_PROXY'))
       const { token } = onSpawn.mock.calls[0][0]
       expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(
         'http://127.0.0.1:8888/api/status',
