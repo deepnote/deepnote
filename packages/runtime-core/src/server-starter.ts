@@ -83,7 +83,6 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   const env = await buildPythonEnv(pythonPath, baseEnv)
   env.DEEPNOTE_RUNTIME__RUNNING_IN_DETACHED_MODE = 'true'
   env.DEEPNOTE_ENFORCE_PIP_CONSTRAINTS = 'true'
-  // Nothing connects to the language server. Toolkit releases through 2.9.1 ignore both settings.
   env.DEEPNOTE_SERVER__HOST = '127.0.0.1'
   env.DEEPNOTE_SERVER__START_LS = 'false'
   const token = env.DEEPNOTE_JUPYTER_TOKEN || randomBytes(32).toString('hex')
@@ -118,7 +117,6 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   })
 
   const serverInfo: ServerInfo = {
-    // Not `localhost`, which can resolve to ::1, where this server does not listen.
     url: `http://127.0.0.1:${jupyterPort}`,
     jupyterPort,
     lspPort,
@@ -341,7 +339,6 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 
     try {
       const remainingMs = timeoutMs - (Date.now() - startTime)
-      // Not `/api`, which needs no token, so any Jupyter server on this port would pass for ours.
       const response = await fetchWithDeadline(`${info.url}/api/status`, info.token, remainingMs, signal)
       if (response.ok) {
         return
