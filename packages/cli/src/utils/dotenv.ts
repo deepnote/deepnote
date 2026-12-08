@@ -1,65 +1,85 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import dotenv from 'dotenv'
+import { warn } from '../output'
 import { isErrnoENOENT } from './file-resolver'
 
 /**
- * Format a value for writing to .env file.
- * Handles special characters that require quoting.
- * Uses quoting strategy compatible with dotenv.parse().
+ * Single-line encodings of `value` for a .env file, in order of preference.
+ * None contains a raw CR, LF, U+2028, or U+2029. The list may be empty.
  */
-function formatValue(value: string): string {
-  const needsQuotes =
-    value.includes('\n') ||
-    value.includes('"') ||
-    value.includes("'") ||
-    value.includes(' ') ||
-    value.includes('#') ||
-    value.includes('$') ||
-    value.includes('\\') ||
-    value.startsWith(' ') ||
-    value.endsWith(' ')
-
-  if (!needsQuotes) {
-    return value
+function encodingCandidates(value: string): string[] {
+  if (/[\u2028\u2029]/.test(value)) {
+    return []
   }
 
-  // For values with newlines, we must use double quotes with \n escape
-  // (dotenv.parse handles \n in double-quoted values)
-  if (value.includes('\n')) {
-    const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
-    return `"${escaped}"`
-  }
+  const singleLine = !/[\r\n]/.test(value)
+  const doubleQuoted = `"${value.replace(/\r/g, '\\r').replace(/\n/g, '\\n')}"`
+  const candidates: Array<[applies: boolean, candidate: string]> = [
+    [/^[\x21-\x7e]*$/.test(value) && !/[#"'`$\\]/.test(value), value],
+    [singleLine && !value.includes("'"), `'${value}'`],
+    [!value.includes('"'), doubleQuoted],
+    [singleLine && !value.includes('`'), `\`${value}\``],
+    [singleLine, value],
+    [singleLine, `'${value}'`],
+    [true, doubleQuoted],
+    [singleLine, `\`${value}\``],
+  ]
 
-  // For values with double quotes but no single quotes, use single quotes
-  // (dotenv.parse treats single-quoted values literally)
-  if (value.includes('"') && !value.includes("'")) {
-    return `'${value}'`
-  }
+  return candidates
+    .filter(([applies, candidate]) => applies && closesOpeningQuote(candidate))
+    .map(([, candidate]) => candidate)
+}
 
-  // For values with single quotes but no double quotes, use double quotes
-  if (value.includes("'") && !value.includes('"')) {
-    const escaped = value.replace(/\\/g, '\\\\').replace(/\$/g, '\\$')
-    return `"${escaped}"`
+// dotenv reads a backslash and the quote after it as part of a quoted value, so a value whose
+// only later quote follows a backslash can run on into the lines below it.
+function closesOpeningQuote(candidate: string): boolean {
+  const quote = candidate[0]
+  if (quote !== "'" && quote !== '"' && quote !== '`') {
+    return true
   }
-
-  // For values with both quote types, leave unquoted if safe.
-  // dotenv.parse does not unescape \" in double-quoted values, so quoting would break roundtrip.
-  // Unquoted values work as long as there's no # (inline comment), no leading/trailing whitespace,
-  // and no newlines (already handled above).
-  if (value.includes('"') && value.includes("'")) {
-    if (!value.includes('#') && !value.startsWith(' ') && !value.endsWith(' ')) {
-      return value
+  for (let i = 1; i < candidate.length; i++) {
+    if (candidate[i] === quote && candidate[i - 1] !== '\\') {
+      return true
     }
-    // If value has both quote types AND # or leading/trailing spaces, there's a dotenv limitation.
-    // We do best-effort with double quotes + escaping, knowing backslashes will be preserved.
-    const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n')
-    return `"${escaped}"`
   }
+  return false
+}
 
-  // Default: use double quotes for other special chars
-  const escaped = value.replace(/\\/g, '\\\\').replace(/\$/g, '\\$')
-  return `"${escaped}"`
+function setEntry(content: string, key: string, value: string): string | undefined {
+  const lines = content.split('\n')
+  const index = lines.findIndex(line => Object.keys(dotenv.parse(line))[0] === key)
+  const before = dotenv.parse(content)
+  const replacedKeys = new Set(index === -1 ? [] : Object.keys(dotenv.parse(lines[index])))
+  const earlier = index === -1 ? {} : dotenv.parse(lines.slice(0, index).join('\n'))
+  // Another key that appears or changes means the new line exposed or swallowed part of another entry. A key of the
+  // replaced line may only fall back to its definition above that line, which undoes what a poisoned line injected.
+  const keepsOtherEntries = (parsed: dotenv.DotenvParseOutput): boolean =>
+    Object.keys(parsed).every(
+      other =>
+        other === key ||
+        (Object.hasOwn(before, other) &&
+          (parsed[other] === before[other] ||
+            (replacedKeys.has(other) && Object.hasOwn(earlier, other) && parsed[other] === earlier[other])))
+    )
+
+  for (const candidate of encodingCandidates(value)) {
+    const entry = `${key}=${candidate}`
+    let next: string
+    if (index === -1) {
+      next = content === '' || content.endsWith('\n') ? `${content}${entry}` : `${content}\n${entry}`
+    } else {
+      const replaced = [...lines]
+      replaced[index] = lines[index].endsWith('\r') ? `${entry}\r` : entry
+      next = replaced.join('\n')
+    }
+
+    const parsed = dotenv.parse(next)
+    if (Object.hasOwn(parsed, key) && parsed[key] === value && keepsOtherEntries(parsed)) {
+      return next
+    }
+  }
+  return undefined
 }
 
 /**
@@ -82,14 +102,15 @@ export async function readDotEnv(filePath: string): Promise<dotenv.DotenvParseOu
 
 /**
  * Update a .env file with new values.
- * - Updates existing variables in place using regex replacement
- * - Appends new variables at the end
- * - Preserves comments and formatting
+ * - Replaces the whole line of an existing entry, or appends a new entry at the end
+ * - Leaves every other line unchanged
+ * - Skips a value, with a warning, when the file would not read it back unchanged
  *
  * @param filePath - Path to the .env file
  * @param updates - Object mapping variable names to their new values
+ * @returns Names of the skipped variables, in the order of `updates`
  */
-export async function updateDotEnv(filePath: string, updates: Record<string, string>): Promise<void> {
+export async function updateDotEnv(filePath: string, updates: Record<string, string>): Promise<string[]> {
   let content = ''
 
   try {
@@ -101,29 +122,18 @@ export async function updateDotEnv(filePath: string, updates: Record<string, str
     // File doesn't exist, we'll create it
   }
 
-  const pendingUpdates = new Set(Object.keys(updates))
+  const skipped: string[] = []
 
-  // Replace existing variables using regex
-  for (const key of Object.keys(updates)) {
-    // Match KEY=... until end of line (handles quoted and unquoted values)
-    const regex = new RegExp(`^(${escapeRegex(key)})=.*$`, 'm')
-    if (regex.test(content)) {
-      content = content.replace(regex, `${key}=${formatValue(updates[key])}`)
-      pendingUpdates.delete(key)
+  for (const [key, value] of Object.entries(updates)) {
+    const updated = setEntry(content, key, value)
+    if (updated === undefined) {
+      skipped.push(key)
+      warn(
+        `Did not write ${key} to ${filePath} because that file would not read the value back unchanged. Change the secret or the conflicting lines in that file.`
+      )
+      continue
     }
-  }
-
-  // Append new variables at the end
-  for (const key of pendingUpdates) {
-    const formattedLine = `${key}=${formatValue(updates[key])}`
-
-    if (content === '') {
-      content = formattedLine
-    } else if (content.endsWith('\n')) {
-      content += formattedLine
-    } else {
-      content += `\n${formattedLine}`
-    }
+    content = updated
   }
 
   // Ensure trailing newline
@@ -136,11 +146,6 @@ export async function updateDotEnv(filePath: string, updates: Record<string, str
   await fs.mkdir(dir, { recursive: true })
 
   await fs.writeFile(filePath, content, 'utf-8')
-}
 
-/**
- * Escape special regex characters in a string.
- */
-function escapeRegex(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return skipped
 }

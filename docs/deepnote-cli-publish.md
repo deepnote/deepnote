@@ -132,9 +132,9 @@ to the people with project access and can't make it public.
 A published data app can read notebook inputs and run the project's notebook as the person viewing
 it. Deepnote hands the page a viewer token that expires after 15 minutes. It can read notebook
 inputs and block metadata (without source), read the notebook's
-[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), start detached runs in this project or other projects
-in the workspace where the viewer has direct access (runs in other projects also require execute
-permission), poll the viewer's own runs for their `snapshotBlocks`, and read pages of
+[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), start detached runs in this project or other
+non-private projects in the workspace where the viewer has direct access (runs in other projects
+also require execute permission), poll the viewer's own runs for their `snapshotBlocks`, and read pages of
 [DataFrames that notebooks stored by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page).
 Visitors of a public app can start runs only with **Execute** access and get an empty
 `snapshotBlocks` and no `error` for them, so read their results from app data once the run succeeds. Every other endpoint
@@ -143,6 +143,10 @@ published app. See the
 [cloud app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/cloud-app)
 for the token handshake. The handshake reply also names the project's notebook as `notebookId`, so the
 page doesn't need to set it.
+
+Because the page decides what the token is used for, anyone who can publish to the project can act
+with the access of each person who opens the app. See
+[Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
 
 ### Remove files from an earlier build
 
