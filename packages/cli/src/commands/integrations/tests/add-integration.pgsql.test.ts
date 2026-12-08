@@ -8,13 +8,17 @@ import { Command, CommanderError } from 'commander'
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExitCode } from '../../../exit-codes'
 
+const mockLog = vi.hoisted(() => vi.fn())
+const mockWarn = vi.hoisted(() => vi.fn())
 vi.mock('../../../output', () => ({
   debug: vi.fn(),
-  log: vi.fn(),
+  log: mockLog,
   output: vi.fn(),
   error: vi.fn(),
+  warn: mockWarn,
 }))
 
+import { readDotEnv } from '../../../utils/dotenv'
 import { MalformedIntegrationsFileError } from '../../integrations'
 import { createIntegration, createIntegrationsAddAction } from '../add-integration'
 import { CONFLICT_MARKERS_YAML } from '../test-helpers'
@@ -127,6 +131,27 @@ describe('add-integration pgsql', () => {
       "AAAAAAAA_BBBB_CCCC_DDDD_EEEEEEEEEEEE__PASSWORD=supersecret
       "
     `)
+  })
+
+  it('does not store a password that the .env file would not read back unchanged', async () => {
+    const filePath = join(tempDir, 'integrations.yaml')
+    const envFilePath = join(tempDir, '.env')
+
+    const mockUUID: crypto.UUID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    vi.spyOn(crypto, 'randomUUID').mockReturnValue(mockUUID)
+
+    const promise = createIntegration({ file: filePath, envFile: envFilePath })
+
+    // With every quote character, a #, and no backslash, no single-line .env encoding reads this value back.
+    await fillBaseFields({ password: 'a\'b"c`d#e' })
+    await declineSshAndSsl()
+
+    await promise
+
+    expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('AAAAAAAA_BBBB_CCCC_DDDD_EEEEEEEEEEEE__PASSWORD'))
+    expect(mockWarn).toHaveBeenLastCalledWith(expect.stringContaining('Skipped 1 of 1 secret(s)'))
+    expect(mockLog).not.toHaveBeenCalledWith(expect.stringContaining('Updated'))
+    expect(await readDotEnv(envFilePath)).toEqual({})
   })
 
   it('appends to an existing integrations file without losing existing entries', async () => {
