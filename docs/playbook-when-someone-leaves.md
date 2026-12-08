@@ -45,7 +45,7 @@ Before saving, check that the new owner:
 ### After they leave
 
 1. **Watch for paused-schedule emails.** Each one names the schedule that stopped. Assign an owner and save it, or delete it if it's no longer needed. Schedules in their private projects email only them, so admins won't hear about those; use the list you made before they left.
-2. **Check the audit log (Enterprise).** The [audit log](/docs/audit-log) records their removal. If an admin removed them, it also has an entry for each API key and MCP sign-in the removal deleted.
+2. **Check the audit log (Enterprise).** The [audit log](/docs/audit-log) records their removal.
 3. **Check in with the database admins.** If integrations used credentials the person knew, rotate them. Before rotating, the [Deepnote API](/docs/api-reference) integration usage endpoints list the projects, notebooks and blocks that use each integration, except other members' private projects, so they won't show the person's own private work.
 
 ## Make the next departure easier
