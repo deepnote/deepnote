@@ -1073,19 +1073,20 @@ async function startMetricsMonitoring(
   engine: ExecutionEngine,
   showTop: boolean
 ): Promise<ReturnType<typeof setInterval> | null> {
-  if (!showTop || !engine.serverPort) {
+  if (!showTop || !engine.serverPort || !engine.serverToken) {
     return null
   }
 
   const port = engine.serverPort
-  const initialMetrics = await fetchMetrics(port, engine.serverToken)
+  const token = engine.serverToken
+  const initialMetrics = await fetchMetrics(port, token)
   if (initialMetrics) {
     displayMetrics(initialMetrics)
     output('')
   }
 
   return setInterval(async () => {
-    const metrics = await fetchMetrics(port, engine.serverToken)
+    const metrics = await fetchMetrics(port, token)
     if (metrics) {
       // Move cursor up, clear line, display metrics, move back down
       process.stdout.write('\x1b[s') // Save cursor position
@@ -1236,7 +1237,7 @@ async function captureMemoryBeforeBlock(
   engine: ExecutionEngine,
   blockId: string
 ): Promise<void> {
-  if (!state.showProfile || !engine.serverPort) {
+  if (!state.showProfile || !engine.serverPort || !engine.serverToken) {
     return
   }
 
@@ -1252,7 +1253,7 @@ async function recordBlockProfile(
   result: BlockExecutionResult,
   label: string
 ): Promise<string> {
-  if (!state.showProfile || !engine.serverPort) {
+  if (!state.showProfile || !engine.serverPort || !engine.serverToken) {
     return ''
   }
 
@@ -1440,7 +1441,7 @@ async function outputHumanRunSummary(
   const c = getChalk()
   output(c.dim('─'.repeat(50)))
 
-  if (state.showTop && engine.serverPort) {
+  if (state.showTop && engine.serverPort && engine.serverToken) {
     const finalMetrics = await fetchMetrics(engine.serverPort, engine.serverToken)
     if (finalMetrics) {
       output(c.bold('Final resource usage:'))

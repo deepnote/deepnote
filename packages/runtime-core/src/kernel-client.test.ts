@@ -150,7 +150,7 @@ describe('KernelClient', () => {
 
   describe('connect', () => {
     it('creates session manager with correct server settings', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
 
       expect(mockMakeSettings).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -161,7 +161,7 @@ describe('KernelClient', () => {
     })
 
     it('converts https to wss for websocket URL', async () => {
-      await client.connect('https://example.com:8888')
+      await client.connect('https://example.com:8888', { token: 'server-token' })
 
       expect(mockMakeSettings).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -172,7 +172,7 @@ describe('KernelClient', () => {
     })
 
     it('passes a WebSocket factory to server settings', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
 
       const callArg = mockMakeSettings.mock.calls[mockMakeSettings.mock.calls.length - 1][0]
       expect(callArg).toHaveProperty('WebSocket')
@@ -180,7 +180,7 @@ describe('KernelClient', () => {
     })
 
     it('starts a new session with python3 kernel under a unique path', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
 
       expect(mockSessionManager.startNew).toHaveBeenCalledWith({
         name: expect.stringMatching(/^deepnote-cli-[0-9a-f-]{36}$/),
@@ -191,8 +191,8 @@ describe('KernelClient', () => {
     })
 
     it('uses a different session path for every connection so clients never share a kernel', async () => {
-      await client.connect('http://localhost:8888')
-      await new KernelClient().connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
+      await new KernelClient().connect('http://localhost:8888', { token: 'server-token' })
 
       const paths = mockSessionManager.startNew.mock.calls.map(call => (call[0] as { path: string }).path)
       expect(paths).toHaveLength(2)
@@ -202,7 +202,7 @@ describe('KernelClient', () => {
     it('waits for kernel to become idle', async () => {
       mockKernel.status = 'starting'
 
-      const connectPromise = client.connect('http://localhost:8888')
+      const connectPromise = client.connect('http://localhost:8888', { token: 'server-token' })
 
       // Kernel is starting
       await vi.advanceTimersByTimeAsync(50)
@@ -218,7 +218,7 @@ describe('KernelClient', () => {
     it('throws a KernelDiedError if the kernel dies while starting', async () => {
       mockKernel.status = 'starting'
 
-      const connectPromise = client.connect('http://localhost:8888')
+      const connectPromise = client.connect('http://localhost:8888', { token: 'server-token' })
       // Immediately attach error handler to avoid unhandled rejection
       const errorPromise = connectPromise.catch(e => e)
 
@@ -235,7 +235,7 @@ describe('KernelClient', () => {
     it('throws a KernelLaunchError if kernel fails to become idle within the default timeout', async () => {
       mockKernel.status = 'starting'
 
-      const connectPromise = client.connect('http://localhost:8888')
+      const connectPromise = client.connect('http://localhost:8888', { token: 'server-token' })
       // Immediately attach error handler to avoid unhandled rejection
       const errorPromise = connectPromise.catch(e => e)
 
@@ -252,7 +252,9 @@ describe('KernelClient', () => {
     it('honors a custom kernel startup timeout', async () => {
       mockKernel.status = 'starting'
 
-      const errorPromise = client.connect('http://localhost:8888', { startupTimeoutMs: 1000 }).catch(e => e)
+      const errorPromise = client
+        .connect('http://localhost:8888', { token: 'server-token', startupTimeoutMs: 1000 })
+        .catch(e => e)
       await vi.advanceTimersByTimeAsync(1200)
 
       const error = await errorPromise
@@ -263,20 +265,22 @@ describe('KernelClient', () => {
     it('throws if session has no kernel', async () => {
       mockSession.kernel = null
 
-      await expect(client.connect('http://localhost:8888')).rejects.toThrow('Failed to start kernel')
+      await expect(client.connect('http://localhost:8888', { token: 'server-token' })).rejects.toThrow(
+        'Failed to start kernel'
+      )
     })
 
     it('wraps a session start failure in a KernelLaunchError', async () => {
       mockSessionManager.startNew.mockRejectedValueOnce(new Error('Connection failed'))
 
-      const error = await client.connect('http://localhost:8888').catch(e => e)
+      const error = await client.connect('http://localhost:8888', { token: 'server-token' }).catch(e => e)
       expect(error).toBeInstanceOf(KernelLaunchError)
       expect(error.message).toContain('Connection failed')
       expect(error.cause).toBeInstanceOf(Error)
     })
 
     it('subscribes to kernel status and connection changes', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
 
       expect(mockKernel.statusChanged.connect).toHaveBeenCalledTimes(1)
       expect(mockKernel.connectionStatusChanged.connect).toHaveBeenCalledTimes(1)
@@ -285,7 +289,7 @@ describe('KernelClient', () => {
 
   describe('execute', () => {
     beforeEach(async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
     })
 
     it('throws if not connected', async () => {
@@ -627,7 +631,7 @@ describe('KernelClient', () => {
       client.failPending(new ServerExitedError('server exited'))
       await expect(client.execute('x = 1')).rejects.toThrow('server exited')
 
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
       mockRequestExecute.mockReturnValue(createMockFuture())
 
       await expect(client.execute('x = 1')).resolves.toMatchObject({ success: true })
@@ -654,7 +658,7 @@ describe('KernelClient', () => {
 
   describe('disconnect', () => {
     it('shuts down session and disposes managers', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
       await client.disconnect()
 
       expect(mockSession.shutdown).toHaveBeenCalled()
@@ -666,14 +670,14 @@ describe('KernelClient', () => {
     })
 
     it('leaves the kernel signals alone when the connection is up', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
       await client.disconnect()
 
       expect(mockDisconnectSender).not.toHaveBeenCalled()
     })
 
     it('detaches every kernel listener before disposing a connection that is reconnecting', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
       mockKernel.connectionStatus = 'connecting'
 
       await client.disconnect()
@@ -683,7 +687,7 @@ describe('KernelClient', () => {
     })
 
     it('rejects an in-flight execution when disconnecting', async () => {
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
       mockRequestExecute.mockReturnValue(createMockFuture(createDeferred().promise))
       const inFlight = client.execute('x = 1').catch(e => e)
 
@@ -696,7 +700,7 @@ describe('KernelClient', () => {
     it('handles shutdown errors gracefully', async () => {
       mockSession.shutdown.mockRejectedValueOnce(new Error('Shutdown failed'))
 
-      await client.connect('http://localhost:8888')
+      await client.connect('http://localhost:8888', { token: 'server-token' })
       // Should not throw
       await client.disconnect()
 

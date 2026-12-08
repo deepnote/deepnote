@@ -68,6 +68,7 @@ const {
       url: `http://localhost:${port}`,
       jupyterPort: port,
       lspPort: port + 1,
+      token: 'server-token',
       process,
       exited: new Promise<ServerExitLike>(resolve => {
         resolveServerExit = resolve
@@ -217,8 +218,6 @@ describe('ExecutionEngine', () => {
     })
 
     it('connects the kernel client with the server token and exposes it', async () => {
-      mockStartServer.mockResolvedValueOnce({ ...mockServerInfo, token: 'server-token' })
-
       await engine.start()
 
       expect(mockKernelClient.connect).toHaveBeenCalledWith(
@@ -251,7 +250,10 @@ describe('ExecutionEngine', () => {
       expect(mockStartServer).toHaveBeenCalledWith(
         expect.objectContaining({ startupTimeoutMs: 5000, onLog: onServerLog })
       )
-      expect(mockKernelClient.connect).toHaveBeenCalledWith('http://localhost:8888', { startupTimeoutMs: 7000 })
+      expect(mockKernelClient.connect).toHaveBeenCalledWith('http://localhost:8888', {
+        startupTimeoutMs: 7000,
+        token: 'server-token',
+      })
       await configured.stop()
     })
 

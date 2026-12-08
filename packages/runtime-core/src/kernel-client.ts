@@ -19,10 +19,10 @@ export interface ExecutionCallbacks {
 }
 
 export interface KernelConnectOptions {
+  /** Jupyter token of the server. */
+  token: string
   /** How long to wait for the kernel to report idle after it starts, in ms (default 30 000). */
   startupTimeoutMs?: number
-  /** Jupyter token of the server, when it requires one. */
-  token?: string
 }
 
 export interface KernelExecuteOptions {
@@ -84,8 +84,7 @@ export class KernelClient {
   private sessionManager: SessionManager | null = null
   private session: ISessionConnection | null = null
   private kernel: IKernelConnection | null = null
-  private serverUrl: string | null = null
-  private token = ''
+  private server: { url: string; token: string } | null = null
   private wasConnected = false
   private connectionWatchdog: ReturnType<typeof setTimeout> | null = null
   private connectionRetried = false
@@ -95,7 +94,7 @@ export class KernelClient {
   /**
    * Connect to a Jupyter server and start a kernel session.
    */
-  async connect(serverUrl: string, options: KernelConnectOptions = {}): Promise<void> {
+  async connect(serverUrl: string, options: KernelConnectOptions): Promise<void> {
     // A client may be reconnected after a fatal failure; start from a clean slate.
     this.fatalError = null
     this.wasConnected = false
@@ -103,8 +102,7 @@ export class KernelClient {
     this.clearConnectionWatchdog()
 
     try {
-      this.serverUrl = serverUrl
-      this.token = options.token ?? ''
+      this.server = { url: serverUrl, token: options.token }
       const url = new URL(serverUrl)
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
       const wsUrl = url.toString()
@@ -112,7 +110,7 @@ export class KernelClient {
       const serverSettings = ServerConnection.makeSettings({
         baseUrl: serverUrl,
         wsUrl,
-        token: this.token,
+        token: options.token,
         WebSocket: createJsonWebSocketFactory(),
       })
 
@@ -410,10 +408,10 @@ export class KernelClient {
   }
 
   private async probeServer(kernelId: string): Promise<'ok' | 'kernel-gone' | 'server-down'> {
-    if (!this.serverUrl) return 'server-down'
+    if (!this.server) return 'server-down'
     try {
-      const response = await fetch(`${this.serverUrl}/api/kernels/${kernelId}`, {
-        headers: this.token ? { Authorization: `token ${this.token}` } : undefined,
+      const response = await fetch(`${this.server.url}/api/kernels/${kernelId}`, {
+        headers: { Authorization: `token ${this.server.token}` },
         signal: AbortSignal.timeout(CONNECTION_PROBE_TIMEOUT_MS),
       })
       return response.status === 404 ? 'kernel-gone' : 'ok'

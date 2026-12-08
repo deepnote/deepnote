@@ -68,6 +68,7 @@ function createMockServerInfo(process: ChildProcess, overrides: Partial<ServerIn
     url: 'http://localhost:8888',
     jupyterPort: 8888,
     lspPort: 8889,
+    token: 'server-token',
     process,
     exited: new Promise(() => {}),
     stderrTail: '',
@@ -140,7 +141,7 @@ describe('server-starter', () => {
       // The pythonEnv is resolved to the python executable by resolvePythonExecutable
       expect(spawn).toHaveBeenCalledWith(
         '/path/to/venv/bin/python',
-        ['-c', expect.stringContaining('deepnote_toolkit'), 'server', '--jupyter-port', '9000', '--ls-port', '9001'],
+        ['-m', 'deepnote_toolkit', 'server', '--jupyter-port', '9000', '--ls-port', '9001'],
         expect.objectContaining({
           cwd: '/project',
           env: expect.objectContaining({
@@ -151,15 +152,18 @@ describe('server-starter', () => {
       )
     })
 
-    it('binds the server to loopback, whatever the environment says', async () => {
+    it('asks for a loopback server without the language server, whatever the environment says', async () => {
       vi.stubEnv('DEEPNOTE_SERVER__HOST', '0.0.0.0')
+      vi.stubEnv('DEEPNOTE_SERVER__START_LS', 'true')
 
       await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
 
       expect(spawn).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.anything(),
-        expect.objectContaining({ env: expect.objectContaining({ DEEPNOTE_SERVER__HOST: '127.0.0.1' }) })
+        expect.objectContaining({
+          env: expect.objectContaining({ DEEPNOTE_SERVER__HOST: '127.0.0.1', DEEPNOTE_SERVER__START_LS: 'false' }),
+        })
       )
     })
 
@@ -211,6 +215,22 @@ describe('server-starter', () => {
         `http://127.0.0.1:${server.jupyterPort}/api/status`,
         expect.objectContaining({ headers: { Authorization: `token ${server.token}` } })
       )
+    })
+
+    it('moves to other ports when the toolkit exits because a port is taken', async () => {
+      const collided = createMockProcess()
+      const handlers = captureProcessHandlers(collided)
+      vi.mocked(spawn).mockReturnValueOnce(collided)
+      fetchSpy.mockRejectedValueOnce(new Error('Connection refused'))
+
+      const serverPromise = startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+      await vi.advanceTimersByTimeAsync(10)
+      handlers.stderr?.(Buffer.from('OSError: [Errno 98] Address already in use\n'))
+      handlers.exit?.(1, null)
+      const server = await serverPromise
+
+      expect(server.process).toBe(mockProcess)
+      expect(server.jupyterPort).toBeGreaterThan(8888)
     })
 
     it('gives up when every port it tries already has another server', async () => {
@@ -445,7 +465,7 @@ describe('server-starter', () => {
       expect(error.category).toBe('server-launch')
       expect(error.message).toContain('Server process exited unexpectedly')
       expect(error.hint).toBeUndefined()
-      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(mockProcess.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
     })
 
     it('stops polling the health check once the process has exited', async () => {
@@ -471,7 +491,7 @@ describe('server-starter', () => {
 
       const errorPromise = startServer({ pythonEnv: '/path/to/venv', workingDirectory: '/project' }).catch(e => e)
       await vi.advanceTimersByTimeAsync(10)
-      handlers.stderr?.(Buffer.from("ModuleNotFoundError: No module named 'deepnote_toolkit'\n"))
+      handlers.stderr?.(Buffer.from('/path/to/venv/bin/python: No module named deepnote_toolkit\n'))
       handlers.exit?.(1, null)
 
       const error = await errorPromise

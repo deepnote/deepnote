@@ -34,6 +34,7 @@ function makeServer(port: number, childPids: number[] = []): FakeServer {
     url: `http://localhost:${port}`,
     jupyterPort: port,
     lspPort: port + 1,
+    token: 'server-token',
     process: child,
     exited,
     stderrTail: '',

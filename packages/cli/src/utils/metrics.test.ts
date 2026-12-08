@@ -101,7 +101,7 @@ describe('metrics utilities', () => {
       })
       vi.stubGlobal('fetch', mockFetch)
 
-      await fetchMetrics(8888, null)
+      await fetchMetrics(8888, 'server-token')
 
       expect(mockFetch).toHaveBeenCalledWith(
         'http://127.0.0.1:8888/api/metrics/v1',
@@ -124,7 +124,7 @@ describe('metrics utilities', () => {
         })
       )
 
-      const result = await fetchMetrics(8888, null)
+      const result = await fetchMetrics(8888, 'server-token')
 
       expect(result).toEqual(expectedMetrics)
     })
@@ -138,7 +138,7 @@ describe('metrics utilities', () => {
         })
       )
 
-      const result = await fetchMetrics(8888, null)
+      const result = await fetchMetrics(8888, 'server-token')
 
       expect(result).toBeNull()
     })
@@ -146,7 +146,7 @@ describe('metrics utilities', () => {
     it('returns null on fetch error', async () => {
       vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Connection refused')))
 
-      const result = await fetchMetrics(8888, null)
+      const result = await fetchMetrics(8888, 'server-token')
 
       expect(result).toBeNull()
     })

@@ -10,20 +10,13 @@ export const DEFAULT_SERVER_STARTUP_TIMEOUT_MS = 120_000
 /**
  * How long the toolkit supervisor gets to shut its children down after SIGTERM. It terminates each
  * child and waits up to 5 s before killing it, so a busy Jupyter server can legitimately need
- * several seconds; killing the supervisor sooner orphans the Jupyter server and any kernels.
+ * several seconds; killing the supervisor sooner orphans the Jupyter server, the language server
+ * and any kernels.
  */
 export const DEFAULT_SERVER_SHUTDOWN_TIMEOUT_MS = 10_000
 const HEALTH_CHECK_INTERVAL_MS = 200
 const OUTPUT_TAIL_CHARS = 5000
 const MAX_LAUNCH_ATTEMPTS = 5
-/**
- * Nothing connects to the toolkit's language server, so it is not started. No flag or variable turns it off, and
- * `--config` would replace the user's config file, so this sets the parsed argument `start_ls`, which every release
- * through 2.9.1 reads.
- */
-const TOOLKIT_WITHOUT_LANGUAGE_SERVER =
-  'import argparse, sys; argparse.Namespace.start_ls = False; ' +
-  'from deepnote_toolkit.cli.main import main; sys.exit(main())'
 
 export interface ServerExit {
   code: number | null
@@ -35,17 +28,17 @@ export interface ServerExit {
 export interface ServerInfo {
   url: string
   jupyterPort: number
-  /** Passed to the toolkit, but no language server listens on it. */
+  /** Passed to the toolkit, but only releases that ignore `DEEPNOTE_SERVER__START_LS` listen on it. */
   lspPort: number
-  /** Jupyter token of the server. Always set by `startServer`. */
-  token?: string
+  /** Jupyter token of the server. */
+  token: string
   process: ChildProcess
   /** Settles once the server process has exited, however that happened. Never rejects. */
   exited: Promise<ServerExit>
   /** The last few thousand characters the server has written to stderr so far. */
   readonly stderrTail: string
   /**
-   * Pids of the processes the supervisor started (such as the Jupyter server),
+   * Pids of the processes the supervisor started (the Jupyter server and the language server),
    * recorded once the server is ready so they can be cleaned up even if the supervisor dies
    * without doing so itself. Empty where they cannot be listed (for example on Windows).
    */
@@ -71,7 +64,7 @@ export interface ServerOptions {
 
 /**
  * Start the deepnote-toolkit Jupyter server.
- * Runs the toolkit's `server` command and waits for it to be ready.
+ * Spawns `python -m deepnote_toolkit server` and waits for it to be ready.
  *
  * Fails with a `ServerLaunchError` that names the cause: the toolkit is not installed for that
  * Python, a server dependency is missing, the process exited, or the health check timed out.
@@ -91,7 +84,9 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   }
 }
 
-/** Two launches can pick the same free port. Jupyter then moves the later one to a port we don't know. */
+/**
+ * Two launches can pick the same free port. The later one then exits, or Jupyter moves it to a port we don't know.
+ */
 class PortTakenError extends ServerLaunchError {}
 
 async function launchServer(options: ServerOptions & { port: number }): Promise<ServerInfo> {
@@ -109,25 +104,18 @@ async function launchServer(options: ServerOptions & { port: number }): Promise<
   const env = await buildPythonEnv(pythonPath, baseEnv)
   env.DEEPNOTE_RUNTIME__RUNNING_IN_DETACHED_MODE = 'true'
   env.DEEPNOTE_ENFORCE_PIP_CONSTRAINTS = 'true'
-  // Toolkit releases without this setting ignore it.
+  // Nothing connects to the language server. Toolkit releases through 2.9.1 ignore both settings.
   env.DEEPNOTE_SERVER__HOST = '127.0.0.1'
+  env.DEEPNOTE_SERVER__START_LS = 'false'
   const token = env.DEEPNOTE_JUPYTER_TOKEN || randomBytes(32).toString('hex')
   env.DEEPNOTE_JUPYTER_TOKEN = token
-  // In case a toolkit ignores `start_ls`: its language server takes its token from here.
+  // A language server that starts anyway takes its token from here.
   env.JUPYTER_TOKEN = token
 
   // Spawn deepnote-toolkit server
   const serverProcess = spawn(
     pythonPath,
-    [
-      '-c',
-      TOOLKIT_WITHOUT_LANGUAGE_SERVER,
-      'server',
-      '--jupyter-port',
-      String(jupyterPort),
-      '--ls-port',
-      String(lspPort),
-    ],
+    ['-m', 'deepnote_toolkit', 'server', '--jupyter-port', String(jupyterPort), '--ls-port', String(lspPort)],
     {
       cwd: workingDirectory,
       env,
@@ -194,7 +182,7 @@ async function launchServer(options: ServerOptions & { port: number }): Promise<
     ])
   } catch (error) {
     healthCheck.abort()
-    // Children the supervisor may already have started (such as Jupyter) live in their own
+    // Children the supervisor may already have started (Jupyter, language server) live in their own
     // sessions and would survive a force-killed supervisor; take them down first.
     const pid = serverProcess.pid
     for (const child of pid !== undefined ? await childProcessIds(pid) : []) {
@@ -235,7 +223,7 @@ export interface StopServerOptions {
 /**
  * Stop the deepnote-toolkit server.
  *
- * SIGTERM lets the supervisor shut down the Jupyter server and any kernels
+ * SIGTERM lets the supervisor shut down the Jupyter server, the language server and any kernels
  * itself. If it has not exited within the grace period, its remaining children are killed first
  * and then the supervisor. Either way, any recorded child that outlives the supervisor is
  * terminated afterwards, so nothing is left running without a parent.
@@ -362,10 +350,9 @@ async function isPortInUse(port: number): Promise<boolean> {
 }
 
 /**
- * Wait for the server to respond to health checks, and to accept its token if it has one. Returns
- * early, without throwing, once `signal` is aborted. Every request is bounded by the time left in
- * the timeout, so a server that accepts the connection but never answers cannot stall the wait past
- * the deadline.
+ * Wait for the server to respond to health checks and accept its token. Returns early, without
+ * throwing, once `signal` is aborted. Every request is bounded by the time left in the timeout, so a
+ * server that accepts the connection but never answers cannot stall the wait past the deadline.
  */
 export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?: AbortSignal): Promise<void> {
   const startTime = Date.now()
@@ -375,13 +362,12 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 
     try {
       const remainingMs = timeoutMs - (Date.now() - startTime)
-      // `/api` needs no token, so any Jupyter server on this port would pass for ours.
-      const path = info.token ? '/api/status' : '/api'
-      const response = await fetchWithDeadline(`${info.url}${path}`, remainingMs, signal, info.token)
+      // Not `/api`, which needs no token, so any Jupyter server on this port would pass for ours.
+      const response = await fetchWithDeadline(`${info.url}/api/status`, info.token, remainingMs, signal)
       if (response.ok) {
         return
       }
-      if (info.token && response.status === 403) {
+      if (response.status === 403) {
         throw new PortTakenError(`Another server is already running at ${info.url}.`)
       }
     } catch (error) {
@@ -402,14 +388,13 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 }
 
 /** A fetch that is aborted after `timeoutMs`, or as soon as `signal` aborts. */
-function fetchWithDeadline(url: string, timeoutMs: number, signal?: AbortSignal, token?: string): Promise<Response> {
+function fetchWithDeadline(url: string, token: string, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
   const attempt = new AbortController()
   const abort = () => attempt.abort()
   signal?.addEventListener('abort', abort, { once: true })
   const deadline = setTimeout(abort, Math.max(0, timeoutMs))
 
-  const headers = token ? { Authorization: `token ${token}` } : undefined
-  return fetch(url, { headers, signal: attempt.signal }).finally(() => {
+  return fetch(url, { headers: { Authorization: `token ${token}` }, signal: attempt.signal }).finally(() => {
     clearTimeout(deadline)
     signal?.removeEventListener('abort', abort)
   })
@@ -434,7 +419,9 @@ function describeStartupExit(pythonPath: string, exit: ServerExit): ServerLaunch
   }
 
   const detail = exit.stderr.trim() ? `\nstderr: ${exit.stderr.trim()}` : ''
-  return new ServerLaunchError(`Server process exited unexpectedly (${status}).${detail}`)
+  const message = `Server process exited unexpectedly (${status}).${detail}`
+  // Unlike Jupyter, the language server does not move off a taken port, and the toolkit can exit with it.
+  return /Address already in use/.test(exit.stderr) ? new PortTakenError(message) : new ServerLaunchError(message)
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {

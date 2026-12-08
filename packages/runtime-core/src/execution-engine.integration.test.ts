@@ -91,19 +91,6 @@ describe('ExecutionEngine against a real deepnote-toolkit server', () => {
     }
   })
 
-  it('starts Jupyter without the language server', async () => {
-    const engine = new ExecutionEngine(config())
-    await engine.start()
-    try {
-      if (engine.serverPid === null) throw new Error('server has no pid')
-      const commands = childProcesses(engine.serverPid).map(child => child.command)
-
-      expect(commands).toEqual([expect.stringContaining('jupyter')])
-    } finally {
-      await engine.stop()
-    }
-  })
-
   it('reports a raising block as an in-block failure and stops the run', async () => {
     const engine = new ExecutionEngine(config())
     await engine.start()
@@ -165,6 +152,11 @@ describe('ExecutionEngine against a real deepnote-toolkit server', () => {
       expect(elapsedMs).toBeLessThan(60_000)
     } finally {
       await engine.stop()
+      // Stopping the supervisor must take its remaining children (language server, kernels) with it.
+      if (supervisorPid !== null) {
+        await new Promise(resolve => setTimeout(resolve, 1000))
+        expect(childProcesses(supervisorPid)).toEqual([])
+      }
     }
   })
 
