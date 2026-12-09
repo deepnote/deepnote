@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
@@ -84,6 +84,11 @@ describe('ServerPool against a real deepnote-toolkit server', () => {
   })
 
   it('replaces a pooled server whose Jupyter died and stops the old supervisor', async () => {
+    // The supervisor exits together with its last child, so it needs another one to outlive Jupyter.
+    await writeFile(
+      join(workDir, 'deepnote-toolkit.toml'),
+      '[server]\nstart_extra_servers = true\nextra_servers = ["sleep 600"]\n'
+    )
     const pool = new ServerPool({ idleTimeoutMs: 60_000 })
     const serverOptions = { pythonEnv: python, workingDirectory: workDir }
     try {

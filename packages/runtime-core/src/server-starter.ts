@@ -1,4 +1,5 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import tcpPortUsed from 'tcp-port-used'
 import { buildPythonEnv, resolvePythonExecutable } from './python-env'
 import { ServerLaunchError, TOOLKIT_INSTALL_HINT } from './runtime-errors'
@@ -26,7 +27,10 @@ export interface ServerExit {
 export interface ServerInfo {
   url: string
   jupyterPort: number
+  /** Passed to the toolkit, but only releases that ignore `DEEPNOTE_SERVER__START_LS` listen on it. */
   lspPort: number
+  /** Jupyter token of the server, generated for each launch. */
+  token: string
   process: ChildProcess
   /** Settles once the server process has exited, however that happened. Never rejects. */
   exited: Promise<ServerExit>
@@ -79,6 +83,13 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   const env = await buildPythonEnv(pythonPath, baseEnv)
   env.DEEPNOTE_RUNTIME__RUNNING_IN_DETACHED_MODE = 'true'
   env.DEEPNOTE_ENFORCE_PIP_CONSTRAINTS = 'true'
+  env.DEEPNOTE_SERVER__HOST = '127.0.0.1'
+  env.DEEPNOTE_SERVER__START_LS = 'false'
+  // Never the caller's token: the health check can only tell this server from another launch's if their tokens differ.
+  const token = randomBytes(32).toString('hex')
+  env.DEEPNOTE_JUPYTER_TOKEN = token
+  // A language server that starts anyway takes its token from here.
+  env.JUPYTER_TOKEN = token
 
   // Spawn deepnote-toolkit server
   const serverProcess = spawn(
@@ -107,9 +118,10 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   })
 
   const serverInfo: ServerInfo = {
-    url: `http://localhost:${jupyterPort}`,
+    url: `http://127.0.0.1:${jupyterPort}`,
     jupyterPort,
     lspPort,
+    token,
     process: serverProcess,
     exited,
     get stderrTail() {
@@ -316,9 +328,9 @@ async function isPortInUse(port: number): Promise<boolean> {
 }
 
 /**
- * Wait for the server to respond to health checks. Returns early, without throwing, once `signal`
- * is aborted. Every request is bounded by the time left in the timeout, so a server that accepts
- * the connection but never answers cannot stall the wait past the deadline.
+ * Wait for the server to respond to health checks and accept its token. Returns early, without
+ * throwing, once `signal` is aborted. Every request is bounded by the time left in the timeout, so a
+ * server that accepts the connection but never answers cannot stall the wait past the deadline.
  */
 export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?: AbortSignal): Promise<void> {
   const startTime = Date.now()
@@ -328,11 +340,18 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 
     try {
       const remainingMs = timeoutMs - (Date.now() - startTime)
-      const response = await fetchWithDeadline(`${info.url}/api`, remainingMs, signal)
+      const response = await fetchWithDeadline(`${info.url}/api/status`, info.token, remainingMs, signal)
       if (response.ok) {
         return
       }
-    } catch {
+      if (response.status === 403) {
+        // Two launches can pick the same free port. Jupyter then moves the later one to a port we don't know.
+        throw new ServerLaunchError(`Another server is already running at ${info.url}.`, {
+          hint: 'If you use an HTTP proxy, make sure NO_PROXY includes 127.0.0.1.',
+        })
+      }
+    } catch (error) {
+      if (error instanceof ServerLaunchError) throw error
       // Server not ready yet, or the request hit the deadline
     }
 
@@ -349,13 +368,18 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 }
 
 /** A fetch that is aborted after `timeoutMs`, or as soon as `signal` aborts. */
-function fetchWithDeadline(url: string, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+export function fetchWithDeadline(
+  url: string,
+  token: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<Response> {
   const attempt = new AbortController()
   const abort = () => attempt.abort()
   signal?.addEventListener('abort', abort, { once: true })
   const deadline = setTimeout(abort, Math.max(0, timeoutMs))
 
-  return fetch(url, { signal: attempt.signal }).finally(() => {
+  return fetch(url, { headers: { Authorization: `token ${token}` }, signal: attempt.signal }).finally(() => {
     clearTimeout(deadline)
     signal?.removeEventListener('abort', abort)
   })
