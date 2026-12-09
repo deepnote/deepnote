@@ -49,6 +49,7 @@ Explore integrations by category and dive deeper into any of the listed integrat
 - [MongoDB](/docs/mongodb)
 - [MindsDB](/docs/mindsdb)
 - [Supabase](/docs/supabase)
+- [Floo](/docs/floo)
 - [ClickHouse](/docs/clickhouse)
 - [SQL Server (Azure SQL)](/docs/sql-server)
 - [Google AlloyDB](/docs/google-alloydb)

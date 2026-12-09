@@ -28,6 +28,8 @@ streamlit
 pyspark
 Supabase
 supabase
+Floo
+floo
 pooler
 Trino
 nbdime
