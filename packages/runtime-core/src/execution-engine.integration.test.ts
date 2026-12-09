@@ -76,6 +76,21 @@ describe('ExecutionEngine against a real deepnote-toolkit server', () => {
     }
   })
 
+  it('refuses requests that do not carry the server token', async () => {
+    const engine = new ExecutionEngine(config())
+    await engine.start()
+    try {
+      const url = `http://127.0.0.1:${engine.serverPort}/api/contents`
+      const anonymous = await fetch(url)
+      const authenticated = await fetch(url, { headers: { Authorization: `token ${engine.serverToken}` } })
+
+      expect(anonymous.status).toBe(403)
+      expect(authenticated.status).toBe(200)
+    } finally {
+      await engine.stop()
+    }
+  })
+
   it('reports a raising block as an in-block failure and stops the run', async () => {
     const engine = new ExecutionEngine(config())
     await engine.start()

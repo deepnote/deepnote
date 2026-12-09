@@ -8,7 +8,8 @@ const { mockStartServer, mockStopServer } = vi.hoisted(() => ({
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }))
 
-vi.mock('./server-starter', () => ({
+vi.mock('./server-starter', async importOriginal => ({
+  ...(await importOriginal<typeof import('./server-starter')>()),
   startServer: mockStartServer,
   stopServer: mockStopServer,
 }))
@@ -34,6 +35,7 @@ function makeServer(port: number, childPids: number[] = []): FakeServer {
     url: `http://localhost:${port}`,
     jupyterPort: port,
     lspPort: port + 1,
+    token: 'server-token',
     process: child,
     exited,
     stderrTail: '',
@@ -91,8 +93,8 @@ describe('ServerPool', () => {
     await pool.acquire(options)
 
     expect(fetchSpy).toHaveBeenCalledWith(
-      'http://localhost:8888/api',
-      expect.objectContaining({ signal: expect.anything() })
+      'http://localhost:8888/api/status',
+      expect.objectContaining({ headers: { Authorization: 'token server-token' }, signal: expect.anything() })
     )
     expect(mockStartServer).toHaveBeenCalledTimes(1)
   })

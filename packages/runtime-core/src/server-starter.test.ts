@@ -68,6 +68,7 @@ function createMockServerInfo(process: ChildProcess, overrides: Partial<ServerIn
     url: 'http://localhost:8888',
     jupyterPort: 8888,
     lspPort: 8889,
+    token: 'server-token',
     process,
     exited: new Promise(() => {}),
     stderrTail: '',
@@ -121,6 +122,7 @@ describe('server-starter', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllEnvs()
     vi.useRealTimers()
   })
 
@@ -148,6 +150,54 @@ describe('server-starter', () => {
           }),
         })
       )
+    })
+
+    it('asks for a loopback server without the language server, whatever the environment says', async () => {
+      vi.stubEnv('DEEPNOTE_SERVER__HOST', '0.0.0.0')
+      vi.stubEnv('DEEPNOTE_SERVER__START_LS', 'true')
+
+      await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
+
+      expect(spawn).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({
+          env: expect.objectContaining({ DEEPNOTE_SERVER__HOST: '127.0.0.1', DEEPNOTE_SERVER__START_LS: 'false' }),
+        })
+      )
+    })
+
+    it('gives each server its own token, whatever the environment says', async () => {
+      const options = { pythonEnv: 'python', workingDirectory: '/tmp', env: { DEEPNOTE_JUPYTER_TOKEN: 'user-token' } }
+
+      const first = await startServer(options)
+      const second = await startServer(options)
+
+      expect(first.token).toMatch(/^[0-9a-f]{64}$/)
+      expect(second.token).not.toBe(first.token)
+      expect(spawn).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({
+          env: expect.objectContaining({ DEEPNOTE_JUPYTER_TOKEN: first.token, JUPYTER_TOKEN: first.token }),
+        })
+      )
+    })
+
+    it('fails when another server answers on the chosen port', async () => {
+      fetchSpy.mockResolvedValue(new Response('', { status: 403 }))
+
+      const onSpawn = vi.fn()
+      const server = startServer({ pythonEnv: 'python', workingDirectory: '/tmp', onSpawn })
+
+      await expect(server).rejects.toThrow('Another server is already running at http://127.0.0.1:8888.')
+      await expect(server).rejects.toHaveProperty('hint', expect.stringContaining('NO_PROXY'))
+      const { token } = onSpawn.mock.calls[0][0]
+      expect(fetchSpy).toHaveBeenCalledExactlyOnceWith(
+        'http://127.0.0.1:8888/api/status',
+        expect.objectContaining({ headers: { Authorization: `token ${token}` } })
+      )
+      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
     })
 
     it('exposes the process before the first readiness probe', async () => {
@@ -198,7 +248,7 @@ describe('server-starter', () => {
 
       expect(info.jupyterPort).toBe(8890)
       expect(info.lspPort).toBe(8891)
-      expect(info.url).toBe('http://localhost:8890')
+      expect(info.url).toBe('http://127.0.0.1:8890')
     })
 
     it('skips port pair when second port is in use', async () => {
@@ -233,9 +283,10 @@ describe('server-starter', () => {
       const info = await serverPromise
 
       expect(info).toEqual({
-        url: 'http://localhost:8000',
+        url: 'http://127.0.0.1:8000',
         jupyterPort: 8000,
         lspPort: 8001,
+        token: expect.any(String),
         process: mockProcess,
         exited: expect.any(Promise),
         stderrTail: '',
@@ -331,7 +382,7 @@ describe('server-starter', () => {
       await serverPromise
 
       expect(fetchSpy).toHaveBeenCalledWith(
-        'http://localhost:8888/api',
+        'http://127.0.0.1:8888/api/status',
         expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     })
@@ -371,7 +422,7 @@ describe('server-starter', () => {
       expect(error.category).toBe('server-launch')
       expect(error.message).toContain('Server process exited unexpectedly')
       expect(error.hint).toBeUndefined()
-      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(mockProcess.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
     })
 
     it('stops polling the health check once the process has exited', async () => {

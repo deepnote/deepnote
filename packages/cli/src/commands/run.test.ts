@@ -53,6 +53,10 @@ vi.mock('@deepnote/runtime-core', async importOriginal => {
         return mockServerPort
       }
 
+      get serverToken() {
+        return 'server-token'
+      }
+
       constructor(config: { pythonEnv: string; workingDirectory: string }) {
         mockConstructor(config)
       }
@@ -940,6 +944,29 @@ describe('run command', () => {
         expect(output).toContain('100MB')
       })
 
+      it('sends the server token with the initial, polled and final metrics requests', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+        const fetchSpy = vi.fn().mockResolvedValue({ ok: false, status: 404 })
+        vi.stubGlobal('fetch', fetchSpy)
+        setupSuccessfulRun()
+        mockRunProject.mockImplementation(async () => {
+          await vi.advanceTimersByTimeAsync(2000)
+          return { totalBlocks: 1, executedBlocks: 1, failedBlocks: 0, totalDurationMs: 50 }
+        })
+
+        try {
+          await action(HELLO_WORLD_FILE, { top: true })
+        } finally {
+          vi.useRealTimers()
+        }
+
+        const authenticated = [
+          expect.anything(),
+          expect.objectContaining({ headers: { Authorization: 'token server-token' } }),
+        ]
+        expect(fetchSpy.mock.calls).toEqual([authenticated, authenticated, authenticated])
+      })
+
       it('displays final resource usage in summary when --top is set', async () => {
         setupSuccessfulRun()
         vi.stubGlobal(
@@ -1077,7 +1104,7 @@ describe('run command', () => {
         fetchSpy.mockRestore()
       })
 
-      it('fetches metrics before and after each block when --profile is set', async () => {
+      it('fetches metrics before and after each block with the server token when --profile is set', async () => {
         const fetchSpy = vi.fn().mockResolvedValue({
           ok: true,
           json: () => Promise.resolve(mockMetrics),
@@ -1106,7 +1133,11 @@ describe('run command', () => {
         await action(HELLO_WORLD_FILE, { profile: true })
 
         // Should fetch metrics twice per block (before and after)
-        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        const authenticated = [
+          expect.anything(),
+          expect.objectContaining({ headers: { Authorization: 'token server-token' } }),
+        ]
+        expect(fetchSpy.mock.calls).toEqual([authenticated, authenticated])
       })
 
       it('displays memory delta in block output when --profile is set', async () => {
