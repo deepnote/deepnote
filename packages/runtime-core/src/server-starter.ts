@@ -17,6 +17,7 @@ export const DEFAULT_SERVER_SHUTDOWN_TIMEOUT_MS = 10_000
 const HEALTH_CHECK_INTERVAL_MS = 200
 const OUTPUT_TAIL_CHARS = 5000
 const MAX_LAUNCH_ATTEMPTS = 5
+const MAX_PORT = 65535
 
 export interface ServerExit {
   code: number | null
@@ -181,13 +182,12 @@ async function launchServer(options: ServerOptions & { port: number }): Promise<
     ])
   } catch (error) {
     healthCheck.abort()
-    // Children the supervisor may already have started (Jupyter, language server) live in their own
-    // sessions and would survive a force-killed supervisor; take them down first.
     const pid = serverProcess.pid
-    for (const child of pid !== undefined ? await childProcessIds(pid) : []) {
-      killIfAlive(child, 'SIGKILL')
+    if (pid !== undefined && serverProcess.exitCode === null && typeof serverProcess.signalCode !== 'string') {
+      // Without pgrep, only the supervisor's own cleanup on SIGTERM reaches the Jupyter and language servers it started.
+      serverInfo.childPids = await childProcessIds(pid)
+      await stopServer(serverInfo)
     }
-    serverProcess.kill('SIGKILL')
     throw error
   }
 
@@ -324,6 +324,8 @@ export async function findConsecutiveAvailablePorts(startPort: number): Promise<
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const candidatePort = startPort + attempt * 2
+    // tcp-port-used rejects an out-of-range port, which isPortInUse would report as free.
+    if (candidatePort + 1 > MAX_PORT) break
 
     const [portInUse, nextPortInUse] = await Promise.all([isPortInUse(candidatePort), isPortInUse(candidatePort + 1)])
 
@@ -332,9 +334,7 @@ export async function findConsecutiveAvailablePorts(startPort: number): Promise<
     }
   }
 
-  throw new ServerLaunchError(
-    `Could not find consecutive available ports after ${maxAttempts} attempts starting from ${startPort}`
-  )
+  throw new ServerLaunchError(`Could not find consecutive available ports starting from ${startPort}`)
 }
 
 /**

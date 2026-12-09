@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
@@ -100,7 +100,10 @@ describe('ServerPool against a real deepnote-toolkit server', () => {
         })
       )
 
-      expect(outputs).toEqual([expect.stringContaining(workDir), expect.stringContaining(otherDir)])
+      expect(outputs).toEqual([
+        expect.stringContaining(await realpath(workDir)),
+        expect.stringContaining(await realpath(otherDir)),
+      ])
     } finally {
       await pool.shutdown()
       await rm(otherDir, { recursive: true, force: true })

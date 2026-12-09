@@ -54,7 +54,10 @@ function createMockProcess(overrides: Partial<ChildProcess> = {}): ChildProcess 
     stdout,
     stderr,
     on: vi.fn(),
-    once: vi.fn(),
+    // stopServer subscribes to `exit` only after sending SIGTERM, so this mimics a supervisor that exits when stopped.
+    once: vi.fn((event: string, listener: () => void) => {
+      if (event === 'exit') listener()
+    }),
     kill: vi.fn(),
     exitCode: null,
     pid: 12345,
@@ -93,7 +96,12 @@ function captureProcessHandlers(mockProcess: ChildProcess) {
     stdout: ((data: Buffer) => void) | null
   } = { exit: null, stderr: null, stdout: null }
   mockProcess.on = vi.fn((event: string, handler: (code: number | null, signal: string | null) => void) => {
-    if (event === 'exit') handlers.exit = handler
+    if (event === 'exit') {
+      handlers.exit = (code, signal) => {
+        Object.assign(mockProcess, { exitCode: code, signalCode: signal })
+        handler(code, signal)
+      }
+    }
     return mockProcess
   }) as unknown as ChildProcess['on']
   ;(mockProcess.stderr as unknown as { on: unknown }).on = vi.fn((event: string, handler: (data: Buffer) => void) => {
@@ -191,7 +199,7 @@ describe('server-starter', () => {
 
       const server = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
 
-      expect(collided.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(collided.kill).toHaveBeenCalledExactlyOnceWith('SIGTERM')
       expect(server.process).toBe(mockProcess)
       expect(server.jupyterPort).toBeGreaterThan(8888)
       expect(fetchSpy).toHaveBeenLastCalledWith(
@@ -336,7 +344,6 @@ describe('server-starter', () => {
       const handlers = captureProcessHandlers(mockProcess)
       vi.mocked(execFile).mockImplementation(((_cmd: string, _args: string[], _opts: unknown, callback: unknown) => {
         // The supervisor dies during the pgrep lookup.
-        ;(mockProcess as unknown as { exitCode: number | null }).exitCode = 1
         handlers.stderr?.(Buffer.from('boom\n'))
         handlers.exit?.(1, null)
         ;(callback as (error: Error | null, stdout: string) => void)(null, '501\n')
@@ -415,22 +422,14 @@ describe('server-starter', () => {
     })
 
     it('throws if server process exits unexpectedly', async () => {
-      let exitHandler: ((code: number | null, signal: string | null) => void) | null = null
-      mockProcess.on = vi.fn((event: string, handler: (code: number | null, signal: string | null) => void) => {
-        if (event === 'exit') {
-          exitHandler = handler
-        }
-        return mockProcess
-      }) as unknown as ChildProcess['on']
+      const handlers = captureProcessHandlers(mockProcess)
 
       // Never respond to health checks, but trigger exit
       fetchSpy.mockImplementation(
         () =>
           new Promise(_resolve => {
             // Trigger exit after a short delay to ensure the promise race is set up
-            setTimeout(() => {
-              if (exitHandler) exitHandler(1, null)
-            }, 10)
+            setTimeout(() => handlers.exit?.(1, null), 10)
           })
       )
 
@@ -449,7 +448,20 @@ describe('server-starter', () => {
       expect(error.category).toBe('server-launch')
       expect(error.message).toContain('Server process exited unexpectedly')
       expect(error.hint).toBeUndefined()
-      expect(mockProcess.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL')
+      expect(mockProcess.kill).not.toHaveBeenCalled()
+    })
+
+    it('does not try to stop a server that a signal killed during startup', async () => {
+      const handlers = captureProcessHandlers(mockProcess)
+      fetchSpy.mockRejectedValue(new Error('Connection refused'))
+
+      const errorPromise = startServer({ pythonEnv: 'python', workingDirectory: '/project' }).catch(e => e)
+      await vi.advanceTimersByTimeAsync(10)
+      handlers.exit?.(null, 'SIGKILL')
+
+      await expect(errorPromise).resolves.toBeInstanceOf(ServerLaunchError)
+      // Its exit event has already fired, so stopping it would wait out the whole shutdown timeout.
+      expect(mockProcess.kill).not.toHaveBeenCalled()
     })
 
     it('stops polling the health check once the process has exited', async () => {
@@ -519,7 +531,7 @@ describe('server-starter', () => {
       const error = await errorPromise
       expect(error).toBeInstanceOf(ServerLaunchError)
       expect(error.message).toContain('Server failed to start within 1000ms')
-      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(mockProcess.kill).toHaveBeenCalledWith('SIGTERM')
     })
 
     it('throws if server fails to start within timeout', async () => {
@@ -541,10 +553,10 @@ describe('server-starter', () => {
       expect(error).toBeInstanceOf(ServerLaunchError)
       expect(error.message).toContain('Server failed to start within 1000ms')
       expect(error.hint).toContain('startup timeout')
-      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
+      expect(mockProcess.kill).toHaveBeenCalledWith('SIGTERM')
     })
 
-    it('kills children the supervisor already started before force-killing it on a startup timeout', async () => {
+    it('stops the children of a supervisor that timed out and exited without stopping them', async () => {
       fetchSpy.mockRejectedValue(new Error('Connection refused'))
       mockChildren([901, 902])
       const killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true)
@@ -554,12 +566,11 @@ describe('server-starter', () => {
         workingDirectory: '/project',
         startupTimeoutMs: 1000,
       }).catch(e => e)
-      await vi.advanceTimersByTimeAsync(1500)
+      await vi.advanceTimersByTimeAsync(3500)
       await errorPromise
 
       expect(killSpy).toHaveBeenCalledWith(901, 'SIGKILL')
       expect(killSpy).toHaveBeenCalledWith(902, 'SIGKILL')
-      expect(mockProcess.kill).toHaveBeenCalledWith('SIGKILL')
       killSpy.mockRestore()
     })
 
