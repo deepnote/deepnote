@@ -56,7 +56,9 @@ function createMockProcess(overrides: Partial<ChildProcess> = {}): ChildProcess 
     on: vi.fn(),
     // stopServer subscribes to `exit` only after sending SIGTERM, so this mimics a supervisor that exits when stopped.
     once: vi.fn((event: string, listener: () => void) => {
-      if (event === 'exit') listener()
+      if (event === 'exit') {
+        listener()
+      }
     }),
     kill: vi.fn(),
     exitCode: null,

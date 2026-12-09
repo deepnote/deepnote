@@ -78,7 +78,9 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
     try {
       return await launchServer({ ...options, port })
     } catch (error) {
-      if (!(error instanceof PortTakenError) || attempt === MAX_LAUNCH_ATTEMPTS) throw error
+      if (!(error instanceof PortTakenError) || attempt === MAX_LAUNCH_ATTEMPTS) {
+        throw error
+      }
       // Launches that collided retry at the same moment; a random offset keeps them from colliding again.
       port = firstPort + 2 * randomInt(1, 50)
     }
@@ -324,10 +326,13 @@ export async function findConsecutiveAvailablePorts(startPort: number): Promise<
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const candidatePort = startPort + attempt * 2
+    const nextCandidatePort = candidatePort + 1
     // tcp-port-used rejects an out-of-range port, which isPortInUse would report as free.
-    if (candidatePort + 1 > MAX_PORT) break
+    if (candidatePort > MAX_PORT || nextCandidatePort > MAX_PORT) {
+      break
+    }
 
-    const [portInUse, nextPortInUse] = await Promise.all([isPortInUse(candidatePort), isPortInUse(candidatePort + 1)])
+    const [portInUse, nextPortInUse] = await Promise.all([isPortInUse(candidatePort), isPortInUse(nextCandidatePort)])
 
     if (!portInUse && !nextPortInUse) {
       return candidatePort
@@ -371,7 +376,9 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
         })
       }
     } catch (error) {
-      if (error instanceof PortTakenError) throw error
+      if (error instanceof PortTakenError) {
+        throw error
+      }
       // Server not ready yet, or the request hit the deadline
     }
 
