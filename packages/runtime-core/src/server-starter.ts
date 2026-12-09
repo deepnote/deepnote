@@ -82,7 +82,7 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
         throw error
       }
       // Launches that collided retry at the same moment; a random offset keeps them from colliding again.
-      port = firstPort + 2 * randomInt(1, 50)
+      port = Math.min(firstPort + 2 * randomInt(1, 50), MAX_PORT - 1)
     }
   }
 }
@@ -432,8 +432,10 @@ function describeStartupExit(pythonPath: string, exit: ServerExit): ServerLaunch
 
   const detail = exit.stderr.trim() ? `\nstderr: ${exit.stderr.trim()}` : ''
   const message = `Server process exited unexpectedly (${status}).${detail}`
-  // Unlike Jupyter, the language server does not move off a taken port, and the toolkit can exit with it.
-  return /Address already in use/.test(exit.stderr) ? new PortTakenError(message) : new ServerLaunchError(message)
+  // The toolkit exits when any server it starts fails at once, but only the language server's port is ours to change.
+  const languageServerPortTaken =
+    /Address already in use/.test(exit.stderr) && /exited immediately with code \d+: .* -m pylsp /.test(exit.stderr)
+  return languageServerPortTaken ? new PortTakenError(message) : new ServerLaunchError(message)
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {

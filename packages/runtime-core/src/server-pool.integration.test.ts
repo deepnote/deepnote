@@ -1,7 +1,7 @@
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { DeepnoteFile } from '@deepnote/blocks'
+import { type DeepnoteFile, extractOutputsText } from '@deepnote/blocks'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { codeNotebook } from '../../../test-helpers/integration-notebook'
 import {
@@ -96,7 +96,7 @@ describe('ServerPool against a real deepnote-toolkit server', () => {
           const { results } = await run(engine, codeNotebook('import os\nprint(os.path.realpath("."))'))
           await engine.stop()
           release()
-          return JSON.stringify(results[0].outputs)
+          return extractOutputsText(results[0].outputs)
         })
       )
 

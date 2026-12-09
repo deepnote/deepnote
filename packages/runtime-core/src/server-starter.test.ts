@@ -218,12 +218,38 @@ describe('server-starter', () => {
 
       const serverPromise = startServer({ pythonEnv: 'python', workingDirectory: '/tmp' })
       await vi.advanceTimersByTimeAsync(10)
-      handlers.stderr?.(Buffer.from('OSError: [Errno 98] Address already in use\n'))
+      handlers.stderr?.(
+        Buffer.from(
+          'OSError: [Errno 98] Address already in use\n' +
+            'ERROR - Process exited immediately with code 1: /venv/bin/python -m pylsp --tcp --host 127.0.0.1 --port 8889\n'
+        )
+      )
       handlers.exit?.(1, null)
       const server = await serverPromise
 
       expect(server.process).toBe(mockProcess)
       expect(server.jupyterPort).toBeGreaterThan(8888)
+    })
+
+    it('fails instead of moving ports when an extra server configured in the toolkit finds its port taken', async () => {
+      const failed = createMockProcess()
+      const handlers = captureProcessHandlers(failed)
+      vi.mocked(spawn).mockReturnValueOnce(failed)
+      fetchSpy.mockRejectedValueOnce(new Error('Connection refused'))
+
+      const errorPromise = startServer({ pythonEnv: 'python', workingDirectory: '/tmp' }).catch(e => e)
+      await vi.advanceTimersByTimeAsync(10)
+      handlers.stderr?.(
+        Buffer.from(
+          'OSError: [Errno 98] Address already in use\n' +
+            'ERROR - Process exited immediately with code 1: /venv/bin/python -m http.server 8080\n'
+        )
+      )
+      handlers.exit?.(1, null)
+      const error = await errorPromise
+
+      expect(error).toBeInstanceOf(ServerLaunchError)
+      expect(error.message).toContain('-m http.server 8080')
     })
 
     it('gives up when every port it tries already has another server', async () => {
