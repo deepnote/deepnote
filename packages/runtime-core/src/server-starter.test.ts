@@ -224,24 +224,6 @@ describe('server-starter', () => {
       expect(server.jupyterPort).toBeGreaterThan(8888)
     })
 
-    it('fails instead of moving to other ports when the requested ones are taken', async () => {
-      vi.mocked(tcpPortUsed.check).mockImplementation(async port => port === 9001)
-
-      await expect(startServer({ pythonEnv: 'python', workingDirectory: '/tmp', port: 9000 })).rejects.toThrow(
-        'Could not find consecutive available ports starting from 9000'
-      )
-      expect(fetchSpy).not.toHaveBeenCalled()
-    })
-
-    it('does not move a requested port when another server answers on it', async () => {
-      fetchSpy.mockResolvedValue(new Response('', { status: 403 }))
-
-      const error = await startServer({ pythonEnv: 'python', workingDirectory: '/tmp', port: 9000 }).catch(e => e)
-
-      expect(error.message).toBe('Another server is already running at http://127.0.0.1:9000.')
-      expect(fetchSpy).toHaveBeenCalledOnce()
-    })
-
     it('gives up when every port it tries already has another server', async () => {
       fetchSpy.mockResolvedValue(new Response('', { status: 403 }))
 

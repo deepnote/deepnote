@@ -51,10 +51,7 @@ export interface ServerOptions {
   pythonEnv: string
   /** Working directory for the server */
   workingDirectory: string
-  /**
-   * Port for the Jupyter server, with the language server on the next one. The start fails if either
-   * is taken. Found automatically when not specified.
-   */
+  /** Optional starting port (auto-finds available if not specified) */
   port?: number
   /** Optional timeout for server startup in milliseconds */
   startupTimeoutMs?: number
@@ -74,18 +71,16 @@ export interface ServerOptions {
  * Python, a server dependency is missing, the process exited, or the health check timed out.
  */
 export async function startServer(options: ServerOptions): Promise<ServerInfo> {
-  if (options.port !== undefined) {
-    return launchServer(options, await findConsecutiveAvailablePorts(options.port, 1))
-  }
+  const firstPort = options.port ?? DEFAULT_PORT
+  let port = firstPort
 
-  let searchFrom = DEFAULT_PORT
   for (let attempt = 1; ; attempt++) {
     try {
-      return await launchServer(options, await findConsecutiveAvailablePorts(searchFrom))
+      return await launchServer({ ...options, port })
     } catch (error) {
       if (!(error instanceof PortTakenError) || attempt === MAX_LAUNCH_ATTEMPTS) throw error
       // Launches that collided retry at the same moment; a random offset keeps them from colliding again.
-      searchFrom = DEFAULT_PORT + 2 * randomInt(1, 50)
+      port = firstPort + 2 * randomInt(1, 50)
     }
   }
 }
@@ -95,12 +90,14 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
  */
 class PortTakenError extends ServerLaunchError {}
 
-async function launchServer(options: ServerOptions, jupyterPort: number): Promise<ServerInfo> {
-  const { pythonEnv, workingDirectory, startupTimeoutMs = DEFAULT_SERVER_STARTUP_TIMEOUT_MS, onLog } = options
+async function launchServer(options: ServerOptions & { port: number }): Promise<ServerInfo> {
+  const { pythonEnv, workingDirectory, port, startupTimeoutMs = DEFAULT_SERVER_STARTUP_TIMEOUT_MS, onLog } = options
 
   // Resolve the Python executable from the venv path
   const pythonPath = await resolvePythonExecutable(pythonEnv)
 
+  // Find available consecutive ports (Jupyter + LSP)
+  const jupyterPort = await findConsecutiveAvailablePorts(port)
   const lspPort = jupyterPort + 1
 
   // Set up environment with correct Python paths (PATH, VIRTUAL_ENV)
@@ -320,9 +317,11 @@ async function childProcessIds(pid: number): Promise<number[]> {
 }
 
 /**
- * Find two consecutive available ports, trying `maxAttempts` pairs from the given port.
+ * Find two consecutive available ports starting from the given port.
  */
-export async function findConsecutiveAvailablePorts(startPort: number, maxAttempts = 100): Promise<number> {
+export async function findConsecutiveAvailablePorts(startPort: number): Promise<number> {
+  const maxAttempts = 100
+
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const candidatePort = startPort + attempt * 2
     // tcp-port-used rejects an out-of-range port, which isPortInUse would report as free.
