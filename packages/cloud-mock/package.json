@@ -1,6 +1,6 @@
 {
   "name": "@deepnote/cloud-mock",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Local mock of the Deepnote Cloud Public API v2 for testing",
   "keywords": [
     "deepnote",
