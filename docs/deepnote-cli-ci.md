@@ -95,9 +95,9 @@ A few things this relies on:
   finally the system Python. The workflow passes `--python` so the run always uses the interpreter
   `actions/setup-python` provided, the one the dependencies were installed into, even if the
   repository also contains a `.venv` or an editor's interpreter setting.
-- **Timeouts.** `--startup-timeout` bounds how long the toolkit server and the kernel may take to
-  start; `--block-timeout` interrupts any single block that runs longer. Set both in CI so a stuck
-  notebook fails in minutes instead of running until the job's own timeout.
+- **Timeouts.** `--block-timeout` interrupts any single block that runs longer than it allows. Set
+  it and `--startup-timeout` in CI so a stuck notebook fails in minutes instead of running until the
+  job's own timeout.
 - **Inputs.** Pass values for input blocks with `--input name=value` (repeatable). Run
   `deepnote run analysis.deepnote --list-inputs` locally to see which inputs a notebook has.
 - **Integrations.** Database blocks read their connections from `.deepnote.env.yaml` and secrets
