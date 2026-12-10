@@ -83,7 +83,7 @@ The machines API controls a project's machine, which the editor, live runs and h
 
 ## Security
 
-- **A key acts as the person who created it.** Runs use that person's permissions, and runs in private projects work only with the project owner's key. If they leave the workspace or are suspended or deactivated, the key stops working. Create keys for production systems from an account whose lifetime matches the integration, and replace them when people change roles.
+- **A key acts as the person who created it.** Runs use that person's permissions, and runs in private projects work only with the project owner's key. If they leave the workspace, the key is deleted; if they're suspended or deactivated, it stops working. Create keys for production systems from an account whose lifetime matches the integration, and replace them when people change roles.
 - **Keep the key on the server.** Never put an API key in a browser, a mobile app or a spreadsheet. For a web front end that runs notebooks as the signed-in viewer, build a [data app project](/docs/data-apps) instead.
 - **Credentials stay in Deepnote.** The calling system never sees database passwords. It sends inputs and receives results.
 - **Validate inputs in the notebook.** Inputs come from another system. Check them before they reach a SQL query, and bind them as [SQL parameters](/docs/sql-cells) rather than building query strings by hand.

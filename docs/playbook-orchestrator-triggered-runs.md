@@ -130,7 +130,7 @@ Scheduled runs can also notify Slack channels or email recipients on success, on
 ## Security
 
 - **Store the API key in the orchestrator's secret store**, such as an Airflow connection, a Dagster or Prefect secret, or a GitHub Actions secret. Expose it only to the task that calls Deepnote.
-- **The key acts as the person who created it** and stops working if they leave the workspace or are suspended or deactivated. Rotate it when ownership of the pipeline changes.
+- **The key acts as the person who created it**, is deleted if they leave the workspace, and stops working if they're suspended or deactivated. Rotate it when ownership of the pipeline changes.
 - **A schedule runs as its owner**, the person who last saved it. If they lose access to the project or are deactivated, Deepnote pauses the schedule and emails them, and the workspace admins too unless the project is private. Saving the schedule again makes the person who saves it the owner and resumes it.
 
 ## Limits
