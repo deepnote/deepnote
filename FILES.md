@@ -17,7 +17,7 @@ Both use the same YAML-based format. A snapshot is simply a `.deepnote` file tha
 
 A `.deepnote` file is a portable, self-contained file holding a single notebook along with its environment configuration and integrations.
 
-For the complete schema definition, see [`deepnote-file-schema.ts`](https://github.com/deepnote/deepnote/blob/main/packages/blocks/src/deserialize-file/deepnote-file-schema.ts).
+For the complete schema definition, see [`deepnote-file-schema.ts`](https://github.com/deepnote/deepnote/blob/main/packages/blocks/src/deepnote-file/deepnote-file-schema.ts).
 
 ### Key Features
 
@@ -113,7 +113,7 @@ Common block types include:
 | `text-cell-h3`  | Heading level 3 text block                           |
 | `text-cell-p`   | Paragraph text block                                 |
 
-For the complete list of block types, see the [block type schema](https://github.com/deepnote/deepnote/blob/main/packages/blocks/src/deserialize-file/deepnote-file-schema.ts#L371-L399).
+For the complete list of block types, see the [block type schema](https://github.com/deepnote/deepnote/blob/main/packages/blocks/src/deepnote-file/deepnote-file-schema.ts).
 
 ### Outputs
 
