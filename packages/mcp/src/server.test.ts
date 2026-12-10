@@ -1,4 +1,6 @@
 import { PassThrough } from 'node:stream'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const { shutdownRuntime, registerRuntimeShutdownHooks } = vi.hoisted(() => ({
@@ -8,11 +10,25 @@ const { shutdownRuntime, registerRuntimeShutdownHooks } = vi.hoisted(() => ({
 
 vi.mock('./runtime', () => ({ shutdownRuntime, registerRuntimeShutdownHooks }))
 
-import { startServer } from './server'
+import packageJson from '../package.json'
+import { createServer, startServer } from './server'
 
 afterEach(() => {
   vi.restoreAllMocks()
   vi.clearAllMocks()
+})
+
+describe('server version', () => {
+  it('reports the @deepnote/mcp package version in the initialize response', async () => {
+    const server = createServer()
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test-client', version: '0.0.0' }, { capabilities: {} })
+    await client.connect(clientTransport)
+    expect(client.getServerVersion()).toEqual({ name: 'deepnote', version: packageJson.version })
+    await client.close()
+    await server.close()
+  })
 })
 
 describe('stdio shutdown', () => {
