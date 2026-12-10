@@ -132,6 +132,16 @@ export interface MarimoAppInput {
  * const app = parseMarimoFormat(content)
  * ```
  */
+/**
+ * Reverses the escaping the Marimo export applies to `"""` inside a triple-quoted string:
+ * the string is closed, a literal holding the quotes is concatenated and the string is
+ * reopened, as in r"""a"""+'"""'+r"""b""". Older exports wrote `'"'` as the middle
+ * literal for each `"""`, so that form is read back as `"""` too.
+ */
+function unescapeTripleQuote(str: string): string {
+  return str.replace(/"""\+'"(?:"")?'\+(?:r|f|rf|fr)?"""/g, '"""')
+}
+
 export function parseMarimoFormat(content: string): MarimoApp {
   const cells: MarimoCell[] = []
 
@@ -284,7 +294,12 @@ export function parseMarimoFormat(content: string): MarimoApp {
           body
         )
       if (mdMatch) {
-        const mdContent = mdMatch[1] || mdMatch[2] || mdMatch[3] || mdMatch[4] || ''
+        const mdContent =
+          (mdMatch[1] !== undefined ? unescapeTripleQuote(mdMatch[1]) : undefined) ||
+          mdMatch[2] ||
+          mdMatch[3] ||
+          mdMatch[4] ||
+          ''
         cells.push({
           cellType: 'markdown',
           content: mdContent.trim(),
@@ -302,7 +317,12 @@ export function parseMarimoFormat(content: string): MarimoApp {
           body
         )
       if (sqlMatch) {
-        const sqlQuery = sqlMatch[1] || sqlMatch[2] || sqlMatch[3] || sqlMatch[4] || ''
+        const sqlQuery =
+          (sqlMatch[1] !== undefined ? unescapeTripleQuote(sqlMatch[1]) : undefined) ||
+          sqlMatch[2] ||
+          sqlMatch[3] ||
+          sqlMatch[4] ||
+          ''
         cells.push({
           cellType: 'sql',
           content: sqlQuery.trim(),
