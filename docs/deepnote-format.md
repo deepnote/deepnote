@@ -85,7 +85,9 @@ The project section is the core of the file, containing:
 
 - **`id`**: Unique identifier for the project
 - **`name`**: Human-readable project name
-- **`initNotebookId`**: Optional ID of the notebook to open by default
+- **`initNotebookId`**: Optional ID of the project's [init notebook](/docs/project-initialization), which runs before the
+  other notebooks. Tools look for it in this file first, then in the other `.deepnote` files of the same project in the
+  same folder.
 - **`type`**: Optional Deepnote project type: `standard`, `notebook`, `agent`, `data_app` or `streamlit_app`. Absent means `standard`.
 
 #### Notebooks array
