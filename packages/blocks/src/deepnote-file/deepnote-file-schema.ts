@@ -597,6 +597,7 @@ export const deepnoteFileSchema = z.object({
         executionMode: z.enum(['block', 'downstream']).optional(),
         id: z.string(),
         isModule: z.boolean().optional(),
+        jupyterMetadata: z.record(z.string(), z.unknown()).optional(),
         name: z.string(),
         workingDirectory: z.string().optional(),
       })
