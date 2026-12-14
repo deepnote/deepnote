@@ -57,7 +57,7 @@ jobs:
 
       - uses: actions/setup-python@v7
         with:
-          python-version: ">=3.10 <3.15" # newest Python deepnote-toolkit supports
+          python-version: ">=3.11 <3.15" # newest Python deepnote-toolkit supports
 
       - uses: actions/setup-node@v7
         with:
