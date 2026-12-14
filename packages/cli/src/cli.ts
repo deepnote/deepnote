@@ -675,6 +675,11 @@ ${c.bold('Working with deepnote sync:')}
   directory sits inside a synced workspace, publish updates that workspace's mirror and
   manifest too, so sync sees the deploy as already in step instead of as drift.
 
+  Keep the app source and the build directory outside the project's
+  ${c.dim('.files/_deepnote_static/')}: publish replaces files there, and with ${c.dim('--prune')}
+  deletes those the build lacks, so a directory at, below or containing it is refused
+  when publish updates the workspace.
+
   If files below ${c.dim('--path')} changed in Deepnote since the workspace last recorded them
   (an ${c.dim('--all-files')} sync or an earlier publish), publish stops rather than destroying
   content the mirror does not hold — pull first, or pass ${c.dim('--force')}.
@@ -706,7 +711,8 @@ ${c.bold('Exit Codes:')}
   ${c.dim('0')}  Files uploaded and the app published
   ${c.dim('1')}  Project creation, upload, pruning, or publishing failed, or Deepnote holds unsynced changes
   ${c.dim('2')}  Invalid usage (neither or both of --project-id and --create, not a data app project,
-     bad path, directory not found, missing token, bad --sync-root)
+     bad path, directory not found, missing token, bad --sync-root, or a directory overlapping
+     the project's .files/_deepnote_static/)
 `
     })
     .action(createPublishAction(program))
