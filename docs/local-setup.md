@@ -49,7 +49,7 @@ Choose your editor and install the extension:
 - **[Install from Open VSX Registry →](https://open-vsx.org/extension/Deepnote/vscode-deepnote)**
 - Or search for "Deepnote" in Cursor's extension marketplace
 
-**Additional requirement**: Python 3.11 to 3.13 (the `deepnote-toolkit` version the extension installs supports Python up to 3.13)
+**Additional requirement**: Python 3.11 to 3.14
 
 ### Getting started
 
