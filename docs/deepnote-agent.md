@@ -38,7 +38,7 @@ When Agent finishes, it shows a summary and a list of changes. Code edits can in
 
 ![Agent changes and review controls](../assets/docs/deepnote-agent/agent-finished.webp)
 
-Deepnote supports models from providers such as Anthropic and OpenAI. In **Settings & members** → **AI**, you can choose a model or select **Automatic**.
+Deepnote supports models from providers such as Anthropic and OpenAI. In **Settings & members** → **AI**, you can choose a model or select **Automatic**. A discount badge next to a model shows how much you save when you select that model directly.
 
 ![Agent changes and review controls](../assets/docs/deepnote-agent/choose-a-model.webp)
 
