@@ -122,6 +122,13 @@ export class ExecutionEngine {
   }
 
   /**
+   * Jupyter token of the server (available after start() is called).
+   */
+  get serverToken(): string | null {
+    return this.server?.token ?? null
+  }
+
+  /**
    * Pid of the deepnote-toolkit server process (available after start() is called).
    */
   get serverPid(): number | null {
@@ -148,7 +155,10 @@ export class ExecutionEngine {
 
     try {
       this.kernel = new KernelClient()
-      await this.kernel.connect(server.url, { startupTimeoutMs: this.config.kernelStartupTimeoutMs })
+      await this.kernel.connect(server.url, {
+        startupTimeoutMs: this.config.kernelStartupTimeoutMs,
+        token: server.token,
+      })
     } catch (error) {
       await this.stop()
       throw error

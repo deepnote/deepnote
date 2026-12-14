@@ -12,6 +12,12 @@ description: >-
 
 `.deepnote` files are YAML-based, portable, git-friendly files that each hold a single notebook. Each notebook holds an ordered list of blocks (code, SQL, markdown, inputs, visualizations, etc.). Snapshot files (`.snapshot.deepnote`) use the same format but include execution outputs.
 
+## Local Files vs. a Deepnote Cloud Workspace
+
+This skill covers `.deepnote` files on disk and the `deepnote` CLI. Work that only exists in a Deepnote Cloud workspace, such as searching its projects, reading run history, inspecting integrations or resizing a project's machine, goes through the hosted MCP server at `https://deepnote.com/mcp`. The [Deepnote plugin](https://github.com/deepnote/agent-plugins) for Claude Code and Codex connects that server and ships the skills for it. If the hosted MCP tools are not available and the user asks about their workspace, say so and point them to the plugin; do not guess at workspace state.
+
+Move work between the two with the CLI: `deepnote sync` pulls Cloud projects into local files and pushes local edits back, `deepnote open` uploads a local file to Deepnote Cloud and opens it, and `deepnote schedule` puts a notebook on a recurring Cloud schedule.
+
 ## File Structure
 
 A minimal valid `.deepnote` file:
@@ -37,6 +43,8 @@ project:
 ```
 
 **Top-level fields:** `version` (required, "1.0.0"), `metadata` (required), `project` (required), `integrations` (optional), `environment` (optional).
+
+**`project.type`** (optional): the project's Deepnote type, `standard`, `notebook`, `agent`, `data_app` or `streamlit_app`. Absent means `standard`.
 
 ### Schema Reference
 
@@ -351,7 +359,7 @@ Apps published from notebook blocks are deprecated; do not build new ones.
 | `deepnote dag show\|vars\|downstream`         | Dependency analysis                                                                                                                                                                                                                                                                                 |
 | `deepnote split <path>`                       | Split a multi-notebook file into one `.deepnote` per notebook. The init notebook (if any) becomes its own standalone file; each main file keeps `initNotebookId` so `deepnote run` resolves and runs the sibling init as a prelude.                                                                 |
 | `deepnote open <path>`                        | Open in Deepnote Cloud                                                                                                                                                                                                                                                                              |
-| `deepnote schedule <path>`                    | Create, update, or remove (`--remove`) a notebook's recurring Deepnote Cloud schedule                                                                                                                                                                                                               |
+| `deepnote schedule <path>`                    | Create, update, list (`--list`), add (`--add`), or remove (`--remove`) a notebook's recurring Deepnote Cloud schedules; `--schedule-id` picks one of several                                                                                                                                        |
 | `deepnote publish <dir>`                      | Publish a build directory as a data app. Needs a data app project; `--create <name>` makes one.                                                                                                                                                                                                     |
 | `deepnote unpublish`                          | Make a data app editor-only again without changing its files.                                                                                                                                                                                                                                       |
 | `deepnote streamlit publish <file>`           | Serve a file already in the project as a Streamlit app.                                                                                                                                                                                                                                             |

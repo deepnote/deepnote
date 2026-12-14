@@ -37,6 +37,7 @@ project:
   id: "project-uuid"
   name: "My Data Analysis Project"
   initNotebookId: "notebook-uuid"
+  type: "standard"
 
   notebooks:
     - id: "notebook-uuid"
@@ -85,6 +86,7 @@ The project section is the core of the file, containing:
 - **`id`**: Unique identifier for the project
 - **`name`**: Human-readable project name
 - **`initNotebookId`**: Optional ID of the notebook to open by default
+- **`type`**: Optional Deepnote project type: `standard`, `notebook`, `agent`, `data_app` or `streamlit_app`. Absent means `standard`.
 
 #### Notebooks array
 

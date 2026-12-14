@@ -2,7 +2,7 @@ import type { DeepnoteFile, InputBlock, InputBlockValueOverride, InputBlockValue
 import { getInputBlockValueOverrideValidationError, isInputBlock } from '@deepnote/blocks'
 import { getNotebooksForExecutionScope } from './notebook-scope'
 
-/** Error thrown when a provided input does not match the referenced input block. */
+/** Error thrown when an input flag is malformed or its value does not match the referenced input block. */
 export class InvalidInputError extends Error {
   constructor(message: string) {
     super(message)
@@ -33,14 +33,14 @@ export function parseInputs(
   for (const flag of inputFlags) {
     const eqIndex = flag.indexOf('=')
     if (eqIndex === -1) {
-      throw new Error(`Invalid input format: "${flag}". Expected key=value`)
+      throw new InvalidInputError('Invalid input format. Expected key=value')
     }
 
     const key = flag.slice(0, eqIndex).trim()
     const rawValue = flag.slice(eqIndex + 1)
 
     if (!key) {
-      throw new Error(`Invalid input: empty key in "${flag}"`)
+      throw new InvalidInputError('Invalid input: empty key. Expected key=value')
     }
 
     const firstMatchingBlock = inputBlocks.find(block => block.metadata.deepnote_variable_name === key)

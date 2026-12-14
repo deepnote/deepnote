@@ -1,0 +1,11 @@
+{
+  "name": "@deepnote/openapi-types",
+  "private": true,
+  "scripts": {
+    "generate": "openapi-typescript https://api.deepnote.com/v2/openapi.json -o deepnote-cloud-api.generated.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

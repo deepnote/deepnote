@@ -132,6 +132,7 @@ jobs:
           - '23'
           - '24'
           - '25'
+          - '26'
 
     steps:
       - name: Checkout code

@@ -1001,6 +1001,7 @@ export interface DeepnoteFile {
   };
   project: {
     id: string;
+    type?: string;
     initNotebookId?: string;
     integrations?: {
       id: string;

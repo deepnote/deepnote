@@ -2,6 +2,10 @@ import { z } from 'zod'
 
 export const SQL_CELL_VARIABLE_TYPES = ['dataframe', 'query_preview'] as const
 
+export const PROJECT_TYPES = ['standard', 'notebook', 'agent', 'data_app', 'streamlit_app'] as const
+
+export type ProjectType = (typeof PROJECT_TYPES)[number]
+
 // =============================================================================
 // Backward compatibility helpers
 // =============================================================================
@@ -574,6 +578,7 @@ export const deepnoteFileSchema = z.object({
 
   project: z.object({
     id: z.string(),
+    type: z.string().optional(),
 
     initNotebookId: z.string().optional(),
     integrations: z
