@@ -29,7 +29,7 @@ Every orchestrator does the same three things:
 2. **Wait** by polling `GET /v2/runs/{runId}` until `status` is `success`, `error`, `internal_error` or `stopped`.
 3. **Succeed or fail the task** based on that status.
 
-This helper works in Python orchestrators whose tasks can wait for the run to finish. It needs Python 3.10 or later and `requests`:
+This helper works in Python orchestrators whose tasks can wait for the run to finish. It is written for Python 3.11 or later and needs `requests`:
 
 ```python
 import os
