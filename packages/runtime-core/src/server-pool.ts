@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { type ServerInfo, type ServerOptions, startServer, stopServer } from './server-starter'
+import { fetchWithDeadline, type ServerInfo, type ServerOptions, startServer, stopServer } from './server-starter'
 
 const DEFAULT_IDLE_TIMEOUT_MS = 5 * 60 * 1000
 const HEALTH_PROBE_TIMEOUT_MS = 3000
@@ -73,7 +73,7 @@ export class ServerPool {
     const key = poolKey(options)
     let entry = this.entries.get(key)
 
-    // The supervisor survives a dead Jupyter child, so a warm server can be broken without having
+    // The supervisor can survive a dead Jupyter child, so a warm server can be broken without having
     // exited. Make sure an idle server still answers before handing it out again; replace it if
     // not. A server another run is using is not probed, so a false alarm cannot stop it from under
     // that run; a run on a broken server fails on its own and the next idle probe replaces it.
@@ -268,7 +268,7 @@ export class ServerPool {
 /** True when the server still answers its API; a dead Jupyter child under a live supervisor does not. */
 async function isServerHealthy(server: ServerInfo): Promise<boolean> {
   try {
-    const response = await fetch(`${server.url}/api`, { signal: AbortSignal.timeout(HEALTH_PROBE_TIMEOUT_MS) })
+    const response = await fetchWithDeadline(`${server.url}/api/status`, server.token, HEALTH_PROBE_TIMEOUT_MS)
     return response.ok
   } catch {
     return false

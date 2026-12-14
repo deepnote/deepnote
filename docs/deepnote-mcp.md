@@ -9,7 +9,7 @@ noContent: false
 
 The **Deepnote MCP server** exposes your Deepnote workspace to AI agents through the Model Context Protocol (MCP), an open standard for connecting LLMs to external tools and data.
 
-Once connected, agentic harnesses and IDEs such as Codex, Claude, Cursor, VS Code, or any MCP-compatible client can explore your projects, read, create, edit, run, and delete notebooks, manage project files and machines, publish apps, inspect your data integrations, and search Deepnote's documentation within your existing permissions.
+Once connected, agentic harnesses and IDEs such as Codex, Claude, Cursor, VS Code, or any MCP-compatible client can explore your projects, read, create, edit, run, schedule, and delete notebooks, manage project files and machines, publish apps, inspect your data integrations, and search Deepnote's documentation within your existing permissions.
 
 This means you can ask your assistant to "create a notebook in my analytics project and add a SQL block that queries last month's revenue", and it will use the Deepnote MCP tools to carry out each step.
 
@@ -82,6 +82,15 @@ The server exposes the following tools. Read-only tools never modify your worksp
 - `list_notebook_runs`: List historical runs for a notebook.
 - `get_project_dataframe`: Read one page of a DataFrame that notebook code stored by name with `store_dataframe(df, name)`, as JSON rows, without running the notebook. A page over 64 KiB of JSON returns an error that suggests a smaller `pageSize`. See [Read a stored DataFrame page by page](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page).
 
+### Schedules
+
+- `list_schedules`: List a notebook's [schedules](/docs/scheduling), oldest first, with their cron expression, timezone, next run, name, input values, whether they are paused and why, and whether their runs update the notebook. Each schedule's `id` is the `scheduleId` that `update_schedule` and `delete_schedule` take.
+- `create_schedule`: Add a schedule to a notebook, next to any it already has, with a cron expression, a timezone, an optional name and optional input values. New schedules don't update the notebook with their results. You can turn that on in Deepnote for a schedule without its own input values, unless the project runs privately.
+- `update_schedule`: Change a schedule's cron expression, timezone, name or input values. `inputs` replaces all of the schedule's input values, and setting them stops the schedule from updating the notebook. Any change resumes a paused schedule and makes the caller its owner, so later runs execute with the caller's access.
+- `delete_schedule`: Delete a schedule. This can't be undone, and unlike creating or changing a schedule it works on every plan.
+
+Creating and changing schedules needs a plan that includes scheduling, and schedules that run more often than once an hour need Enterprise; deleting one works on any plan. See [Scheduling](/docs/scheduling).
+
 ### Machines and environments
 
 - `get_machine`: Check whether a project's machine is stopped, starting, running, stopping, or in an error state, along with its machine type and sandbox environment.
@@ -92,7 +101,7 @@ The server exposes the following tools. Read-only tools never modify your worksp
 - `list_machine_types`: List the machine types the workspace can use, with their vCPUs, memory, and GPUs, and whether the plan and this month's free quota allow each one.
 - `list_environments`: List the environments (Docker images) projects can run on, including the workspace's custom images.
 
-These tools manage the machine behind the editor, live-mode runs, and hosted Streamlit apps. Detached runs start machines of their own, so an agent doesn't need to start the project's machine before calling `create_run`.
+These tools manage the machine behind the editor, live-mode runs, and hosted Streamlit apps. Detached runs start machines of their own, so an agent doesn't need to start the project's machine before calling `create_run`. In a project with [private outputs](/docs/private-outputs), checking, starting, stopping and restarting a machine act on the caller's own machine, not the one that hosts Streamlit apps. `update_machine` changes the settings every machine in the project uses. Run tools and `get_block` return only the caller's runs and outputs.
 
 ### Apps
 
@@ -142,7 +151,7 @@ The examples below assume you have created a workspace API key under **Settings 
 The quickest way to set up a coding agent is the [Deepnote plugin](https://github.com/deepnote/agent-plugins).
 It connects the agent to the Deepnote MCP server and also installs skills: instructions that teach the
 agent how to work with Deepnote well: how to read and edit notebooks, run them and debug failed runs,
-inspect integrations, link to what it changed, and build [data apps](/docs/data-app-projects) and
+inspect integrations, link to what it changed, and build [data apps](/docs/data-apps) and
 [Streamlit apps](/docs/streamlit-app-projects).
 
 **Claude Code:**
@@ -165,7 +174,7 @@ codex mcp login deepnote
 To use an API key instead of signing in, set `DEEPNOTE_MCP_TOKEN` in the environment Codex starts
 from and restart Codex.
 
-With the plugin installed, the agent can also preview a [data app](/docs/data-app-projects) on your
+With the plugin installed, the agent can also preview a [data app](/docs/data-apps) on your
 machine against the notebook's real data before it uploads the page to Deepnote (this needs Node.js
 18 or later). Try
 prompts like:
@@ -277,6 +286,7 @@ Because the assistant can chain tools together, a single natural-language reques
 
 - Your workspace API keys or OAuth grants control access. The server can only see and do what the authenticating identity is allowed to.
 - Revoking an API key (Settings & members > Security > API keys) or an OAuth grant immediately cuts off the connected client.
+- When a member leaves or is removed from the workspace, Deepnote deletes the API keys they created in it and the OAuth grants they gave, so their clients are signed out at once. If they're added back, they create new keys and connect their clients again. Their keys and grants in other workspaces aren't affected.
 - Tools are annotated as read-only or state-changing so well-behaved clients can warn you before making changes.
 
 ## Related

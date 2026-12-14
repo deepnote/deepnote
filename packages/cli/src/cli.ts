@@ -505,10 +505,10 @@ ${c.bold('Description:')}
   When the notebook has several schedules, pick one with --schedule-id; --list shows them.
   With --schedule-id, --hourly, --daily, --weekly and --monthly need --at, and an omitted
   --timezone keeps the schedule's own. A change resumes a paused schedule and makes you its owner.
-  Where the workspace allows several schedules per notebook, --add adds another, with the same
-  --at rule as --schedule-id, and --input sets values for a schedule's runs, typed by the
-  notebook's input blocks and merged into the schedule's own. Added schedules and schedules with
-  input values don't update the notebook's outputs until you turn that on in Deepnote.
+  --add adds another schedule, with the same --at rule as --schedule-id, and --input sets
+  values for a schedule's runs, typed by the notebook's input blocks and merged into the
+  schedule's own. Added schedules don't update the notebook's outputs until you turn that on
+  in Deepnote, and schedules with input values never do; clear the values first.
 
 ${c.bold('Examples:')}
   ${c.dim('# Run every day at 09:00 in your local timezone')}
@@ -661,8 +661,8 @@ ${c.bold('Data apps:')}
 ${c.bold('App viewer API access:')}
   A published data app calls Deepnote with a viewer token that expires after
   15 minutes. It can read notebook inputs, block metadata (no source) and app data, and start
-  detached runs in the hosting project or other projects in the same workspace where the viewer has
-  direct access. Runs in other projects also require execute permission. It can poll the
+  detached runs in the hosting project or other non-private projects in the same workspace where the
+  viewer has direct access. Runs in other projects also require execute permission. It can poll the
   viewer's own runs for ${c.dim('snapshotBlocks')}. Every other endpoint answers 403, so features
   built against a local preview with a personal token can fail when embedded.
   Gate those paths on an ${c.dim('isEmbedded')} check (${c.dim('window !== window.parent')}): skip or hide them

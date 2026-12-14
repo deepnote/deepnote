@@ -117,20 +117,20 @@ If the orchestrator itself is down, nothing triggers the notebook. A schedule th
 - `GET /v2/notebooks/{notebookId}/schedule` returns the next run time, whether the schedule is paused, and why: `access-revoked` or `consecutive-failures`.
 - `DELETE /v2/notebooks/{notebookId}/schedule` removes it.
 
-Where the workspace allows several schedules, these routes answer 409 for a notebook that has more than one: list its schedules with `GET /v2/schedules?notebookId={notebookId}` and change or remove one with `PATCH` or `DELETE /v2/schedules/{scheduleId}`.
+These routes answer 409 for a notebook that has more than one schedule: list its schedules with `GET /v2/schedules?notebookId={notebookId}` and change or remove one with `PATCH` or `DELETE /v2/schedules/{scheduleId}`.
 
 Schedules created through the API start with auto-pause off; turn it on in the scheduling settings if you want repeated failures to pause the schedule. Schedules more frequent than hourly need the Enterprise plan.
 
 ## Monitor from one place
 
-`GET /v2/notebooks/{notebookId}/runs` lists a notebook's runs, newest first, whether the orchestrator, a schedule or a person started them. In a project that runs privately, it lists only the runs started with your key. A small monitoring job can read it for every production notebook and alert when the latest run failed or is older than expected.
+`GET /v2/notebooks/{notebookId}/runs` lists a notebook's runs, newest first, whether the orchestrator, a schedule or a person started them. In a project that [runs privately](/docs/private-outputs), it lists only the runs started with your key. A small monitoring job can read it for every production notebook and alert when the latest run failed or is older than expected.
 
 Scheduled runs can also notify Slack channels or email recipients on success, on failure or both. API runs don't send these notifications, so rely on your orchestrator's alerting for them.
 
 ## Security
 
 - **Store the API key in the orchestrator's secret store**, such as an Airflow connection, a Dagster or Prefect secret, or a GitHub Actions secret. Expose it only to the task that calls Deepnote.
-- **The key acts as the person who created it** and stops working if they leave the workspace or are suspended or deactivated. Rotate it when ownership of the pipeline changes.
+- **The key acts as the person who created it**, is deleted if they leave the workspace, and stops working if they're suspended or deactivated. Rotate it when ownership of the pipeline changes.
 - **A schedule runs as its owner**, the person who last saved it. If they lose access to the project or are deactivated, Deepnote pauses the schedule and emails them, and the workspace admins too unless the project is private. Saving the schedule again makes the person who saves it the owner and resumes it.
 
 ## Limits

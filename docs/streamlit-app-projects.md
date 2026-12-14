@@ -110,7 +110,7 @@ notebook's inputs, start detached runs, read the viewer's own runs and their
 [app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), and read pages of
 [DataFrames stored in this project by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page);
 other endpoints return `403`. To build the same kind of app as a web page instead of in Python, see
-[Data app projects](/docs/data-app-projects).
+[Data apps](/docs/data-apps).
 
 ## Changing the look
 
