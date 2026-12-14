@@ -603,6 +603,9 @@ When publishing from a synced workspace, the command updates its `.files/` mirro
 baseline, publish stops: pull and reconcile the changes, or use `--force` to overwrite them.
 Use `--sync-root` to select a workspace or `--no-sync-root` for a CI deployment.
 
+Keep the app source and its build directory outside the project's `.files/_deepnote_static/`; when publish
+updates the workspace, a directory at, below or containing it is refused with exit code `2`.
+
 `publish --prune` deletes **remote** files absent from the build. `sync --prune` deletes **local**
 files absent from Deepnote.
 
@@ -804,6 +807,11 @@ manifest last recorded it goes through the same `--on-conflict` override-or-skip
 notebook; skipped files are reported as `N file(s) kept from Deepnote`. Files synced before
 `updatedAt` was recorded have no baseline to compare and are still overwritten; they become
 verifiable after the next pull.
+
+Downloads are checked in the other direction. A pull does not replace a local copy that was edited
+since the last sync, or a local file that was never synced, without the same `--on-conflict` choice;
+skipped files are reported as `N local file(s) kept`, and the next sync asks again. A local copy that
+already matches the Deepnote version is recorded as synced without asking.
 
 If a push changes `project.name`, the current run finishes in the existing local directory. The next
 sync sees the new cloud name and moves the tracked directory through the normal cloud-rename path.
