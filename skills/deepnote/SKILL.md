@@ -208,7 +208,7 @@ If not installed, find the best available Python and install via pip:
 4. **Homebrew Python** — check if `/opt/homebrew/bin/python3` or `brew --prefix python3` exists
 5. **System Python** — use `python3` (preferred) or `python`
 
-Install with the best available Python (must be >= 3.11):
+Install with the best available Python (must be >= 3.9):
 
 ```bash
 <best-python> -m pip install deepnote-cli
