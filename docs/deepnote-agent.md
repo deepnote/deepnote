@@ -50,7 +50,7 @@ Use the prompt bar below your notebook to generate blocks. To work on an existin
 
 ![Agent changes and review controls](../assets/docs/deepnote-agent/open-deepnote-ai.webp)
 
-Learn more about [generating code](/docs/ai-analysis), [editing code](/docs/ai-code-editing), [explaining code](/docs/ai-explaining-code), and [code completion](/docs/ai-code-completion).
+Learn more about [generating code](/docs/ai-analysis), [editing code](/docs/ai-code-editing), and [explaining code](/docs/ai-explaining-code).
 
 ## Feedback
 

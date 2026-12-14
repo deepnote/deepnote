@@ -56,7 +56,7 @@ For example, with the dbt MCP integration connected to a project, Agent in Edit 
 
 ### 4. Decide how much data the AI may see
 
-**Provide access to block outputs** in **Settings & members** → **AI** controls whether AI inside a single code or SQL block can read outputs. The Slack agent needs it, because it summarizes notebook outputs. Deepnote Agent in the side panel reads outputs either way. On the Enterprise plan you can also route Agent requests to [your own AI models](/docs/ai-custom-models) or to EU-hosted models. Code completions still use Deepnote's completions provider, and finding tables for SQL still sends your prompt and table names to OpenAI. Turn completions off in the workspace settings if that matters to you. See [AI data privacy](/docs/ai-data-privacy) for what is sent to each provider.
+**Provide access to block outputs** in **Settings & members** → **AI** controls whether AI inside a single code or SQL block can read outputs. The Slack agent needs it, because it summarizes notebook outputs. Deepnote Agent in the side panel reads outputs either way. On the Enterprise plan you can also route Agent requests to [your own AI models](/docs/ai-custom-models) or to EU-hosted models. Finding tables for SQL still sends your prompt and table names to OpenAI. See [AI data privacy](/docs/ai-data-privacy) for what is sent to each provider.
 
 ### 5. Use the same workspace from every surface
 

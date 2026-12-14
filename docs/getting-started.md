@@ -15,7 +15,6 @@ Deepnote is a workspace for data analysis with Python, SQL, and no-code tools. C
 
 - [**Describe and visualize:**](https://deepnote.com/docs/ai-data-visualization) Generate visualizations and code by describing your goal.
 - [**Deepnote Agent:**](https://deepnote.com/docs/deepnote-agent) Use Agent to generate and edit code, run blocks, and inspect outputs across your notebook.
-- **Code completion:** Use context-aware code suggestions as you type.
 
 ### Unify
 

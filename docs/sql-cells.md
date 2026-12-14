@@ -9,7 +9,7 @@ noContent: false
 
 To make it easier to query databases, data warehouses or even CSV files, Deepnote offers native way to write and execute SQL code through **SQL blocks**. After connecting your data source to Deepnote (for example [PostgreSQL](/docs/postgresql), [Redshift](/docs/redshift), [BigQuery](/docs/google-bigquery), or [Snowflake](/docs/snowflake)), you can create SQL blocks in your notebook and begin writing SQL queries or [generate them with AI](/docs/sql-generation).
 
-When you run a SQL block, Deepnote executes the query and stores the full result in a DataFrame object by default. Features like [query caching](/docs/sql-query-caching), [query chaining](/docs/sql-cells#Query-chaining) and [AI autocompletions](/docs/sql-cells#SQL-autocomplete) make SQL blocks even more powerful convenient to use.
+When you run a SQL block, Deepnote executes the query and stores the full result in a DataFrame object by default. Features like [query caching](/docs/sql-query-caching), [query chaining](/docs/sql-cells#Query-chaining) and [SQL autocomplete](/docs/sql-cells#SQL-autocomplete) make SQL blocks easier to use.
 
 To get started:
 
@@ -122,13 +122,9 @@ With caching enabled, Deepnote automatically saves the results of your queries i
 
 ### SQL autocomplete
 
-SQL blocks combine schema _Intellisense_ autocompletions and inline AI completions together for seamless SQL writing.
-
-The built-in _Intellisense_ will offer relevant suggestions for your cursor position. This includes entities in your schema such as databases, tables or columns but also aliases, CTEs or query previews that you may have defined in your previous queries. The autocomplete will open automatically as you type. In addition to that, you can trigger it manually by using one of these keyboard shortcuts <Keyboard>Control + Space</Keyboard> or <Keyboard>⌘ + I</Keyboard>.
+As you type, SQL blocks suggest databases, tables, and columns from your schema, along with aliases, CTEs, and query previews. You can also open the suggestions manually with <Keyboard>Control + Space</Keyboard> or <Keyboard>⌘ + I</Keyboard>.
 
 ![SQL Autocomplete](../assets/docs/wWGpYQjmQTWM2gPRxEQk.webp)
-
-Generated AI completions fill in the gaps of schema completions by pulling in the context of your notebook as well as relevant SQL blocks from across your workspace to suggest outright entire SQL snippets.
 
 ### Using Python and SQL together
 

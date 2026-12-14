@@ -31,8 +31,6 @@ Deepnote AI processes notebook code, text, and variable metadata through model p
 
 Use [Deepnote AI](https://deepnote.com/docs/deepnote-ai) to generate, explain, or correct code. Choose a model from Anthropic's Claude or OpenAI's GPT families, or use the **Automatic** option.
 
-[AI code completion](https://deepnote.com/docs/ai-code-completion) suggests code as you type based on the notebook context.
-
 [Deepnote Agent](https://deepnote.com/docs/deepnote-agent) can create and edit blocks, run code, inspect outputs, and use your Deepnote MCP integrations.
 
 ### 3. Publish a data app

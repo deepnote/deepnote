@@ -50,7 +50,7 @@ Deepnote's AI acts as a person. Deepnote Agent and the Slack agent act as the pe
 
 - **Provide access to block outputs.** When it's off, Agent doesn't read outputs, including row-level query results. The Slack agent needs it on.
 - **MCP access.** Under **MCP connector**, turn off **MCP access** to stop external clients such as Claude, Codex or Cursor from reaching the workspace through the [Deepnote MCP server](/docs/deepnote-mcp). Turn on **Enforce OAuth** to require those clients to sign in with OAuth and block access with API keys. Neither setting affects Deepnote Agent inside Deepnote.
-- **Custom AI models (Enterprise).** Route Agent requests to [your own model deployment](/docs/ai-custom-models) instead of Deepnote's providers. Code completions, agent blocks set to a specific built-in model, and the table search Agent runs when writing SQL still go to Deepnote's providers. Turn completions off and leave agent blocks on the default model if you want to keep AI traffic on your endpoint. The table search has no setting of its own, so a SQL prompt and the integration's table names still reach Deepnote's provider.
+- **Custom AI models (Enterprise).** Route Agent requests to [your own model deployment](/docs/ai-custom-models) instead of Deepnote's providers. Agent blocks set to a specific built-in model and the table search Agent runs when writing SQL still go to Deepnote's providers. Leave agent blocks on the default model to use your endpoint. The table search has no setting of its own, so a SQL prompt and the integration's table names still reach Deepnote's provider.
 
 ## Restrict sharing outside the company
 

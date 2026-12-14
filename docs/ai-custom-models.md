@@ -25,7 +25,7 @@ Custom AI models enable you to use your own AI infrastructure with Deepnote Agen
 
 Your custom model endpoints must be OpenAI-compatible, meaning they follow the OpenAI API specification for chat completions. This ensures that Deepnote Agent can communicate with your endpoint using the same protocol it uses for native providers.
 
-Custom models work with all AI features including Deepnote Agent, single block edits, and prompt suggestions. However, code completions continue to use Deepnote's dedicated completions provider and are not affected by custom model configuration. If this is a consideration, code completions can be disabled altogether in your workspace settings.
+You can use custom models with Deepnote Agent, single block edits, and prompt suggestions.
 
 ## Creating a Custom Model
 
