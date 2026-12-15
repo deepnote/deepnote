@@ -13,7 +13,7 @@ Once connected, agentic harnesses and IDEs such as Codex, Claude, Cursor, VS Cod
 
 This means you can ask your assistant to "create a notebook in my analytics project and add a SQL block that queries last month's revenue", and it will use the Deepnote MCP tools to carry out each step.
 
-The MCP server uses the same workspace API keys as the [Deepnote API](/docs/deepnote-api).
+The hosted MCP server requires [Deepnote API v2](/docs/deepnote-api) access. During a Team trial, you cannot connect to the workspace with an API key or OAuth.
 
 ## Deepnote MCP Endpoint
 

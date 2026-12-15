@@ -6,7 +6,7 @@ noContent: false
 ---
 
 <Callout status="info">
-The API is available on Team and Enterprise plans.
+The Team and Enterprise plans include API v2. During a Team trial, workspace API keys cannot access v2.
 </Callout>
 
 The Deepnote API lets your own code do what you would otherwise do in the editor: run a notebook with
