@@ -20,14 +20,14 @@ price list in July.
 | [Data health](data-health/)                  | Anyone reading a dashboard | The data checks that also gate every pull request and warehouse load                                          | [Data quality checks](https://deepnote.com/docs/playbook-data-quality-checks)                                                                                                                                                                                                                   |
 | [Pricing scenario planner](pricing-planner/) | Finance                    | A scheduled notebook writes the pricing baseline; a Streamlit app models price changes on it                  | [Choosing how to build an app](https://deepnote.com/docs/playbook-choosing-an-app-type)                                                                                                                                                                                                         |
 
-The first four are [data apps](https://deepnote.com/docs/data-app-projects): an HTML page that runs its
+The first four are [data apps](https://deepnote.com/docs/data-apps): an HTML page that runs its
 notebook and reads the notebook's `application/json` output. The planner is a
 [Streamlit app](https://deepnote.com/docs/streamlit-app-projects), because it is all Python
 interaction on data that changes once a day.
 
 ## Try it on your machine
 
-You need Python 3.10 or later with `deepnote-toolkit[server]`, and `streamlit` for the planner
+You need Python 3.11 or later with `deepnote-toolkit[server]`, and `streamlit` for the planner
 (`pip install "deepnote-toolkit[server]" streamlit -r examples/lindquett-software/pricing-planner/requirements.txt`).
 The requirements file leaves Streamlit out on purpose: Deepnote provides it, and installing another
 version on each machine start changes the app's front-end build under a page that is already open.
@@ -70,9 +70,8 @@ The same loop, with a coding agent that has the Deepnote skill (`deepnote instal
    ```
 
    Pull the new project with [`deepnote sync`](https://deepnote.com/docs/deepnote-cli-sync), replace the
-   blocks of its only notebook with those of `deal-desk.deepnote`, and push with `deepnote sync`. Set
-   `deepnote-notebook-id` in `app/index.html` to that notebook's `id`, then rebuild and publish with
-   `--project-id`.
+   blocks of its only notebook with those of `deal-desk.deepnote`, and push with `deepnote sync`. The
+   page gets that notebook's ID from Deepnote, so it doesn't need rebuilding.
 
 `shared/deepnote-app.js` is what makes one page work in both places: locally it calls the launcher's
 `/api/run`, and inside Deepnote it gets a short-lived viewer token from the Deepnote shell and runs the

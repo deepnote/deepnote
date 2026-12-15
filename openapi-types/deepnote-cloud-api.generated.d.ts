@@ -57,6 +57,58 @@ export interface paths {
         patch: operations["updateBlock"];
         trace?: never;
     };
+    "/blocks/{blockId}/dataframe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a stored dataframe page
+         * @description Returns one page of the full DataFrame that a Python or SQL block stored on its last run, as JSON rows. The block must have `deepnote_store_dataframe` set in its metadata.
+         *
+         *     Each row is an array of plain JSON values, one per column in the order of `columns`, and the `type` of a column says how its values are encoded: see the description of `columns`. Values are not truncated.
+         *
+         *     To read the whole frame, request `pageIndex` 0 up to `pageCount` - 1 with the same `pageSize`, and compare `referenceId` across the pages: when it changes, the block ran again and replaced the frame, so start again at page 0. A 400 for a `pageIndex` below a `pageCount` served earlier means the same: a re-run replaced the frame with a smaller one.
+         *
+         *     The 404 response does not say why there is nothing to serve: the block may not exist, may not store a dataframe, or may not have run yet.
+         */
+        get: operations["getBlockDataframe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/dataframes/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a page of a named dataframe
+         * @description Returns one page of the full DataFrame that notebook code stored last under `name` with `deepnote_toolkit.artifacts.store_dataframe(df, name)`, as JSON rows.
+         *
+         *     Each row is an array of plain JSON values, one per column in the order of `columns`, and the `type` of a column says how its values are encoded: see the description of `columns`. Values are not truncated.
+         *
+         *     To read the whole frame, request `pageIndex` 0 up to `pageCount` - 1 with the same `pageSize`, and compare `referenceId` across the pages: when it changes, a new frame was stored under the name, so start again at page 0. A 400 for a `pageIndex` below a `pageCount` served earlier means the same: a smaller frame replaced it.
+         *
+         *     The 404 response does not say why there is nothing to serve: the project may not exist, or nothing may be stored under the name.
+         */
+        get: operations["getProjectDataframe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/docs": {
         parameters: {
             query?: never;
@@ -66,7 +118,7 @@ export interface paths {
         };
         /**
          * List Deepnote documentation articles
-         * @description Returns the docs navigation tree (sections containing articles, with up to two levels of nesting) in the same order as the docs site sidebar. Available without authentication.
+         * @description Returns the docs navigation tree (sections containing articles, with up to two levels of nesting) in the same order as the docs site sidebar, and `pages`, a flat list of every article. Available without authentication.
          */
         get: operations["listDocs"];
         put?: never;
@@ -614,18 +666,18 @@ export interface paths {
         };
         /**
          * Get a notebook schedule
-         * @description Returns the schedule for this notebook, or 404 when the notebook has none.
+         * @description Returns the schedule for this notebook, or 404 when the notebook has none. Returns 409 when the notebook has several schedules; use `GET /schedules` for those.
          */
         get: operations["getNotebookSchedule"];
         put?: never;
         /**
          * Create or update a notebook schedule
-         * @description Creates or updates the schedule for this notebook. A project can hold one schedule per notebook; this endpoint never changes another notebook's schedule.
+         * @description Creates or updates the schedule for this notebook. This endpoint never changes another notebook's schedule. Returns 409 when the notebook has several schedules; use `/schedules` for those.
          */
         post: operations["upsertNotebookSchedule"];
         /**
          * Delete a notebook schedule
-         * @description Removes the schedule for this notebook. Not gated on the scheduling entitlement, so a workspace whose plan or member roles changed can still turn a schedule off.
+         * @description Removes the schedule for this notebook. Not gated on the scheduling entitlement, so a workspace whose plan or member roles changed can still turn a schedule off. Returns 409 when the notebook has several schedules; use `DELETE /schedules/{scheduleId}` for those.
          */
         delete: operations["deleteNotebookSchedule"];
         options?: never;
@@ -670,7 +722,7 @@ export interface paths {
          * Update a project
          * @description Updates data app settings (`dataApp`), the environment the project machine runs, and the folder the project is in.
          *
-         *     Set `dataApp.published` to `true` to publish a `data_app` project, or `false` to make it editor-only again. Publishing requires **Allow static file sharing in projects** in the workspace settings and permission to manage the app.
+         *     Set `dataApp.published` to `true` to publish a `data_app` project, or `false` to make it editor-only again. Publishing requires **Allow static file sharing in projects** in the workspace settings and permission to manage the app. Publishing never makes an app public: an app is opened to anyone with its link only by a project admin, in the app’s **Share** dialog in Deepnote, and that cannot be done through the API.
          *
          *     Changing the environment restarts a running machine. This settings-only patch does not create a project content version.
          */
@@ -769,6 +821,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the schedules of a notebook
+         * @description Lists every schedule of the notebook, oldest first. The response is complete, with no pagination.
+         */
+        get: operations["listSchedules"];
+        put?: never;
+        /**
+         * Create a schedule
+         * @description Adds a schedule to a notebook, next to any it already has. New schedules do not update the notebook with their run results; turn that on in Deepnote.
+         */
+        post: operations["createSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a schedule
+         * @description Removes the schedule. Not gated on the scheduling entitlement, so a workspace whose plan or member roles changed can still turn a schedule off.
+         */
+        delete: operations["deleteSchedule"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a schedule
+         * @description Changes only the fields the body names. Setting `inputs` stops the schedule from updating the notebook, and clearing them does not turn that back on. Like a save in Deepnote, any change resumes a paused schedule and makes the API key owner its owner.
+         */
+        patch: operations["updateSchedule"];
         trace?: never;
     };
     "/search": {
@@ -1138,11 +1238,15 @@ export interface components {
             blockId: string;
         };
         UpsertNotebookScheduleBody: {
-            /** @description Cron expression for the schedule (e.g. "0 9 * * 1-5"). */
+            /**
+             * @description Cron expression for the schedule (e.g. "0 9 * * 1-5").
+             * @example 0 9 * * 1-5
+             */
             cron: string;
             /**
              * @description IANA timezone the cron expression runs in (e.g. "America/New_York").
              * @default UTC
+             * @example America/New_York
              */
             timezone: string;
         };
@@ -1170,6 +1274,64 @@ export interface components {
          * @example 2f3a4b5c6d7e8f90123456789abcdef02f3a4b5c6d7e8f90123456789abcdef0
          */
         ProjectContentHash: string;
+        CreateScheduleBody: {
+            /** @description Notebook to create the schedule for. */
+            notebookId: string;
+            /**
+             * @description Cron expression for the schedule (e.g. "0 9 * * 1-5").
+             * @example 0 9 * * 1-5
+             */
+            cron: string;
+            /**
+             * @description IANA timezone the cron expression runs in (e.g. "America/New_York").
+             * @default UTC
+             * @example America/New_York
+             */
+            timezone: string;
+            /**
+             * @description Optional name that tells the schedules of one notebook apart. Runs of whitespace become one space, and control characters are rejected.
+             * @example Weekday report for EU
+             */
+            name?: string | null;
+            /**
+             * @description Input values each scheduled run uses, keyed by the input `name` returned from `GET /notebooks/{notebookId}`. Inputs not listed keep the notebook's saved values. Omit to use the saved values for all inputs.
+             * @example {
+             *       "region": "EU",
+             *       "include_forecast": true
+             *     }
+             */
+            inputs?: {
+                [key: string]: string | boolean | string[];
+            } | null;
+        };
+        /** @description At least one field is required. */
+        UpdateScheduleBody: {
+            /**
+             * @description Cron expression for the schedule (e.g. "0 9 * * 1-5").
+             * @example 0 9 * * 1-5
+             */
+            cron?: string;
+            /**
+             * @description IANA timezone the cron expression runs in (e.g. "America/New_York").
+             * @example America/New_York
+             */
+            timezone?: string;
+            /**
+             * @description Name that tells the schedules of one notebook apart, or null to remove it. Runs of whitespace become one space, and control characters are rejected.
+             * @example Weekday report for EU
+             */
+            name?: string | null;
+            /**
+             * @description Replaces all input values of the schedule, keyed by the input `name` returned from `GET /notebooks/{notebookId}`. To change one value, send the whole map from `GET /schedules` with that value changed. Inputs not listed keep the notebook's saved values. Null or `{}` removes them all.
+             * @example {
+             *       "region": "US",
+             *       "include_forecast": true
+             *     }
+             */
+            inputs?: {
+                [key: string]: string | boolean | string[];
+            } | null;
+        };
         CreateStreamlitAppBody: {
             /**
              * Format: uuid
@@ -1312,6 +1474,34 @@ export interface components {
                 integrationId: string | null;
             };
         };
+        DataframePage: {
+            /**
+             * Format: uuid
+             * @description Identifies the stored frame. It changes when a new frame replaces it, so compare it across pages.
+             */
+            referenceId: string;
+            /** @description Rows in the whole frame. */
+            rowCount: number;
+            /** @description Columns in the frame. */
+            columnCount: number;
+            pageIndex: number;
+            pageSize: number;
+            /** @description Pages of `pageSize` rows. An empty frame has one empty page. */
+            pageCount: number;
+            /** @description The columns of the frame, in the order of the values in each row. The `type` of a column says how its values are encoded. `integer` and `float` are numbers, and NaN and infinities are `null`. `int64` is a decimal string such as `"9007199254740993"`. `boolean` is a boolean, and `string` is a string. `binary` is a base64 string. `decimal` is a plain decimal string at the scale of the column, such as `"123.45"`. `date` is `"YYYY-MM-DD"`. `timestamp` is ISO 8601 at millisecond precision, such as `"2024-01-02T03:04:05.678"`, with a trailing `Z` only when the column has a time zone. `time` is `"HH:MM:SS.sss"`. `duration` is a number of seconds. `list` is an array, `struct` is an object keyed by field name, and `map` is an array of `[key, value]` pairs, with the values inside them encoded by the same rules. `null` is `null`. A missing value is `null` in every type. */
+            columns: {
+                name: string;
+                /**
+                 * @description The type of the column, which decides how its values are encoded.
+                 * @enum {string}
+                 */
+                type: "null" | "integer" | "int64" | "float" | "boolean" | "string" | "binary" | "decimal" | "date" | "timestamp" | "time" | "duration" | "list" | "struct" | "map";
+                /** @description The time zone of a timestamp column, an IANA name or a UTC offset. Its values are written in UTC. `null` for a timestamp column without a time zone, and for every column that is not a timestamp. */
+                timezone: string | null;
+            }[];
+            /** @description The rows of the page, each an array of one value per column in the order of `columns`. A row's position in the frame is `pageIndex * pageSize` plus its position in the page. */
+            rows: unknown[][];
+        };
         DocsNavigationSection: {
             /** @description Top-level docs category. */
             title: string;
@@ -1330,6 +1520,14 @@ export interface components {
         DocsNavigationLeaf: {
             title: string;
             slug: string | null;
+        };
+        DocPageSummary: {
+            /** @description Documentation article slug, matching the URL on deepnote.com/docs/{slug}. */
+            slug: string;
+            /** @description Article title. */
+            title: string;
+            /** @description Short article description from frontmatter, if any. */
+            description: string | null;
         };
         DocPage: {
             /** @description Documentation article slug, matching the URL on deepnote.com/docs/{slug}. */
@@ -1376,7 +1574,7 @@ export interface components {
             isDeprecated: boolean;
         };
         /**
-         * @description `deepnote` for images maintained by Deepnote, `custom` for images registered by the workspace. A custom image hosted in a private registry is only pulled when the matching container registry integration (Docker Hub, Amazon ECR, or Google Container Registry) is attached to the project.
+         * @description `deepnote` for images maintained by Deepnote, `custom` for images registered by the workspace. A custom image hosted in a private registry is only pulled when the matching container registry integration (Docker Hub, Amazon ECR, or Google Artifact Registry) is attached to the project.
          * @enum {string}
          */
         EnvironmentType: "deepnote" | "custom";
@@ -1816,6 +2014,12 @@ export interface components {
              * @example Revenue grew 12% month over month, driven by Europe.
              */
             agentBlockSummary: string | null;
+            /**
+             * Format: date-time
+             * @description When the run that produced the data started.
+             * @example 2026-05-04T09:30:00.000Z
+             */
+            runCreatedAt: string;
         };
         DuplicateNotebookResponse: {
             notebook: components["schemas"]["Notebook"];
@@ -1845,9 +2049,15 @@ export interface components {
         StoredNotebookSchedule: {
             /** @description Opaque notebook identifier. */
             notebookId: string;
-            /** @description Cron expression for the schedule (e.g. "0 9 * * 1-5"). */
+            /**
+             * @description Cron expression for the schedule (e.g. "0 9 * * 1-5").
+             * @example 0 9 * * 1-5
+             */
             cron: string;
-            /** @description IANA timezone the cron expression runs in (e.g. "America/New_York"). */
+            /**
+             * @description IANA timezone the cron expression runs in (e.g. "America/New_York").
+             * @example America/New_York
+             */
             timezone: string;
             /** @description Next scheduled run time. Null when the stored cron expression never matches a future date or the stored timezone can't be resolved. */
             nextRunAt: string | null;
@@ -1866,9 +2076,15 @@ export interface components {
         NotebookSchedule: {
             /** @description Opaque notebook identifier. */
             notebookId: string;
-            /** @description Cron expression for the schedule (e.g. "0 9 * * 1-5"). */
+            /**
+             * @description Cron expression for the schedule (e.g. "0 9 * * 1-5").
+             * @example 0 9 * * 1-5
+             */
             cron: string;
-            /** @description IANA timezone the cron expression runs in (e.g. "America/New_York"). */
+            /**
+             * @description IANA timezone the cron expression runs in (e.g. "America/New_York").
+             * @example America/New_York
+             */
             timezone: string;
             /**
              * Format: date-time
@@ -2013,7 +2229,7 @@ export interface components {
         };
         DataAppSettings: {
             /**
-             * @description Whether the data app is published, so people with access to the project can open it. Editors can always open it.
+             * @description Whether the data app is published, so people with access to the project can open it. Editors can always open it. This does not say whether the app is public: public link sharing is not exposed through the API.
              * @example true
              */
             published: boolean;
@@ -2056,6 +2272,8 @@ export interface components {
             apiOrigin: string;
             /** @description Token expiry as a Unix timestamp in seconds. */
             expiresAtSeconds: number;
+            /** @description The data app’s notebook, which `Deepnote.connect().notebook()` connects to when the page names none. */
+            notebookId: string | null;
         };
         ImportProjectResponse: {
             project: {
@@ -2125,6 +2343,58 @@ export interface components {
             outputTail: string | null;
             /** @description Hash of the content that produced these outputs, or null when that is unknown. Differs from the block’s `contentHash` if the block changed since. */
             contentHash?: string | null;
+        };
+        ListSchedulesResponse: {
+            schedules: components["schemas"]["Schedule"][];
+        };
+        Schedule: {
+            /**
+             * @description Schedule identifier.
+             * @example 42
+             */
+            id: string;
+            /** @description Opaque notebook identifier. */
+            notebookId: string;
+            /**
+             * @description Cron expression for the schedule (e.g. "0 9 * * 1-5").
+             * @example 0 9 * * 1-5
+             */
+            cron: string;
+            /**
+             * @description IANA timezone the cron expression runs in (e.g. "America/New_York").
+             * @example America/New_York
+             */
+            timezone: string;
+            /** @description Next scheduled run time. Null when the stored cron expression never matches a future date or the stored timezone can't be resolved. */
+            nextRunAt: string | null;
+            /** @description Whether the scheduler skips this schedule instead of running it. */
+            isPaused: boolean;
+            /** @description Why the schedule is paused: "access-revoked" when the schedule creator lost access to the project, "consecutive-failures" when too many runs failed in a row. Null while the schedule is running. */
+            pauseReason: ("access-revoked" | "consecutive-failures") | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /**
+             * @description Name that tells the schedules of one notebook apart. Null when the schedule has none.
+             * @example Weekday report for EU
+             */
+            name: string | null;
+            /**
+             * @description Input values each scheduled run uses, keyed by the input `name` returned from `GET /notebooks/{notebookId}`. Inputs not listed keep the notebook's saved values. Null when the schedule uses the saved values.
+             * @example {
+             *       "region": "EU",
+             *       "include_forecast": true
+             *     }
+             */
+            inputs: {
+                [key: string]: string | boolean | string[];
+            } | null;
+            /** @description Whether runs of this schedule update the notebook with their results. Only one schedule of a notebook can, never one with `inputs`, and never in a project that runs privately. Change it in Deepnote. */
+            updatesNotebook: boolean;
+        };
+        ScheduleResponse: {
+            schedule: components["schemas"]["Schedule"];
         };
         /** @description Search result limits are per resource type, not global across the response. The endpoint can return up to 100 projects, up to 100 notebooks, and up to 200 blocks (split into up to 100 text blocks and up to 100 code/SQL blocks). Integrations do not have an explicit search-result limit; active workspace integrations are filtered by the query. If one or more requested resource types cannot be searched, the endpoint returns successful results with partialFailure instead of failing the whole request. */
         SearchResponse: {
@@ -2817,6 +3087,193 @@ export interface operations {
             };
         };
     };
+    getBlockDataframe: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page number. Defaults to 0. */
+                pageIndex?: number;
+                /** @description Rows per page. Defaults to 10. Maximum: 1000. */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Opaque block identifier. */
+                blockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the stored dataframe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataframePage"];
+                };
+            };
+            /** @description Validation error, or `pageIndex` is past the last page */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Block not found, or it has no stored dataframe */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The page cannot be served, and the message says why. When its JSON, its values (cells, and the list items, map keys, map values and struct fields in them) or the record batches it spans exceed the limits for one page, a smaller `pageSize` may help, since a page within one record batch reads and decompresses that batch alone. No `pageSize` helps when a single record batch of the frame is too large to read or decompress, the frame has too many columns, fields or dictionary values, the names and types of its columns alone exceed the JSON limit, or it uses delta dictionary batches, a compression codec or a column type the API cannot decode, such as an interval or a union. A page that holds a date or timestamp outside the years 0 to 9999 cannot be served either, though the pages without one can. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded, or the server is reading as many dataframe pages as it can at once. Retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying the request. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProjectDataframe: {
+        parameters: {
+            query?: {
+                /** @description Zero-based page number. Defaults to 0. */
+                pageIndex?: number;
+                /** @description Rows per page. Defaults to 10. Maximum: 1000. */
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                projectId: string;
+                /** @description The name the frame is stored under. It matches `[A-Za-z0-9_-]{1,128}`. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the stored dataframe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataframePage"];
+                };
+            };
+            /** @description Validation error, or `pageIndex` is past the last page */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project not found, or nothing is stored under the name */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The page cannot be served, and the message says why. When its JSON, its values (cells, and the list items, map keys, map values and struct fields in them) or the record batches it spans exceed the limits for one page, a smaller `pageSize` may help, since a page within one record batch reads and decompresses that batch alone. No `pageSize` helps when a single record batch of the frame is too large to read or decompress, the frame has too many columns, fields or dictionary values, the names and types of its columns alone exceed the JSON limit, or it uses delta dictionary batches, a compression codec or a column type the API cannot decode, such as an interval or a union. A page that holds a date or timestamp outside the years 0 to 9999 cannot be served either, though the pages without one can. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded, or the server is reading as many dataframe pages as it can at once. Retry after `Retry-After` seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying the request. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listDocs: {
         parameters: {
             query?: never;
@@ -2835,6 +3292,8 @@ export interface operations {
                     "application/json": {
                         /** @description Deepnote docs navigation tree — categories grouping articles in display order. Section headers may have `slug: null`. */
                         docs: components["schemas"]["DocsNavigationSection"][];
+                        /** @description Every documentation article, sorted by slug. */
+                        pages: components["schemas"]["DocPageSummary"][];
                     };
                 };
             };
@@ -5444,7 +5903,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Project is suspended */
+            /** @description Project is suspended, or the notebook has several schedules */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5527,7 +5986,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Project is suspended */
+            /** @description Project is suspended, or the notebook has several schedules */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5604,7 +6063,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Project is suspended */
+            /** @description Project is suspended, or the notebook has several schedules */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -5930,7 +6389,7 @@ export interface operations {
                 "application/json": {
                     dataApp?: {
                         /**
-                         * @description Publish or unpublish a data app. Only `data_app` projects can be published.
+                         * @description Publish or unpublish a data app. Only `data_app` projects can be published. Publishing opens the app to people who already have access to the project; it cannot make the app public. Making an app public, so anyone with its link can open it, can only be done by a project admin in the app’s **Share** dialog in Deepnote.
                          * @example true
                          */
                         published: boolean;
@@ -6473,6 +6932,316 @@ export interface operations {
             /** @description Internal server error */
             500: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listSchedules: {
+        parameters: {
+            query: {
+                /** @description Notebook whose schedules are listed. */
+                notebookId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedules of the notebook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSchedulesResponse"];
+                };
+            };
+            /** @description Validation error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Notebook not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying the request. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description Schedule created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Validation error, e.g. invalid cron expression, timezone or input value, input values in a workspace without them, or a schedule that runs more often than hourly without Enterprise */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Notebook not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project is suspended, or the workspace allows only one schedule per notebook */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying the request. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Schedule identifier. */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Schedule not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying the request. */
+                    "Retry-After": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Schedule identifier. */
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScheduleBody"];
+            };
+        };
+        responses: {
+            /** @description Schedule updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleResponse"];
+                };
+            };
+            /** @description Validation error, e.g. invalid cron expression, timezone or input value, input values in a workspace without them, or a schedule that runs more often than hourly without Enterprise */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Insufficient permissions */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Schedule not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Project is suspended */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit exceeded */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying the request. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {

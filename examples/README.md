@@ -11,7 +11,7 @@ git clone https://github.com/deepnote/deepnote.git
 cd deepnote
 ```
 
-As prerequisites, you will need to have [Node.js](https://nodejs.org/) and [Python3.10+](https://www.python.org/downloads/) installed on your system.
+As prerequisites, you will need to have [Node.js](https://nodejs.org/) and [Python3.11+](https://www.python.org/downloads/) installed on your system.
 
 ## Converting a Jupyter Notebook to Deepnote
 
@@ -48,7 +48,7 @@ To run a Deepnote project, you can use any of the ways mentioned above.
 To run this example, follow these steps:
 
 1. To run the block, click the `Run` button or press `Cmd+Enter` on Mac or `Ctrl+Enter` on Windows.
-2. If it is your first time running the block, you will be prompted to select a kernel so select `Python 3.10` or higher.
+2. If it is your first time running the block, you will be prompted to select a kernel so select `Python 3.11` or higher.
 3. The code should run and you should see `Hello world!` in the output panel.
 
 ## What is possible in Deepnote?

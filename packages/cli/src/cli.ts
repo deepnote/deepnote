@@ -478,7 +478,21 @@ ${c.bold('Exit Codes:')}
     .option('--url <url>', 'Deepnote API base URL', DEFAULT_API_URL)
     .option('--no-create', 'Do not create the project in Deepnote Cloud when it is missing')
     .option('--open', 'Open the scheduled notebook in your default browser')
-    .option('--remove', "Remove the notebook's schedule")
+    .option('--remove', "Remove the notebook's schedule, or the one named by --schedule-id")
+    .option('--list', "List the notebook's schedules and their ids")
+    .option('--schedule-id <id>', 'Change or remove one schedule of a notebook that has several')
+    .option('--add', 'Add another schedule to the notebook')
+    .option('--name <name>', 'Name of the schedule, with --add or --schedule-id')
+    .option(
+      '-i, --input <key=value>',
+      "Input value for the schedule's runs, with --add or --schedule-id (repeatable)",
+      (val, prev: string[]) => {
+        prev.push(val)
+        return prev
+      },
+      []
+    )
+    .option('--clear-inputs', "Remove the schedule's input values, with --schedule-id")
     .option('-o, --output <format>', 'Output format: json', createFormatValidator(['json']))
     .addHelpText('after', () => {
       const c = getChalk()
@@ -488,10 +502,17 @@ ${c.bold('Description:')}
   Other notebooks' schedules are not affected.
   If the local project is not in Deepnote yet, it is created without running it.
   Use --remove to delete the schedule instead.
+  When the notebook has several schedules, pick one with --schedule-id; --list shows them.
+  With --schedule-id, --hourly, --daily, --weekly and --monthly need --at, and an omitted
+  --timezone keeps the schedule's own. A change resumes a paused schedule and makes you its owner.
+  --add adds another schedule, with the same --at rule as --schedule-id, and --input sets
+  values for a schedule's runs, typed by the notebook's input blocks and merged into the
+  schedule's own. Added schedules don't update the notebook's outputs until you turn that on
+  in Deepnote, and schedules with input values never do; clear the values first.
 
 ${c.bold('Examples:')}
   ${c.dim('# Run every day at 09:00 in your local timezone')}
-  $ deepnote schedule report.deepnote --daily
+  $ deepnote schedule report.deepnote --daily --at 09:00
 
   ${c.dim('# Run every Monday at 08:30 in London')}
   $ deepnote schedule report.deepnote --weekly Monday --at 08:30 --timezone Europe/London
@@ -508,15 +529,31 @@ ${c.bold('Examples:')}
   ${c.dim("# Remove one notebook's schedule")}
   $ deepnote schedule project.deepnote --notebook "Daily report" --remove
 
+  ${c.dim("# List the notebook's schedules and their ids")}
+  $ deepnote schedule report.deepnote --list
+
+  ${c.dim('# Move schedule 15 to 09:00 every day, keeping its timezone')}
+  $ deepnote schedule report.deepnote --schedule-id 15 --daily --at 09:00
+
+  ${c.dim('# Remove only schedule 15')}
+  $ deepnote schedule report.deepnote --schedule-id 15 --remove
+
+  ${c.dim('# Add an evening schedule with its own input value')}
+  $ deepnote schedule report.deepnote --add --daily --at 18:00 --name Evening -i region=EU
+
+  ${c.dim('# Rename schedule 15 and change one of its input values')}
+  $ deepnote schedule report.deepnote --schedule-id 15 --name Morning -i region=US
+
 ${c.bold('Authentication:')}
   Set ${c.dim(DEEPNOTE_TOKEN_ENV)} in your environment or in a .env file next to the notebook.
   You can also pass ${c.dim('--token')}. Scheduling availability depends on your Deepnote plan;
   --remove works on any plan.
 
 ${c.bold('Exit Codes:')}
-  ${c.dim('0')}  Success, including --remove with nothing to remove
-  ${c.dim('1')}  API or network failure
-  ${c.dim('2')}  Invalid usage, authentication, or plan permissions
+  ${c.dim('0')}  Success, including --remove with nothing to remove and --add of a schedule that exists
+  ${c.dim('1')}  API or network failure, or several schedules and no --schedule-id
+  ${c.dim('2')}  Invalid usage, authentication, plan permissions, an unknown --schedule-id,
+     or --add for a notebook that is not in Deepnote
 `
     })
     .action(createScheduleAction(program))
@@ -624,8 +661,8 @@ ${c.bold('Data apps:')}
 ${c.bold('App viewer API access:')}
   A published data app calls Deepnote with a viewer token that expires after
   15 minutes. It can read notebook inputs, block metadata (no source) and app data, and start
-  detached runs in the hosting project or other projects in the same workspace where the viewer has
-  direct access. Runs in other projects also require execute permission. It can poll the
+  detached runs in the hosting project or other non-private projects in the same workspace where the
+  viewer has direct access. Runs in other projects also require execute permission. It can poll the
   viewer's own runs for ${c.dim('snapshotBlocks')}. Every other endpoint answers 403, so features
   built against a local preview with a personal token can fail when embedded.
   Gate those paths on an ${c.dim('isEmbedded')} check (${c.dim('window !== window.parent')}): skip or hide them
@@ -637,6 +674,11 @@ ${c.bold('Working with deepnote sync:')}
   ${c.dim('deepnote sync --all-files')} mirrors, so both commands write it. When the published
   directory sits inside a synced workspace, publish updates that workspace's mirror and
   manifest too, so sync sees the deploy as already in step instead of as drift.
+
+  Keep the app source and the build directory outside the project's
+  ${c.dim('.files/_deepnote_static/')}: publish replaces files there, and with ${c.dim('--prune')}
+  deletes those the build lacks, so a directory at, below or containing it is refused
+  when publish updates the workspace.
 
   If files below ${c.dim('--path')} changed in Deepnote since the workspace last recorded them
   (an ${c.dim('--all-files')} sync or an earlier publish), publish stops rather than destroying
@@ -669,7 +711,8 @@ ${c.bold('Exit Codes:')}
   ${c.dim('0')}  Files uploaded and the app published
   ${c.dim('1')}  Project creation, upload, pruning, or publishing failed, or Deepnote holds unsynced changes
   ${c.dim('2')}  Invalid usage (neither or both of --project-id and --create, not a data app project,
-     bad path, directory not found, missing token, bad --sync-root)
+     bad path, directory not found, missing token, bad --sync-root, or a directory overlapping
+     the project's .files/_deepnote_static/)
 `
     })
     .action(createPublishAction(program))

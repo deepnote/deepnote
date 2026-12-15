@@ -1,4 +1,5 @@
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
+import { randomBytes, randomInt } from 'node:crypto'
 import tcpPortUsed from 'tcp-port-used'
 import { buildPythonEnv, resolvePythonExecutable } from './python-env'
 import { ServerLaunchError, TOOLKIT_INSTALL_HINT } from './runtime-errors'
@@ -15,6 +16,8 @@ export const DEFAULT_SERVER_STARTUP_TIMEOUT_MS = 120_000
 export const DEFAULT_SERVER_SHUTDOWN_TIMEOUT_MS = 10_000
 const HEALTH_CHECK_INTERVAL_MS = 200
 const OUTPUT_TAIL_CHARS = 5000
+const MAX_LAUNCH_ATTEMPTS = 5
+const MAX_PORT = 65535
 
 export interface ServerExit {
   code: number | null
@@ -26,7 +29,10 @@ export interface ServerExit {
 export interface ServerInfo {
   url: string
   jupyterPort: number
+  /** Passed to the toolkit, but only releases that ignore `DEEPNOTE_SERVER__START_LS` listen on it. */
   lspPort: number
+  /** Jupyter token of the server, generated for each launch. */
+  token: string
   process: ChildProcess
   /** Settles once the server process has exited, however that happened. Never rejects. */
   exited: Promise<ServerExit>
@@ -65,13 +71,35 @@ export interface ServerOptions {
  * Python, a server dependency is missing, the process exited, or the health check timed out.
  */
 export async function startServer(options: ServerOptions): Promise<ServerInfo> {
+  const firstPort = options.port ?? DEFAULT_PORT
+  let port = firstPort
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await launchServer({ ...options, port })
+    } catch (error) {
+      if (!(error instanceof PortTakenError) || attempt === MAX_LAUNCH_ATTEMPTS) {
+        throw error
+      }
+      // Launches that collided retry at the same moment; a random offset keeps them from colliding again.
+      port = Math.min(firstPort + 2 * randomInt(1, 50), MAX_PORT - 1)
+    }
+  }
+}
+
+/**
+ * Two launches can pick the same free port. The later one then exits, or Jupyter moves it to a port we don't know.
+ */
+class PortTakenError extends ServerLaunchError {}
+
+async function launchServer(options: ServerOptions & { port: number }): Promise<ServerInfo> {
   const { pythonEnv, workingDirectory, port, startupTimeoutMs = DEFAULT_SERVER_STARTUP_TIMEOUT_MS, onLog } = options
 
   // Resolve the Python executable from the venv path
   const pythonPath = await resolvePythonExecutable(pythonEnv)
 
   // Find available consecutive ports (Jupyter + LSP)
-  const jupyterPort = await findConsecutiveAvailablePorts(port ?? DEFAULT_PORT)
+  const jupyterPort = await findConsecutiveAvailablePorts(port)
   const lspPort = jupyterPort + 1
 
   // Set up environment with correct Python paths (PATH, VIRTUAL_ENV)
@@ -79,6 +107,13 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   const env = await buildPythonEnv(pythonPath, baseEnv)
   env.DEEPNOTE_RUNTIME__RUNNING_IN_DETACHED_MODE = 'true'
   env.DEEPNOTE_ENFORCE_PIP_CONSTRAINTS = 'true'
+  env.DEEPNOTE_SERVER__HOST = '127.0.0.1'
+  env.DEEPNOTE_SERVER__START_LS = 'false'
+  // Never the caller's token: the health check can only tell this server from another launch's if their tokens differ.
+  const token = randomBytes(32).toString('hex')
+  env.DEEPNOTE_JUPYTER_TOKEN = token
+  // A language server that starts anyway takes its token from here.
+  env.JUPYTER_TOKEN = token
 
   // Spawn deepnote-toolkit server
   const serverProcess = spawn(
@@ -107,9 +142,10 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
   })
 
   const serverInfo: ServerInfo = {
-    url: `http://localhost:${jupyterPort}`,
+    url: `http://127.0.0.1:${jupyterPort}`,
     jupyterPort,
     lspPort,
+    token,
     process: serverProcess,
     exited,
     get stderrTail() {
@@ -148,13 +184,12 @@ export async function startServer(options: ServerOptions): Promise<ServerInfo> {
     ])
   } catch (error) {
     healthCheck.abort()
-    // Children the supervisor may already have started (Jupyter, language server) live in their own
-    // sessions and would survive a force-killed supervisor; take them down first.
     const pid = serverProcess.pid
-    for (const child of pid !== undefined ? await childProcessIds(pid) : []) {
-      killIfAlive(child, 'SIGKILL')
+    if (pid !== undefined && serverProcess.exitCode === null && typeof serverProcess.signalCode !== 'string') {
+      // Without pgrep, only the supervisor's own cleanup on SIGTERM reaches the Jupyter and language servers it started.
+      serverInfo.childPids = await childProcessIds(pid)
+      await stopServer(serverInfo)
     }
-    serverProcess.kill('SIGKILL')
     throw error
   }
 
@@ -291,17 +326,20 @@ export async function findConsecutiveAvailablePorts(startPort: number): Promise<
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const candidatePort = startPort + attempt * 2
+    const nextCandidatePort = candidatePort + 1
+    // tcp-port-used rejects an out-of-range port, which isPortInUse would report as free.
+    if (candidatePort > MAX_PORT || nextCandidatePort > MAX_PORT) {
+      break
+    }
 
-    const [portInUse, nextPortInUse] = await Promise.all([isPortInUse(candidatePort), isPortInUse(candidatePort + 1)])
+    const [portInUse, nextPortInUse] = await Promise.all([isPortInUse(candidatePort), isPortInUse(nextCandidatePort)])
 
     if (!portInUse && !nextPortInUse) {
       return candidatePort
     }
   }
 
-  throw new ServerLaunchError(
-    `Could not find consecutive available ports after ${maxAttempts} attempts starting from ${startPort}`
-  )
+  throw new ServerLaunchError(`Could not find consecutive available ports starting from ${startPort}`)
 }
 
 /**
@@ -316,9 +354,9 @@ async function isPortInUse(port: number): Promise<boolean> {
 }
 
 /**
- * Wait for the server to respond to health checks. Returns early, without throwing, once `signal`
- * is aborted. Every request is bounded by the time left in the timeout, so a server that accepts
- * the connection but never answers cannot stall the wait past the deadline.
+ * Wait for the server to respond to health checks and accept its token. Returns early, without
+ * throwing, once `signal` is aborted. Every request is bounded by the time left in the timeout, so a
+ * server that accepts the connection but never answers cannot stall the wait past the deadline.
  */
 export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?: AbortSignal): Promise<void> {
   const startTime = Date.now()
@@ -328,11 +366,19 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 
     try {
       const remainingMs = timeoutMs - (Date.now() - startTime)
-      const response = await fetchWithDeadline(`${info.url}/api`, remainingMs, signal)
+      const response = await fetchWithDeadline(`${info.url}/api/status`, info.token, remainingMs, signal)
       if (response.ok) {
         return
       }
-    } catch {
+      if (response.status === 403) {
+        throw new PortTakenError(`Another server is already running at ${info.url}.`, {
+          hint: 'If you use an HTTP proxy, make sure NO_PROXY includes 127.0.0.1.',
+        })
+      }
+    } catch (error) {
+      if (error instanceof PortTakenError) {
+        throw error
+      }
       // Server not ready yet, or the request hit the deadline
     }
 
@@ -349,13 +395,18 @@ export async function waitForServer(info: ServerInfo, timeoutMs: number, signal?
 }
 
 /** A fetch that is aborted after `timeoutMs`, or as soon as `signal` aborts. */
-function fetchWithDeadline(url: string, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
+export function fetchWithDeadline(
+  url: string,
+  token: string,
+  timeoutMs: number,
+  signal?: AbortSignal
+): Promise<Response> {
   const attempt = new AbortController()
   const abort = () => attempt.abort()
   signal?.addEventListener('abort', abort, { once: true })
   const deadline = setTimeout(abort, Math.max(0, timeoutMs))
 
-  return fetch(url, { signal: attempt.signal }).finally(() => {
+  return fetch(url, { headers: { Authorization: `token ${token}` }, signal: attempt.signal }).finally(() => {
     clearTimeout(deadline)
     signal?.removeEventListener('abort', abort)
   })
@@ -380,7 +431,11 @@ function describeStartupExit(pythonPath: string, exit: ServerExit): ServerLaunch
   }
 
   const detail = exit.stderr.trim() ? `\nstderr: ${exit.stderr.trim()}` : ''
-  return new ServerLaunchError(`Server process exited unexpectedly (${status}).${detail}`)
+  const message = `Server process exited unexpectedly (${status}).${detail}`
+  // The toolkit exits when any server it starts fails at once, but only the language server's port is ours to change.
+  const languageServerPortTaken =
+    /Address already in use/.test(exit.stderr) && /exited immediately with code \d+: .* -m pylsp /.test(exit.stderr)
+  return languageServerPortTaken ? new PortTakenError(message) : new ServerLaunchError(message)
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {

@@ -10,6 +10,8 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 
+import packageJson from '../package.json'
+
 import { serverInstructions } from './instructions'
 import { getPrompt, isPromptName, prompts } from './prompts'
 import { listResources, readResource } from './resources'
@@ -36,7 +38,7 @@ export function createServer(): Server {
   const server = new Server(
     {
       name: 'deepnote',
-      version: '0.1.0',
+      version: packageJson.version,
     },
     {
       capabilities: {

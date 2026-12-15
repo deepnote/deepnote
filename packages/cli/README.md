@@ -552,7 +552,7 @@ deepnote open my-project.deepnote -o json
 
 ### `publish <dir>`
 
-Publish a data app to a [data app project](https://deepnote.com/docs/data-app-projects). A
+Publish a data app to a [data app project](https://deepnote.com/docs/data-apps). A
 **data app** is an HTML page, with its CSS, JavaScript, and assets, hosted by Deepnote and backed by the
 project's notebook; it can call the Deepnote API as its viewer. To serve a Python file already in the
 project as a Streamlit app, use [`streamlit publish`](#streamlit-publish-entrypoint).
@@ -602,6 +602,9 @@ When publishing from a synced workspace, the command updates its `.files/` mirro
 `.deepnote-sync.json`. If a file to be replaced or pruned has changed remotely since its recorded
 baseline, publish stops: pull and reconcile the changes, or use `--force` to overwrite them.
 Use `--sync-root` to select a workspace or `--no-sync-root` for a CI deployment.
+
+Keep the app source and its build directory outside the project's `.files/_deepnote_static/`; when publish
+updates the workspace, a directory at, below or containing it is refused with exit code `2`.
 
 `publish --prune` deletes **remote** files absent from the build. `sync --prune` deletes **local**
 files absent from Deepnote.
@@ -692,37 +695,56 @@ deepnote streamlit publish apps/dashboard.py --project-id <uuid> --no-wait
 
 ### `schedule <path>`
 
-Create, update, or remove a recurring notebook run in Deepnote Cloud. This does not run the notebook
-immediately. If the local project is missing in Deepnote, the CLI creates it without opening a browser first.
+Create, update, list, add, or remove recurring notebook runs in Deepnote Cloud. This does not run the notebook
+immediately. If the local project is missing in Deepnote, scheduling creates it without opening a browser first.
 
 ```bash
 deepnote schedule report.deepnote --daily --at 09:00
 ```
 
-Choose exactly one frequency, or pass `--remove`:
+Choose exactly one frequency, or pass `--remove` or `--list`. With `--schedule-id`, `--timezone`, `--name`,
+`--input`, or `--clear-inputs` on its own is also enough:
 
-| Option                  | Description                                     | Default                    |
-| ----------------------- | ----------------------------------------------- | -------------------------- |
-| `--hourly`              | Run every hour                                  | the creation minute        |
-| `--daily`               | Run every day                                   |                            |
-| `--weekly <day>`        | Run weekly on Monday-Sunday                     |                            |
-| `--monthly <day>`       | Run monthly on day 1-31                         |                            |
-| `--cron <expression>`   | Use a custom five-field cron expression         |                            |
-| `--at <HH:mm>`          | Time for daily/weekly/monthly; minute if hourly | the creation time          |
-| `--timezone <timezone>` | IANA timezone                                   | local system timezone      |
-| `--notebook <name>`     | Target a notebook in a multi-notebook file      | single notebook            |
-| `--token <token>`       | Deepnote API token                              | `DEEPNOTE_TOKEN` or `.env` |
-| `--url <url>`           | Deepnote API base URL                           | `https://api.deepnote.com` |
-| `--no-create`           | Fail rather than create a missing project       | `false`                    |
-| `--open`                | Open the scheduled notebook after configuration | `false`                    |
-| `--remove`              | Remove the notebook's schedule                  | `false`                    |
-| `-o, --output json`     | Print machine-readable JSON                     | text                       |
+| Option                  | Description                                                         | Default                    |
+| ----------------------- | ------------------------------------------------------------------- | -------------------------- |
+| `--hourly`              | Run every hour                                                      | the creation minute        |
+| `--daily`               | Run every day                                                       |                            |
+| `--weekly <day>`        | Run weekly on Monday-Sunday                                         |                            |
+| `--monthly <day>`       | Run monthly on day 1-31                                             |                            |
+| `--cron <expression>`   | Use a custom five-field cron expression                             |                            |
+| `--at <HH:mm>`          | Time for daily/weekly/monthly; minute if hourly                     | the creation time          |
+| `--timezone <timezone>` | IANA timezone                                                       | local system timezone      |
+| `--notebook <name>`     | Target a notebook in a multi-notebook file                          | single notebook            |
+| `--token <token>`       | Deepnote API token                                                  | `DEEPNOTE_TOKEN` or `.env` |
+| `--url <url>`           | Deepnote API base URL                                               | `https://api.deepnote.com` |
+| `--no-create`           | Fail rather than create a missing project                           | `false`                    |
+| `--open`                | Open the scheduled notebook after configuration                     | `false`                    |
+| `--remove`              | Remove the notebook's schedule, or the one named by `--schedule-id` | `false`                    |
+| `--list`                | List the notebook's schedules and their ids                         | `false`                    |
+| `--schedule-id <id>`    | Change or remove one schedule of a notebook that has several        |                            |
+| `--add`                 | Add another schedule to the notebook                                | `false`                    |
+| `--name <name>`         | Name of the schedule, with `--add` or `--schedule-id`               |                            |
+| `-i, --input <key=val>` | Input value, with `--add` or `--schedule-id` (can be repeated)      |                            |
+| `--clear-inputs`        | Remove the schedule's input values, with `--schedule-id`            | `false`                    |
+| `-o, --output json`     | Print machine-readable JSON                                         | text                       |
 
-Each notebook has its own schedule. Running the command again updates that notebook's schedule;
-other notebooks keep theirs. Scheduling availability depends on the workspace plan.
+Running the command again updates the notebook's schedule; other notebooks keep theirs. Scheduling
+availability depends on the workspace plan.
 
 `--remove` deletes the notebook's schedule. It never creates a project, works on any plan, and exits
 `0` when there is nothing to remove.
+
+The command and `--remove` exit `1` for a notebook that has more than one schedule. `--list` shows
+its schedules and their ids, `--schedule-id <id>` changes or removes one, `--add` adds another, and
+`--input` sets values for a schedule's runs. None of them creates a project.
+
+With `--schedule-id` and `--add`, `--hourly`, `--daily`, `--weekly` and `--monthly` need `--at`, and
+`--cron` takes none. With `--schedule-id`, an omitted `--timezone` keeps the schedule's own, and a
+change resumes a paused schedule and makes you its owner. `--add` exits `2` for a notebook that is
+not in Deepnote, and `0` without adding anything when a schedule with the same timing, name and
+inputs exists. `--input` values are typed by the notebook's input blocks and merged into the
+schedule's own. Added schedules don't update the notebook's outputs until you turn that on in
+Deepnote, and schedules with input values never do; clear the values first.
 
 Without `--at`, a schedule fires at the time it was created — hour and minute for daily, weekly and
 monthly, the minute alone for `--hourly`. Deepnote's scheduling UI defaults new schedules the same
@@ -746,6 +768,21 @@ deepnote schedule report.deepnote --hourly -o json
 
 # Remove one notebook's schedule
 deepnote schedule project.deepnote --notebook "Weekly review" --remove
+
+# List the notebook's schedules and their ids
+deepnote schedule report.deepnote --list
+
+# Move schedule 15 to 09:00 every day, keeping its timezone
+deepnote schedule report.deepnote --schedule-id 15 --daily --at 09:00
+
+# Remove only schedule 15
+deepnote schedule report.deepnote --schedule-id 15 --remove
+
+# Add an evening schedule with its own input value
+deepnote schedule report.deepnote --add --daily --at 18:00 --name Evening -i region=EU
+
+# Rename schedule 15 and change one of its input values
+deepnote schedule report.deepnote --schedule-id 15 --name Morning -i region=US
 ```
 
 ### `sync [dir]`
@@ -784,6 +821,11 @@ manifest last recorded it goes through the same `--on-conflict` override-or-skip
 notebook; skipped files are reported as `N file(s) kept from Deepnote`. Files synced before
 `updatedAt` was recorded have no baseline to compare and are still overwritten; they become
 verifiable after the next pull.
+
+Downloads are checked in the other direction. A pull does not replace a local copy that was edited
+since the last sync, or a local file that was never synced, without the same `--on-conflict` choice;
+skipped files are reported as `N local file(s) kept`, and the next sync asks again. A local copy that
+already matches the Deepnote version is recorded as synced without asking.
 
 If a push changes `project.name`, the current run finishes in the existing local directory. The next
 sync sees the new cloud name and moves the tracked directory through the normal cloud-rename path.
@@ -869,6 +911,8 @@ deepnote integrations pull
 | `--env-file <path>` | Path to `.env` file for storing secrets        | `.env`                     |
 
 If the local integrations file contains invalid YAML (for example, unresolved merge conflict markers), the command fails with exit code 2 and does not modify any files — fix or delete the file manually, then re-run.
+
+`integrations pull`, `integrations add`, and `integrations edit` do not write a secret to the `.env` file when the file would not read it back unchanged, for example a value with a line break that also contains the two characters `\n`, or a value that conflicts with lines already in the file. The command prints a warning naming the env var, leaves any existing `.env` entry for that env var as it was, and writes every other secret. A final warning gives the number of skipped secrets.
 
 **Examples:**
 

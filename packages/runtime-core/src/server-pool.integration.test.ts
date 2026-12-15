@@ -1,7 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { DeepnoteFile } from '@deepnote/blocks'
+import { type DeepnoteFile, extractOutputsText } from '@deepnote/blocks'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { codeNotebook } from '../../../test-helpers/integration-notebook'
 import {
@@ -83,7 +83,39 @@ describe('ServerPool against a real deepnote-toolkit server', () => {
     }
   })
 
+  it('gives servers that start at the same time different ports', async () => {
+    const pool = new ServerPool({ idleTimeoutMs: 0 })
+    const otherDir = await mkdtemp(join(tmpdir(), 'deepnote-pool-integration-'))
+    try {
+      const outputs = await Promise.all(
+        [workDir, otherDir].map(async workingDirectory => {
+          const serverOptions = { pythonEnv: python, workingDirectory }
+          const { server, release } = await pool.acquire(serverOptions)
+          const engine = new ExecutionEngine(serverOptions, { server })
+          await engine.start()
+          const { results } = await run(engine, codeNotebook('import os\nprint(os.path.realpath("."))'))
+          await engine.stop()
+          release()
+          return extractOutputsText(results[0].outputs)
+        })
+      )
+
+      expect(outputs).toEqual([
+        expect.stringContaining(await realpath(workDir)),
+        expect.stringContaining(await realpath(otherDir)),
+      ])
+    } finally {
+      await pool.shutdown()
+      await rm(otherDir, { recursive: true, force: true })
+    }
+  })
+
   it('replaces a pooled server whose Jupyter died and stops the old supervisor', async () => {
+    // The supervisor exits together with its last child, so it needs another one to outlive Jupyter.
+    await writeFile(
+      join(workDir, 'deepnote-toolkit.toml'),
+      '[server]\nstart_extra_servers = true\nextra_servers = ["sleep 600"]\n'
+    )
     const pool = new ServerPool({ idleTimeoutMs: 60_000 })
     const serverOptions = { pythonEnv: python, workingDirectory: workDir }
     try {

@@ -12,8 +12,13 @@ import path from 'node:path'
 const REF = 'origin/main'
 // The registry cd.yml publishes to. A plain --registry doesn't override a scoped registry set in someone's .npmrc.
 const NPM_REGISTRY = '--@deepnote:registry=https://registry.npmjs.org/'
-// Shipped paths outside packages/<dir>/: the CLI's tsdown.config.ts copies skills/deepnote into dist/skills.
-const EXTRA_PATHS = { '@deepnote/cli': ['skills/deepnote'] }
+// Shipped paths outside packages/<dir>/: the CLI's tsdown.config.ts copies skills/deepnote into dist/skills, and
+// cloud-mock's build bundles the generated API types into its declarations. Only that file: the generator that
+// openapi-types/package.json pins reaches cloud-mock only through what it generates.
+const EXTRA_PATHS = {
+  '@deepnote/cli': ['skills/deepnote'],
+  '@deepnote/cloud-mock': ['openapi-types/deepnote-cloud-api.generated.d.ts'],
+}
 const CONSUMER_FIELDS = [
   'exports',
   'bin',

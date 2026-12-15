@@ -4,11 +4,14 @@ import { join } from 'node:path'
 import { screen } from '@inquirer/testing/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const mockLog = vi.hoisted(() => vi.fn())
+const mockWarn = vi.hoisted(() => vi.fn())
 vi.mock('../../../output', () => ({
   debug: vi.fn(),
-  log: vi.fn(),
+  log: mockLog,
   output: vi.fn(),
   error: vi.fn(),
+  warn: mockWarn,
 }))
 
 vi.mock('../../../utils/process-env', () => ({
@@ -349,6 +352,57 @@ integrations:
     // The password env var must still hold the original secret value,
     // proving the defaultValue was returned by the prompt (hasDefault && !result.trim() branch).
     expect(envContent).toEqual(EXISTING_ENV)
+  })
+
+  it('keeps the existing .env entry when the new password would not read back unchanged', async () => {
+    const filePath = join(tempDir, 'integrations.yaml')
+    const envFilePath = join(tempDir, '.env')
+
+    await writeFile(filePath, EXISTING_YAML)
+    await writeFile(envFilePath, EXISTING_ENV)
+
+    const promise = editIntegration({ file: filePath, envFile: envFilePath, id: 'pg-id-001' })
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Integration name: (Production DB)')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Host: (prod.example.com)')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Port: (5432)')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Database: (production)')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('User: (admin)')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Password:')
+    // With every quote character, a #, and no backslash, no single-line .env encoding reads this value back.
+    screen.type('a\'b"c`d#e')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Enable SSH tunnel: (y/N)')
+    screen.keypress('enter')
+
+    await screen.next()
+    expect(screen.getScreen()).toContain('Enable SSL: (y/N)')
+    screen.keypress('enter')
+
+    await promise
+
+    expect(mockWarn).toHaveBeenCalledWith(expect.stringContaining('PG_ID_001__PASSWORD'))
+    expect(mockWarn).toHaveBeenLastCalledWith(expect.stringContaining('Skipped 1 of 1 secret(s)'))
+    expect(mockLog).not.toHaveBeenCalledWith(expect.stringContaining('Updated'))
+    expect(await readFile(envFilePath, 'utf-8')).toBe(EXISTING_ENV)
   })
 
   it('adds SSL fields when SSL is enabled on a plain integration', async () => {
