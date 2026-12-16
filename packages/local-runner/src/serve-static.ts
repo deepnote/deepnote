@@ -139,7 +139,8 @@ const CONTENT_TYPES: Record<string, string> = {
  * Bad requests get a specific status: `400` for malformed JSON / bad path encoding / a non-object
  * `inputs`, `413` for an oversized body, `403`/`404` for disallowed/missing files.
  *
- * Deliberately small: no WebSocket, no watch, no rendering. Binds to 127.0.0.1.
+ * Deliberately small: no WebSocket, no watch, no rendering. Binds to 127.0.0.1, and answers `403`
+ * to any request whose `Host` is not `127.0.0.1`, `localhost`, or `[::1]`.
  */
 export function serveStatic(options: ServeStaticOptions): Promise<ServeStaticHandle> {
   const { notebookPath, pythonEnv } = options
@@ -170,6 +171,11 @@ export function serveStatic(options: ServeStaticOptions): Promise<ServeStaticHan
   })
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!isLoopbackHost(req.headers.host)) {
+      sendJson(res, 403, { error: 'Requests must address this server as 127.0.0.1 or localhost' })
+      return
+    }
+
     const { pathname } = new URL(req.url ?? '/', 'http://localhost')
 
     if (req.method === 'GET' && pathname === '/api/info') {
@@ -179,11 +185,7 @@ export function serveStatic(options: ServeStaticOptions): Promise<ServeStaticHan
     }
 
     if (req.method === 'POST' && pathname === '/api/run') {
-      // Only a cloud run needs the guard the schedule route uses, and for the same reason: it
-      // spends the cloud token, and creates project content as a side effect of running a notebook
-      // that is not in Deepnote yet. A local run does neither, so it keeps the looser rule it had
-      // when it lived on its own route.
-      if (runTarget === 'cloud' && rejectCrossOriginRequest(req, res)) return
+      if (rejectCrossOriginRequest(req, res)) return
       const body = await readJsonBody(req, res)
       if (!body.ok) return
       const inputs = readInputMap(body.value)
@@ -311,8 +313,23 @@ function readInputMap(parsed: unknown): { ok: true; inputs: Record<string, unkno
 const LOOPBACK_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])
 
 /**
- * Reject browser requests from another origin before a token-backed mutation reads its body.
- * Requests without Origin remain available to scripts and CLI clients.
+ * Ignores the port so a port forward still works; a DNS-rebinding page cannot put a loopback name
+ * in `Host` anyway.
+ */
+function isLoopbackHost(host: string | undefined): boolean {
+  if (host === undefined) {
+    return false
+  }
+  try {
+    return LOOPBACK_HOSTNAMES.has(new URL(`http://${host}`).hostname)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Reject browser requests from another origin before a route that spends the token or runs code on
+ * this machine reads its body. Requests without Origin remain available to scripts and CLI clients.
  *
  * The Origin is checked against the socket this request actually arrived on, never against `Host`.
  * `Host` is client-controlled, so matching the two only proves the caller sent itself a matching
@@ -345,8 +362,9 @@ function isOwnOrigin(origin: string, localPort: number | undefined): boolean {
     return false
   }
   // The server binds to 127.0.0.1, so `localPort` is always present on a real request; treating an
-  // absent one as a match would reopen the hole on whatever produced it.
-  return localPort !== undefined && parsed.port === String(localPort)
+  // absent one as a match would reopen the hole on whatever produced it. A page on port 80 sends
+  // an Origin with no port.
+  return localPort !== undefined && (parsed.port || '80') === String(localPort)
 }
 
 interface ScheduleRequest {
