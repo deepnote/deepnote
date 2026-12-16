@@ -32,7 +32,7 @@ export const DeepnoteRunSchema = z.looseObject({
   notebookId: z.string(),
   status: z.string(),
   // A status this client doesn't know reads as none, so a new one can't fail runs on pages already loaded.
-  snapshotStatus: z.catch(z.optional(z.enum(['pending', 'available', 'unavailable'])), undefined),
+  snapshotStatus: z.catch(z.optional(z.enum(['pending', 'available', 'unavailable'] as const)), undefined),
   snapshotBlocks: z.optional(z.nullable(z.array(DeepnoteSnapshotBlockSchema))),
   error: z.optional(z.nullable(z.string())),
   createdAt: z.string(),
