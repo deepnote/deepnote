@@ -80,9 +80,13 @@ You can also trigger sync manually from the project menu or from the linked file
 
 The sync includes:
 
-- Project name
+- Project name and type, such as `standard` or `data_app`
 - All notebooks and blocks
+- Which notebook is the project's [init notebook](/docs/project-initialization)
 - Connected integrations
+
+Deepnote keeps the project type and the init notebook. Changing `type` or `initNotebookId` in the file doesn't change
+them in the project.
 
 <Callout status="info">
 Block outputs are not included in the sync. This keeps the file readable and small, making it easier to review in pull requests.
