@@ -58,5 +58,5 @@ project; use `Init` only when that behavior is intended.
 
 - `0`: notebook renamed successfully
 - `1`: network, server, or other unexpected runtime failure
-- `2`: invalid arguments or output format, missing token, authentication/authorization failure,
-  notebook not found, or a rename conflict described above
+- `2`: invalid arguments, missing token, authentication/authorization failure, notebook not found,
+  or a rename conflict described above
