@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { ProjectFileEntry, UploadedFile } from '@deepnote/cloud'
+import { PROJECT_STATIC_ROOT, type ProjectFileEntry, type UploadedFile } from '@deepnote/cloud'
 import { isErrnoENOENT } from './fs-errors'
 import type { OptionHint } from './option-hint'
 import {
@@ -48,9 +48,9 @@ export const PUBLISH_ERROR_HINTS = {
 export type PublishErrorHint<C extends PublishErrorCode = PublishErrorCode> = (typeof PUBLISH_ERROR_HINTS)[C]
 
 /**
- * An unusable sync folder. `publishApp` rethrows one raised while resolving the folder as `PublishError` with
- * reason `invalid-input` and the same `code`, and reports one raised while updating it in a `mirror-incomplete`
- * event.
+ * An unusable sync folder, or a publish directory that overlaps the project's app mirror. `publishApp` rethrows
+ * one raised while resolving the folder as `PublishError` with reason `invalid-input` and the same `code` (none
+ * for an overlap), and reports one raised while updating it in a `mirror-incomplete` event.
  */
 export class PublishMirrorError extends Error {
   constructor(
@@ -59,6 +59,21 @@ export class PublishMirrorError extends Error {
   ) {
     super(message)
   }
+}
+
+function contains(parent: string, child: string): boolean {
+  const rel = path.relative(parent, child)
+  return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
+}
+
+/**
+ * Compared case-insensitively because a case variant of the mirror can be the same directory (macOS, Windows).
+ * On a case-sensitive filesystem a distinct case variant is refused as well.
+ */
+function overlaps(mirrorDir: string, publishPath: string): boolean {
+  const mirror = mirrorDir.toLowerCase()
+  const publish = publishPath.toLowerCase()
+  return contains(mirror, publish) || contains(publish, mirror)
 }
 
 async function directoryExists(absolutePath: string): Promise<boolean> {
@@ -76,8 +91,10 @@ interface ResolvePublishMirrorArgs {
   syncRoot: SyncRootOption
   publishDir: string
   projectId: string
-  /** Called with the absolute project directory when a discovered workspace is skipped because it is missing. */
-  onMirrorSkipped?: (projectDir: string) => void
+  /** Called with the absolute project directory and workspace root when a discovered workspace lacks that directory. */
+  onMirrorSkipped?: (projectDir: string, rootDir: string) => void
+  /** Skip refusing a `publishDir` that overlaps the app mirror, for a caller that writes back only one file. */
+  allowMirrorOverlap?: boolean
 }
 
 export async function resolvePublishMirror(args: ResolvePublishMirrorArgs): Promise<PublishMirror | undefined> {
@@ -96,12 +113,15 @@ export async function resolvePublishMirror(args: ResolvePublishMirrorArgs): Prom
 }
 
 async function locateMirror(args: ResolvePublishMirrorArgs): Promise<PublishMirror | undefined> {
-  const { syncRoot, publishDir, projectId, onMirrorSkipped } = args
+  const { syncRoot, publishDir, projectId, onMirrorSkipped, allowMirrorOverlap } = args
   const explicitRoot = typeof syncRoot === 'string' ? path.resolve(syncRoot) : undefined
   if (explicitRoot !== undefined && !(await hasSyncManifest(explicitRoot))) {
     throw new PublishMirrorError(`No ${SYNC_MANIFEST_FILENAME} found in ${explicitRoot}.`)
   }
-  const rootDir = explicitRoot ?? (await findSyncManifestRoot(path.resolve(publishDir)))
+  const rootDir =
+    explicitRoot ??
+    (await findSyncManifestRoot(path.resolve(publishDir))) ??
+    (await findSyncManifestRoot(await fs.realpath(publishDir)))
   if (rootDir === undefined) {
     return undefined
   }
@@ -128,11 +148,22 @@ async function locateMirror(args: ResolvePublishMirrorArgs): Promise<PublishMirr
         'project-not-in-sync-root'
       )
     }
-    onMirrorSkipped?.(projectDirAbsolute)
+    onMirrorSkipped?.(projectDirAbsolute, rootDir)
     return undefined
   }
 
   const filesDir = projectFilesDir(record.dir)
+  // Real-path the sync root and the publish dir, so a symlink to either cannot hide an overlap. The rest of the
+  // mirror path is joined on, because it may not exist yet and realpath would throw on it.
+  const mirrorDir = path.join(await fs.realpath(rootDir), ...filesDir.split('/'), PROJECT_STATIC_ROOT)
+  if (!allowMirrorOverlap && overlaps(mirrorDir, await fs.realpath(publishDir))) {
+    throw new PublishMirrorError(
+      `Refusing to publish ${publishDir}: it overlaps ${mirrorDir}, the local copy of the project's app folder, ` +
+        'where publishing and working-file sync replace and delete files. ' +
+        `Keep the app source and its build output outside ${mirrorDir}, ` +
+        'and publish the build output directory from there.'
+    )
+  }
   return {
     rootDir,
     filesDir,
@@ -181,17 +212,23 @@ async function assertWritableMirrorPath(mirror: PublishMirror, filePath: string)
   await assertNoSymbolicLinkAncestors(mirror.rootDir, `${mirror.filesDir}/${filePath}`)
 }
 
-/** Writes a published file to the sync mirror and records its cloud metadata. */
+/**
+ * Writes a published file to the sync mirror and records its cloud metadata. A `sourceFile` at the mirror
+ * copy's path is not rewritten, because `content` may be older than a save made while it was uploaded.
+ */
 export async function recordPublishedFile(
   mirror: PublishMirror,
   filePath: string,
   content: Uint8Array,
-  stored: UploadedFile
+  stored: UploadedFile,
+  sourceFile?: string
 ): Promise<void> {
   await assertWritableMirrorPath(mirror, filePath)
   const absolute = path.join(mirror.filesDirAbsolute, ...filePath.split('/'))
-  await fs.mkdir(path.dirname(absolute), { recursive: true })
-  await fs.writeFile(absolute, content)
+  if (sourceFile === undefined || path.resolve(sourceFile) !== absolute) {
+    await fs.mkdir(path.dirname(absolute), { recursive: true })
+    await fs.writeFile(absolute, content)
+  }
   mirror.record.files ??= {}
   mirror.record.files[filePath] = {
     size: stored.size ?? content.length,

@@ -1,6 +1,6 @@
 ---
 title: Publishing data apps and Streamlit apps with the Deepnote CLI
-description: Publish an HTML, CSS, and JavaScript build as a data app with deepnote publish, or a Python entrypoint already in the project as a Streamlit app with deepnote streamlit publish
+description: Publish an HTML, CSS, and JavaScript build as a data app with deepnote publish, or a Python entrypoint in the project as a Streamlit app with deepnote streamlit publish, optionally uploading it first
 noIndex: false
 noContent: false
 ---
@@ -16,7 +16,7 @@ Choose the command that matches your source:
 | App type      | Source                                                 | Command                                                                  |
 | ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
 | Data app      | A local directory of HTML, CSS, JavaScript, and assets | `deepnote publish ./dist --project-id <project-id>`                      |
-| Streamlit app | A Python entrypoint already in the project's Files     | `deepnote streamlit publish apps/dashboard.py --project-id <project-id>` |
+| Streamlit app | A Python entrypoint in the project's Files             | `deepnote streamlit publish apps/dashboard.py --project-id <project-id>` |
 
 To have Deepnote Agent build the page for you instead, see [Data apps](/docs/data-apps).
 
@@ -167,6 +167,10 @@ When publishing from a synced workspace, publish also updates its `.files/` mirr
 `.deepnote-sync.json`. Use `--sync-root <dir>` to select a workspace, or `--no-sync-root` to skip
 workspace updates, for example in CI.
 
+Keep the app's source and its build directory outside the project's `.files/_deepnote_static/`.
+Publish replaces files there with the build, and with `--prune` deletes files the build lacks, so
+when it updates the workspace it refuses a directory at, below or containing that folder with exit code `2`.
+
 If a file to be replaced or pruned changed remotely since the workspace's recorded baseline,
 publish stops before writing. Pull and reconcile the changes with `deepnote sync --all-files`,
 or use `--force` to overwrite them. This check requires a recorded server `updatedAt`; files
@@ -183,8 +187,9 @@ publish it again.
 
 ### Recover from a failed publish
 
-Invalid local paths, conflicting destination paths, `.env` files, or files over 100 MiB in the build
-directory stop the command before uploads, with exit code `2`. Each local file is read before its
+Invalid local paths, conflicting destination paths, `.env` files, files over 100 MiB in the build
+directory, or a build directory that overlaps the project's `.files/_deepnote_static` stop the command before
+uploads, with exit code `2`. Each local file is read before its
 remote copy is replaced.
 
 If an upload fails, successful uploads remain in place, the app keeps its previous publish state, and
@@ -196,15 +201,30 @@ server committed the replacement leaves the new version in place.
 
 ## Streamlit apps
 
-Upload the entrypoint and its dependencies to the project's Files in Deepnote before publishing.
-If a notebook push is already pending in a sync workspace, `deepnote sync --all-files` can include
-the working files. For a `.py`-only edit, upload in Deepnote; sync does not push that edit alone.
+Without `--upload`, the entrypoint and its dependencies must already be in the project's Files.
+Upload them in Deepnote, or push them with `deepnote sync --all-files` alongside a notebook push.
+Sync does not push a `.py`-only edit alone.
 
 Pass the project-relative path:
 
 ```bash
 deepnote streamlit publish apps/dashboard.py --project-id <project-id>
 ```
+
+Add `--upload` to upload the entrypoint from the current directory first:
+
+```bash
+deepnote streamlit publish apps/dashboard.py --project-id <project-id> --upload
+```
+
+`--upload` reads the entrypoint relative to the current directory (in a sync workspace, the
+project's `.files` folder) and uploads only that file; its dependencies must already be in the
+project's Files. When a sync workspace at or above that file tracks the project, the upload is
+recorded in `.deepnote-sync.json` and written to the project's `.files` folder. A file that
+workspace has synced with `--all-files` or uploaded before is not overwritten if it changed in
+Deepnote since: run the `deepnote sync` command the error prints, which overwrites the `.files`
+copy with the Deepnote copy, or pass `--force` to overwrite the Deepnote copy. Any other file is
+overwritten without a check.
 
 <Callout status="warning">
 Creating a Streamlit app restarts the project machine and interrupts anyone working in the project.
@@ -216,18 +236,18 @@ for that app too: `unavailable` can be a temporary state during a restart.
 Use `--no-wait` to return after creation or lookup without checking readiness.
 
 Deleting the entrypoint can remove its app registration, but some apps created in the UI retain it.
-Sync overwrites changed files in place, so an edited entrypoint keeps its app and URL. Deleting the
-entrypoint, or deleting and re-uploading it, removes the app; publishing again then creates a new
-app with a new URL. Creating a replacement app restarts the machine.
+`--upload` and sync both overwrite a changed entrypoint in place, so it keeps its app and URL.
+Deleting the entrypoint, or deleting and re-uploading it, removes the app; publishing again then
+creates a new app with a new URL. Creating a replacement app restarts the machine.
 
 If the app calls the public API, the project owner must enable Streamlit app API access and the
 viewer must be signed in with direct project access. Streamlit viewer API access is limited to the
 hosting project. If it runs a notebook, deploy that notebook before publishing and keep its block
 IDs aligned with the local `.deepnote` file.
 
-A missing-entrypoint error means the file must be uploaded first. After a startup timeout, the app
-still exists; inspect it in Deepnote, start the project machine if it is stopped, and rerun publish
-to check its status again.
+A missing-entrypoint error means the file must be uploaded first: upload it in Deepnote, or run
+the command again with `--upload`. After a startup timeout, the app still exists; inspect it in
+Deepnote, start the project machine if it is stopped, and rerun publish to check its status again.
 
 ## Options
 
@@ -252,6 +272,8 @@ to check its status again.
 | Option              | Description                                            | Default                    |
 | ------------------- | ------------------------------------------------------ | -------------------------- |
 | `--project-id <id>` | Target project (required)                              |                            |
+| `--upload`          | Upload the entrypoint from the current directory first | `false`                    |
+| `--force`           | With `--upload`, overwrite a file changed in Deepnote  | `false`                    |
 | `--no-wait`         | Return without checking readiness                      | `false`                    |
 | `--token <token>`   | API token                                              | `DEEPNOTE_TOKEN`           |
 | `--url <url>`       | API origin                                             | `https://api.deepnote.com` |
@@ -259,11 +281,11 @@ to check its status again.
 
 ## Exit codes
 
-| Code | `deepnote publish`                                                                                                                           | `deepnote streamlit publish`                   |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `0`  | Files uploaded and the app published                                                                                                         | App running, or created/found with `--no-wait` |
-| `1`  | A request, upload, prune, or publishing failed; or unsynced remote changes                                                                   | A request failed or startup timed out          |
-| `2`  | Not a data app project, invalid arguments, missing token/directory, `.env` or over-100 MiB file in the directory, or unusable sync workspace | Invalid arguments or missing token             |
+| Code | `deepnote publish`                                                                                                                                                                                          | `deepnote streamlit publish`                                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Files uploaded and the app published                                                                                                                                                                        | App running, or created/found with `--no-wait`                                                                                                      |
+| `1`  | A request, upload, prune, or publishing failed; or unsynced remote changes                                                                                                                                  | A request or upload failed, a file changed in Deepnote, or startup timed out                                                                        |
+| `2`  | Not a data app project, invalid arguments, missing token/directory, `.env` or over-100 MiB file in the directory, unusable sync workspace, or directory overlapping the project's `.files/_deepnote_static` | Invalid arguments, missing token, a missing or over-100 MiB local file, an unusable sync workspace, or a symbolic link in the file's path inside it |
 
 Without `--no-wait`, a Streamlit app that remains unavailable exits with code `1` after the startup
 timeout.

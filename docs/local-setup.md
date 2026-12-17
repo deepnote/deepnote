@@ -49,7 +49,7 @@ Choose your editor and install the extension:
 - **[Install from Open VSX Registry →](https://open-vsx.org/extension/Deepnote/vscode-deepnote)**
 - Or search for "Deepnote" in Cursor's extension marketplace
 
-**Additional requirement**: Python 3.10 to 3.13, the range supported by the `deepnote-toolkit` version the extension installs
+**Additional requirement**: Python 3.11 to 3.14
 
 ### Getting started
 
@@ -150,7 +150,7 @@ Consider using the Deepnote Toolkit if you:
 
 **Requirements:**
 
-- Python 3.10 to 3.14
+- Python 3.11 to 3.14
 - Java 11 (for PySpark features)
 
 **Install the toolkit:**

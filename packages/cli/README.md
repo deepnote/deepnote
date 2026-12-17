@@ -603,6 +603,9 @@ When publishing from a synced workspace, the command updates its `.files/` mirro
 baseline, publish stops: pull and reconcile the changes, or use `--force` to overwrite them.
 Use `--sync-root` to select a workspace or `--no-sync-root` for a CI deployment.
 
+Keep the app source and its build directory outside the project's `.files/_deepnote_static/`; when publish
+updates the workspace, a directory at, below or containing it is refused with exit code `2`.
+
 `publish --prune` deletes **remote** files absent from the build. `sync --prune` deletes **local**
 files absent from Deepnote.
 
@@ -632,9 +635,9 @@ Use `--token` or `DEEPNOTE_TOKEN` for authentication and `--url` to select a non
 
 ### `streamlit publish <entrypoint>`
 
-Serve a Python file already in the project's Files as a **Streamlit app**, a Python UI that runs on
-the project's hardware. The entrypoint is a project-relative path; the command registers it and does
-not upload it.
+Serve a Python file in the project's Files as a **Streamlit app**, a Python UI that runs on the
+project's hardware. The entrypoint is a project-relative path; the command registers it. With
+`--upload`, it first uploads the file from the current directory.
 
 ```bash
 deepnote streamlit publish apps/dashboard.py --project-id <uuid>
@@ -642,16 +645,27 @@ deepnote streamlit publish apps/dashboard.py --project-id <uuid>
 
 **Options:**
 
-| Option                | Description                               | Default                    |
-| --------------------- | ----------------------------------------- | -------------------------- |
-| `--project-id <uuid>` | Project to publish to (required)          |                            |
-| `--no-wait`           | Exit without waiting for the app to start | `false`                    |
-| `--token <token>`     | Deepnote API token                        | `DEEPNOTE_TOKEN`           |
-| `--url <url>`         | Deepnote API base URL                     | `https://api.deepnote.com` |
+| Option                | Description                                           | Default                    |
+| --------------------- | ----------------------------------------------------- | -------------------------- |
+| `--project-id <uuid>` | Project to publish to (required)                      |                            |
+| `--upload`            | Upload the entrypoint first                           | `false`                    |
+| `--force`             | With `--upload`, overwrite a file changed in Deepnote | `false`                    |
+| `--no-wait`           | Exit without waiting for the app to start             | `false`                    |
+| `--token <token>`     | Deepnote API token                                    | `DEEPNOTE_TOKEN`           |
+| `--url <url>`         | Deepnote API base URL                                 | `https://api.deepnote.com` |
 
-Upload the entrypoint and its dependencies into the project's Files in Deepnote before publishing.
-If a notebook push is already pending in a sync workspace, `deepnote sync --all-files` can include
-the working files. For a `.py`-only edit, upload in Deepnote; sync does not push that edit alone.
+Without `--upload`, the entrypoint and its dependencies must already be in the project's Files:
+upload them in Deepnote, or push them with `deepnote sync --all-files` alongside a notebook push.
+Sync does not push a `.py`-only edit alone.
+
+`--upload` reads `<entrypoint>` relative to the current directory (in a sync workspace, the
+project's `.files` folder) and uploads only that file; its dependencies must already be in the
+project's Files. When a sync workspace at or above that file tracks the project, the upload is
+recorded in `.deepnote-sync.json` and written to the project's `.files` folder. A file that
+workspace has synced with `--all-files` or uploaded before is not overwritten if it changed in
+Deepnote since: run the `deepnote sync` command the error prints, which overwrites the `.files`
+copy with the Deepnote copy, or pass `--force` to overwrite the Deepnote copy. Any other file is
+overwritten without a check.
 
 Creating a Streamlit app restarts the project machine and interrupts active work. The command
 prints the app URL and waits up to 10 minutes for it to start. An existing Streamlit app keeps its
@@ -662,7 +676,7 @@ API calls from a hosted Streamlit app work only when the project owner has enabl
 API access, and only for signed-in viewers with direct access to the project.
 
 Deleting the entrypoint can remove its app registration; some apps created in the UI retain it.
-Sync overwrites changed files in place, so an edited entrypoint keeps its app. Deleting and
+`--upload` and sync both overwrite a changed entrypoint in place, so it keeps its app. Deleting and
 re-uploading the entrypoint removes the app; publish again after that and use the new URL. See the
 [publishing guide](../../docs/deepnote-cli-publish.md) for access requirements and failure handling.
 
@@ -671,6 +685,9 @@ re-uploading the entrypoint removes the app; publish again after that and use th
 ```bash
 # Serve a file already in the project as a Streamlit app and wait for it to start
 deepnote streamlit publish apps/dashboard.py --project-id <uuid>
+
+# Upload the edited file from the current directory first, then serve it
+deepnote streamlit publish apps/dashboard.py --project-id <uuid> --upload
 
 # Publish without waiting for the app to start
 deepnote streamlit publish apps/dashboard.py --project-id <uuid> --no-wait
@@ -804,6 +821,11 @@ manifest last recorded it goes through the same `--on-conflict` override-or-skip
 notebook; skipped files are reported as `N file(s) kept from Deepnote`. Files synced before
 `updatedAt` was recorded have no baseline to compare and are still overwritten; they become
 verifiable after the next pull.
+
+Downloads are checked in the other direction. A pull does not replace a local copy that was edited
+since the last sync, or a local file that was never synced, without the same `--on-conflict` choice;
+skipped files are reported as `N local file(s) kept`, and the next sync asks again. A local copy that
+already matches the Deepnote version is recorded as synced without asking.
 
 If a push changes `project.name`, the current run finishes in the existing local directory. The next
 sync sees the new cloud name and moves the tracked directory through the normal cloud-rename path.
