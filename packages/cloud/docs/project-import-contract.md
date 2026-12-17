@@ -93,7 +93,7 @@ Locale-sensitive collation such as `localeCompare` must not be used.
 
 `filename` is the export-allocated document filename (`slugify(notebook name) || notebook id`, deduped
 within the export). The reference implementation is `canonicalProjectHash` in
-`@deepnote/cli` (`packages/cli/src/commands/sync.ts`).
+`@deepnote/cloud-sync` (`packages/cloud-sync/src/sync-workspace.ts`).
 
 For lost-update checks the server re-exports the project inside the import transaction, runs the same
 function, and compares to `baseContentHash`. The response returns the post-import hash as
@@ -136,11 +136,12 @@ exports will emit), so a client can correlate the response with what it sent.
 
 The file half of push does **not** need new endpoints — it uses the public API as-is:
 
-- `POST /v2/files` (multipart `projectId`, `path`, `file`) — upload. **Generates a unique path when
-  `path` already exists; it does not overwrite.** To replace a file, `DELETE` it first.
+- `POST /v2/files` (multipart `projectId`, `path`, `file`, optional `overwrite`) — upload. **Without
+  `overwrite`, generates a unique path when `path` already exists.** With `overwrite=true` it replaces
+  the file in place.
 - `DELETE /v2/files?projectId=&path=` — delete.
 
-`deepnote sync --all-files` uploads changed local files on push by delete-then-upload (last-write-wins;
+`deepnote sync --all-files` uploads changed local files on push with `overwrite=true` (last-write-wins;
 the files surface has no content hash or staleness check). Files removed locally are **not** deleted
 in the cloud — too destructive to infer. See `uploadProjectFile` / `deleteProjectFile` in
 `@deepnote/cloud`.

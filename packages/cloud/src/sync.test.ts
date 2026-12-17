@@ -2,14 +2,14 @@ import { ApiError } from '@deepnote/database-integrations'
 import { unzipSync, zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  createDataAppProject,
   deleteProjectFile,
   downloadProjectFile,
   exportProject,
   getProjectDetail,
   importProject,
   listAllProjects,
-  type ProjectStaticFilesUpdate,
-  updateProjectStaticFiles,
+  setDataAppPublished,
   uploadProjectFile,
 } from './sync'
 
@@ -106,6 +106,34 @@ describe('listAllProjects', () => {
     )
   })
 
+  it('reports the type of each project, including unknown types and projects without one', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({
+        projects: [
+          { id: 'p1', name: 'App', projectType: 'data_app' },
+          { id: 'p2', name: 'Legacy' },
+          { id: 'p3', name: 'Next', projectType: 'future-type' },
+        ],
+        pagination: { nextPageToken: null },
+      })
+    )
+
+    const projects = await listAllProjects(BASE_URL, TOKEN)
+
+    expect(projects.map(project => project.projectType)).toEqual(['data_app', undefined, 'future-type'])
+  })
+
+  it('rejects a project whose type is not a string', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({ projects: [{ id: 'p1', name: 'One', projectType: 42 }], pagination: { nextPageToken: null } })
+    )
+
+    await expect(listAllProjects(BASE_URL, TOKEN)).rejects.toMatchObject({
+      statusCode: 502,
+      message: expect.stringContaining('Invalid Deepnote response for list projects'),
+    })
+  })
+
   it('throws rather than truncating when the server never stops paging', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValue(
       response({ projects: [{ id: 'p', name: 'P' }], pagination: { nextPageToken: 'again' } })
@@ -152,13 +180,10 @@ describe('getProjectDetail', () => {
         project: {
           id: 'p1',
           name: 'One',
+          projectType: 'data_app',
           folder: null,
           files: [{ path: 'data/input.csv', size: 42, updatedAt: '2026-01-01T00:00:00.000Z' }],
-          staticFiles: {
-            sharingEnabled: true,
-            apiAccessEnabled: false,
-            url: 'https://static-p1.example.com/',
-          },
+          dataApp: { published: true, url: 'https://deepnote.example.com/apps/One-p1/' },
         },
       })
     )
@@ -169,16 +194,21 @@ describe('getProjectDetail', () => {
       expect.objectContaining({
         id: 'p1',
         files: [{ path: 'data/input.csv', size: 42, updatedAt: '2026-01-01T00:00:00.000Z' }],
-        staticFiles: {
-          sharingEnabled: true,
-          apiAccessEnabled: false,
-          url: 'https://static-p1.example.com/',
-        },
+        dataApp: { published: true, url: 'https://deepnote.example.com/apps/One-p1/' },
       })
     )
+    expect(detail.projectType).toBe('data_app')
   })
 
-  it('accepts an older response without static website settings', async () => {
+  it('returns null data app settings for a project that is not a data app', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({ project: { id: 'p1', name: 'One', files: [], dataApp: null } })
+    )
+
+    await expect(getProjectDetail(BASE_URL, TOKEN, 'p1')).resolves.toMatchObject({ id: 'p1', dataApp: null })
+  })
+
+  it('accepts an older response without data app settings', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(response({ project: { id: 'p1', name: 'One', files: [] } }))
 
     await expect(getProjectDetail(BASE_URL, TOKEN, 'p1')).resolves.toMatchObject({ id: 'p1', files: [] })
@@ -205,52 +235,115 @@ describe('getProjectDetail', () => {
   })
 })
 
-describe('updateProjectStaticFiles', () => {
-  it('PATCHes the nested settings and returns the canonical static website settings', async () => {
-    const staticFiles = {
-      sharingEnabled: true,
-      apiAccessEnabled: true,
-      url: 'https://static-p1.example.com/',
-    }
-    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      response({
-        project: { id: 'p1', name: 'One', staticFiles },
-      })
+describe('createDataAppProject', () => {
+  it('POSTs a data_app project at the workspace root', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(response({ project: { id: 'p9', name: 'Deal desk', projectType: 'data_app' } }))
+
+    await expect(createDataAppProject(BASE_URL, TOKEN, { name: 'Deal desk' })).resolves.toEqual({
+      id: 'p9',
+      name: 'Deal desk',
+    })
+
+    const [url, init] = fetchSpy.mock.calls[0]
+    expect(String(url)).toBe(`${BASE_URL}/v2/projects`)
+    expect(init).toMatchObject({
+      method: 'POST',
+      headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Deal desk', projectType: 'data_app' }),
+    })
+  })
+
+  it('creates the project in a folder', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(response({ project: { id: 'p9', name: 'Deal desk' } }))
+
+    await createDataAppProject(BASE_URL, TOKEN, { name: 'Deal desk', folderId: 'f1' })
+
+    expect(fetchSpy.mock.calls[0][1]).toMatchObject({
+      body: JSON.stringify({ name: 'Deal desk', projectType: 'data_app', folderId: 'f1' }),
+    })
+  })
+
+  it('refuses a blank name before making a request', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch')
+
+    await expect(createDataAppProject(BASE_URL, TOKEN, { name: '  ' })).rejects.toThrow('needs a name')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('surfaces the API error, such as data apps not being enabled for the workspace', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({ message: 'Data apps are not available in this workspace' }, { ok: false, status: 403 })
     )
 
-    await expect(
-      updateProjectStaticFiles(BASE_URL, TOKEN, 'p1', { sharingEnabled: true, apiAccessEnabled: true })
-    ).resolves.toEqual(staticFiles)
+    await expect(createDataAppProject(BASE_URL, TOKEN, { name: 'Deal desk' })).rejects.toMatchObject({
+      statusCode: 403,
+    })
+  })
+
+  it('rejects a response without the new project ID', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(response({ project: { name: 'Deal desk' } }))
+
+    await expect(createDataAppProject(BASE_URL, TOKEN, { name: 'Deal desk' })).rejects.toMatchObject({
+      statusCode: 502,
+      message: expect.stringContaining('Invalid Deepnote response for create project'),
+    })
+  })
+})
+
+describe('setDataAppPublished', () => {
+  it('PATCHes dataApp.published and returns the data app settings', async () => {
+    const dataApp = { published: true, url: 'https://deepnote.example.com/apps/One-p1/' }
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(response({ project: { id: 'p1', name: 'One', dataApp } }))
+
+    await expect(setDataAppPublished(BASE_URL, TOKEN, 'p1', true)).resolves.toEqual(dataApp)
 
     const [url, init] = fetchSpy.mock.calls[0]
     expect(String(url)).toBe(`${BASE_URL}/v2/projects/p1`)
     expect(init).toMatchObject({
       method: 'PATCH',
       headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ staticFiles: { sharingEnabled: true, apiAccessEnabled: true } }),
+      body: JSON.stringify({ dataApp: { published: true } }),
     })
   })
 
-  it('rejects a response without the canonical URL', async () => {
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
-      response({ project: { id: 'p1', name: 'One', staticFiles: { sharingEnabled: true, apiAccessEnabled: false } } })
+  it('sends published: false to unpublish', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({
+        project: {
+          id: 'p1',
+          name: 'One',
+          dataApp: { published: false, url: 'https://deepnote.example.com/apps/One-p1/' },
+        },
+      })
     )
 
-    await expect(updateProjectStaticFiles(BASE_URL, TOKEN, 'p1', { sharingEnabled: true })).rejects.toMatchObject({
+    await expect(setDataAppPublished(BASE_URL, TOKEN, 'p1', false)).resolves.toMatchObject({ published: false })
+    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ body: JSON.stringify({ dataApp: { published: false } }) })
+  })
+
+  it('surfaces the API error for a project that is not a data app', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({ message: 'Only data apps can be published.' }, { ok: false, status: 400 })
+    )
+
+    await expect(setDataAppPublished(BASE_URL, TOKEN, 'p1', true)).rejects.toMatchObject({ statusCode: 400 })
+  })
+
+  it('rejects a response without the app URL', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      response({ project: { id: 'p1', name: 'One', dataApp: { published: true } } })
+    )
+
+    await expect(setDataAppPublished(BASE_URL, TOKEN, 'p1', true)).rejects.toMatchObject({
       statusCode: 502,
       message: expect.stringContaining('Invalid Deepnote response for update project'),
     })
-  })
-
-  it('rejects contradictory static website settings before making a request', async () => {
-    const fetchSpy = vi.spyOn(global, 'fetch')
-    // @ts-expect-error API access cannot be enabled while sharing is disabled.
-    const update: ProjectStaticFilesUpdate = { sharingEnabled: false, apiAccessEnabled: true }
-
-    await expect(updateProjectStaticFiles(BASE_URL, TOKEN, 'p1', update)).rejects.toThrow(
-      'API access cannot be enabled while static file sharing is disabled.'
-    )
-    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
 
@@ -449,6 +542,30 @@ describe('uploadProjectFile', () => {
     expect(await file.text()).toBe('a,b')
   })
 
+  it('sends overwrite=true when asked to replace the file in place', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(response({ file: { path: 'data/input.csv', size: 3 } }))
+
+    await uploadProjectFile(BASE_URL, TOKEN, 'p1', 'data/input.csv', new TextEncoder().encode('a,b'), {
+      overwrite: true,
+    })
+
+    const form = fetchSpy.mock.calls[0][1]?.body as FormData
+    expect(form.get('overwrite')).toBe('true')
+  })
+
+  it('sends no overwrite field by default', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(response({ file: { path: 'data/input.csv', size: 3 } }))
+
+    await uploadProjectFile(BASE_URL, TOKEN, 'p1', 'data/input.csv', new TextEncoder().encode('a,b'))
+
+    const form = fetchSpy.mock.calls[0][1]?.body as FormData
+    expect(form.has('overwrite')).toBe(false)
+  })
+
   it('rejects a response without the actual stored path', async () => {
     vi.spyOn(global, 'fetch').mockResolvedValueOnce(response({ file: { size: 3 } }))
 
@@ -510,5 +627,84 @@ describe('downloadProjectFile', () => {
     await expect(
       downloadProjectFile(BASE_URL, TOKEN, 'p1', 'large.bin', { maxBytes: chunk.byteLength })
     ).rejects.toMatchObject({ statusCode: 413 })
+  })
+})
+
+describe('rate limiting (HTTP 429)', () => {
+  const listed = () => response({ projects: [], pagination: { nextPageToken: null } })
+  const tooManyRequests = (headers: Record<string, string> = {}) =>
+    ({
+      ok: false,
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: new Headers(headers),
+      body: null,
+      text: () => Promise.resolve(JSON.stringify({ message: 'Too many requests, please try again later.' })),
+    }) as unknown as Response
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each<{ headers: Record<string, string>; waitMs: number }>([
+    { headers: { 'Retry-After': '7', 'RateLimit-Reset': '30' }, waitMs: 7_000 },
+    { headers: { 'Retry-After': new Date(Date.now() + 120_000).toUTCString() }, waitMs: 60_000 },
+    { headers: { 'RateLimit-Reset': '3' }, waitMs: 3_000 },
+    { headers: {}, waitMs: 1_000 },
+  ])('waits $waitMs ms for $headers, then retries', async ({ headers, waitMs }) => {
+    vi.useFakeTimers()
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(tooManyRequests(headers))
+      .mockResolvedValueOnce(listed())
+
+    const projects = listAllProjects(BASE_URL, TOKEN)
+    await vi.advanceTimersByTimeAsync(waitMs - 1)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+
+    await expect(projects).resolves.toEqual([])
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after 5 retries with the same error as any other failure', async () => {
+    vi.useFakeTimers()
+    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(() => Promise.resolve(tooManyRequests()))
+
+    const failed = expect(listAllProjects(BASE_URL, TOKEN)).rejects.toEqual(
+      new ApiError(429, 'Too many requests, please try again later.')
+    )
+    // Backoff without headers: 1 + 2 + 4 + 8 + 16 seconds.
+    await vi.advanceTimersByTimeAsync(31_000)
+
+    await failed
+    expect(fetchSpy).toHaveBeenCalledTimes(6)
+  })
+
+  it('does not retry a server error', async () => {
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(response('boom', { ok: false, status: 500 }))
+
+    await expect(listAllProjects(BASE_URL, TOKEN)).rejects.toBeInstanceOf(ApiError)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-sends the import body after a 429', async () => {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce(tooManyRequests({ 'Retry-After': '0' }))
+      .mockResolvedValueOnce(
+        response({
+          project: { id: PROJECT_ID, modifiedAt: '2026-01-03T00:00:00.000Z', contentHash: '0'.repeat(64) },
+          notebooks: [],
+        })
+      )
+    const main = projectDocument({ id: '30000000-0000-4000-8000-000000000001', name: 'Main' })
+
+    await importProject(BASE_URL, TOKEN, PROJECT_ID, [{ filename: 'main.deepnote', content: main }])
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2)
+    const [first, second] = fetchSpy.mock.calls.map(([, init]) => init?.body as Uint8Array)
+    expect(second).toBe(first)
+    expect(new TextDecoder().decode(unzipSync(second)['main.deepnote'])).toBe(main)
   })
 })

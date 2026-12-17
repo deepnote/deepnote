@@ -103,7 +103,7 @@ are not part of the format, so they never sync.
 ## Conflicts
 
 By default sync asks, per project, whether to keep the cloud version (discarding your local changes)
-or skip the project for now.
+or skip it for now.
 
 ```bash
 # Answer up front instead of being prompted
@@ -111,11 +111,11 @@ deepnote sync ./workspace --on-conflict skip
 deepnote sync ./workspace --on-conflict override
 ```
 
-| Mode       | Behavior                                       |
-| ---------- | ---------------------------------------------- |
-| `ask`      | Prompt per conflicting project (default)       |
-| `skip`     | Leave every conflicting project untouched      |
-| `override` | Overwrite local changes with the cloud version |
+| Mode       | Behavior                                                                    |
+| ---------- | --------------------------------------------------------------------------- |
+| `ask`      | Prompt per conflicting project (default)                                    |
+| `skip`     | Leave every conflicting project untouched, or only the listed working files |
+| `override` | Overwrite local changes with the cloud version                              |
 
 <Callout status="info">
 Without an interactive terminal — in CI, or with output piped — conflicts are skipped rather than
@@ -142,6 +142,12 @@ notebook, and skipped files are reported as `N file(s) kept from Deepnote`. This
 sync is not the only writer of a project's files: [`deepnote publish`](/docs/deepnote-cli-publish)
 deploys into the static root, and anyone editing the project in Deepnote can change files too.
 
+Downloads are checked the same way in the other direction. Before replacing a local copy, sync checks
+whether you edited it since the last sync. An edited copy, or a local file that was never synced,
+goes through the same `--on-conflict` choice: overriding replaces it with the Deepnote version, and
+skipping keeps your copy, reports it as `N local file(s) kept`, and asks again on the next sync. A
+local copy that already matches the Deepnote version is recorded as synced without asking.
+
 <Callout status="info">
 These transfers are buffered in memory, so working-directory files larger than 100 MiB are rejected.
 Use another transfer method for larger data files.
@@ -156,6 +162,7 @@ Use another transfer method for larger data files.
 | `--delete-missing-notebooks` | On push, delete cloud notebooks removed from the local project              | `false`                    |
 | `--prune`                    | Delete local files for projects and files that no longer exist in the cloud | `false`                    |
 | `--dry-run`                  | Report what would be synced without writing anything                        | `false`                    |
+| `--concurrency <n>`          | How many projects to sync at once                                           | `8`                        |
 | `--token <token>`            | API token                                                                   | `DEEPNOTE_TOKEN`           |
 | `--url <url>`                | API base URL (for single-tenant instances)                                  | `https://api.deepnote.com` |
 | `-o, --output <format>`      | Machine-readable output: `json` or `llm`                                    | text                       |
@@ -168,9 +175,11 @@ two commands share one rule:
 
 - **[`deepnote publish`](/docs/deepnote-cli-publish) writes it.** That is the deploy command, and the
   only one that should author those files. Its source of truth is your local build directory.
-- **`deepnote sync` mirrors it and never silently overwrites it.** The per-file check described above
-  applies to the static root too, so a site someone republished after your last sync is surfaced as
-  a conflict instead of being reverted to your older local copy.
+- **`deepnote sync` mirrors it and never silently overwrites it.** The per-file checks described
+  above apply to the static root too, in both directions. A site someone republished after your last
+  sync is surfaced as a conflict instead of being reverted to your older local copy. Local edits in
+  `.files/_deepnote_static/` are surfaced as a conflict instead of being replaced by the republished
+  site.
 - **A publish inside a synced workspace keeps the mirror in step.** Publishing updates the local
   mirror and `.deepnote-sync.json` for you, so the next sync does not see the deploy as drift and
   re-download the whole site.
@@ -238,17 +247,18 @@ deepnote sync ./workspace --all-files --on-conflict skip -o json
 A single broken project does not abort the rest of the workspace; it is reported as an error and the
 run continues.
 
-## Choosing between the three
+## Choosing between them
 
-| You want to…                                                            | Use                                              |
-| ----------------------------------------------------------------------- | ------------------------------------------------ |
-| Keep one project in a Git repo, synced automatically by Deepnote        | [Deepnote file sync](/docs/deepnote-file-sync)   |
-| Mirror many projects to your machine on demand, and push notebook edits | `deepnote sync`                                  |
-| Deploy a built static site or app to a project                          | [`deepnote publish`](/docs/deepnote-cli-publish) |
+| You want to…                                                            | Use                                                                                       |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Keep one project in a Git repo, synced automatically by Deepnote        | [Deepnote file sync](/docs/deepnote-file-sync)                                            |
+| Mirror many projects to your machine on demand, and push notebook edits | `deepnote sync`                                                                           |
+| Keep a repository and Deepnote in step from CI, on every merge          | [`deepnote sync` in CI](/docs/deepnote-cli-ci#keep-deepnote-in-step-with-your-repository) |
 
 ## Related
 
-- [Publishing static sites with the Deepnote CLI](/docs/deepnote-cli-publish)
+- [Deepnote CLI](/docs/deepnote-cli) — install the CLI and see every command
+- [Publishing apps and Streamlit apps with the Deepnote CLI](/docs/deepnote-cli-publish)
 - [Deepnote file sync](/docs/deepnote-file-sync) — the in-product Git-linked feature
 - [Deepnote file format](/docs/deepnote-format) — what is inside a `.deepnote` file
 - [How to set up Deepnote locally](/docs/local-setup) — editors and other local tooling

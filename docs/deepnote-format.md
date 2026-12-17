@@ -37,6 +37,7 @@ project:
   id: "project-uuid"
   name: "My Data Analysis Project"
   initNotebookId: "notebook-uuid"
+  type: "standard"
 
   notebooks:
     - id: "notebook-uuid"
@@ -85,6 +86,7 @@ The project section is the core of the file, containing:
 - **`id`**: Unique identifier for the project
 - **`name`**: Human-readable project name
 - **`initNotebookId`**: Optional ID of the notebook to open by default
+- **`type`**: Optional Deepnote project type: `standard`, `notebook`, `agent`, `data_app` or `streamlit_app`. Absent means `standard`.
 
 #### Notebooks array
 
@@ -140,7 +142,7 @@ Each block in a notebook has the following structure:
 
 - **`id`**: Unique block identifier
 - **`type`**: Block type (`'code'`, `'markdown'`, `'sql'`, `'chart'`, `'input'`, etc.)
-- **`sortingKey`**: Base-36 encoded position for ordering blocks
+- **`sortingKey`**: Position of the block in its notebook. Blocks display and run in ascending `sortingKey` order, compared character by character by character code, so digits sort before uppercase letters and uppercase before lowercase (`Z0` runs before `a0`)
 - **`blockGroup`**: Optional grouping identifier for related blocks
 - **`content`**: The actual code, markdown, or query content
 - **`executionCount`**: Number of times the block has been executed

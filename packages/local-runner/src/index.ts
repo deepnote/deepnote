@@ -20,8 +20,26 @@ export type { RunInCloudOptions, RunInCloudResult } from './run-in-cloud'
 export { runInCloud } from './run-in-cloud'
 export type { RunBlockOutput, RunWithInputsOptions, RunWithInputsResult } from './run-with-inputs'
 export { runWithInputs } from './run-with-inputs'
-export type { ScheduleInCloudOptions, ScheduleInCloudResult } from './schedule-in-cloud'
-export { scheduleInCloud } from './schedule-in-cloud'
+export type {
+  AddScheduleInCloudBody,
+  AddScheduleInCloudResult,
+  ListSchedulesInCloudResult,
+  ScheduleInCloudOptions,
+  ScheduleInCloudResult,
+  UnscheduleInCloudOptions,
+  UnscheduleInCloudResult,
+  UpdateScheduleInCloudResult,
+} from './schedule-in-cloud'
+export {
+  addScheduleInCloud,
+  listSchedulesInCloud,
+  MultipleSchedulesError,
+  removeScheduleInCloud,
+  ScheduleNotFoundError,
+  scheduleInCloud,
+  unscheduleInCloud,
+  updateScheduleInCloud,
+} from './schedule-in-cloud'
 export type {
   CloudSchedulerFn,
   RunnerFn,

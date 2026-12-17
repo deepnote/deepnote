@@ -1,242 +1,303 @@
 ---
-title: Publishing static sites with the Deepnote CLI
-description: Deploy a local build directory to a Deepnote project as a hosted static website using deepnote publish
+title: Publishing data apps and Streamlit apps with the Deepnote CLI
+description: Publish an HTML, CSS, and JavaScript build as a data app with deepnote publish, or a Python entrypoint in the project as a Streamlit app with deepnote streamlit publish, optionally uploading it first
 noIndex: false
 noContent: false
 ---
 
-`deepnote publish` uploads a local directory — a Vite or Next.js build, a hand-written page, a
-documentation site — to an existing Deepnote project and serves it as a static website. The command
-uploads the files, enables static website sharing, and prints the canonical URL Deepnote assigns.
+The Deepnote CLI publishes data apps and Streamlit apps to an existing Deepnote project:
 
-```bash
-deepnote publish ./dist --project-id <project-id>
-```
+- **Data app:** an HTML page, with its CSS, JavaScript, and assets, hosted by a
+  [data app project](/docs/data-apps) and backed by the project's notebook.
+- **Streamlit app:** a Python UI that runs on the project's hardware.
 
-This is a command-line deploy path, separate from publishing an app from inside the Deepnote editor.
-It writes plain files; it does not create or run notebooks.
+Choose the command that matches your source:
 
-<Callout status="warning">
-A published static site is **not anonymously public**. Viewers must be signed in to Deepnote and have
-access to the project. See [Who can view a published site](#who-can-view-a-published-site) — the
-access model differs from [data apps](/docs/data-apps), which do offer public and link-only sharing.
-</Callout>
+| App type      | Source                                                 | Command                                                                  |
+| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Data app      | A local directory of HTML, CSS, JavaScript, and assets | `deepnote publish ./dist --project-id <project-id>`                      |
+| Streamlit app | A Python entrypoint in the project's Files             | `deepnote streamlit publish apps/dashboard.py --project-id <project-id>` |
+
+To have Deepnote Agent build the page for you instead, see [Data apps](/docs/data-apps).
 
 ## Prerequisites
 
-- **An existing Deepnote project.** `deepnote publish` never creates one. Create the project in
-  Deepnote first and copy its ID.
-- **The Deepnote CLI.** Install it with `npm install -g @deepnote/cli` (or run it through
-  `npx @deepnote/cli`).
-- **An API token** with access to that project.
+- For `deepnote publish`, a data app project. Create it as you publish with `--create <name>`, or in
+  Deepnote: click **Create new** and choose **New data app**. `deepnote streamlit publish` needs an
+  existing project and its ID.
+- The Deepnote CLI: install with `npm install -g @deepnote/cli` or use `npx @deepnote/cli`.
+- An API token with access to the project.
 
 ## Authentication
 
-The CLI reads your token from the `DEEPNOTE_TOKEN` environment variable, from a `.env` file in the
-current directory, or from an explicit `--token` flag. Create an API key in your workspace under
-**Settings & members → Security → API keys** (see the [Deepnote API docs](/docs/deepnote-api)).
+Create an API key in your workspace under **Settings & members → Security → API keys** (see the
+[Deepnote API docs](/docs/deepnote-api)). Set `DEEPNOTE_TOKEN` in the environment or in a `.env` file
+in the current directory, or pass `--token`:
 
 ```bash
 export DEEPNOTE_TOKEN="<your-token>"
 deepnote publish ./dist --project-id <project-id>
 ```
 
-Without a token the command exits with code `2` and prints where to get one.
-
-### Token safety
-
-<Callout status="warning">
-An API token carries your access to the workspace. Treat it like a password.
-</Callout>
-
-- **Prefer the environment variable.** A token passed as `--token` is visible in your shell history
-  and in the process list of a shared machine. `DEEPNOTE_TOKEN` keeps it out of the command line.
-- **In CI, use a secret.** Store the token in your CI provider's secret store and expose it as
-  `DEEPNOTE_TOKEN` for the publish step only. Never commit it to the repository you are deploying.
-- **Rotate and revoke** from the same settings page if a token is ever exposed.
-- **Keep it out of the build directory.** Everything under the directory you publish becomes readable
-  at the site URL by anyone who can view the site — including dotfiles and source maps. Publish a
-  clean build output directory, not a project root. As a safeguard, the CLI refuses to publish a
-  directory that contains a `.env` or `.env.*` file anywhere inside it (exit code `2`, nothing is
-  uploaded).
+Prefer `DEEPNOTE_TOKEN` to keep the token out of command history and process arguments.
+In CI, expose it from the provider's secret store. Keep tokens out of the build directory and revoke
+any exposed token from the settings page. Without a token, all three commands (`publish`, `unpublish` and
+`streamlit publish`) exit with code `2`.
 
 ## Finding a project ID
 
-Open the project in Deepnote and read the `project_id` — a UUID — from the URL. The general structure
-when editing a notebook is:
+Copy the `project_id` UUID from the project's URL:
 
-```
+```text
 https://deepnote.com/workspace/<workspace_name>-<workspace_id>/project/<project_name>-<project_id>/notebook/<notebook_name>-<notebook_id>
 ```
 
-That `project_id` is the value for `--project-id`. Inside a running notebook it is also available as
-the `DEEPNOTE_PROJECT_ID` environment variable, which is handy if you script the deploy from the
-project itself.
+Inside a running notebook, the ID is also available as `DEEPNOTE_PROJECT_ID`.
 
-## Where the files go
+## Data apps
 
-Published files live under a reserved directory in the project's file store called
-`_deepnote_static`. Publishing `./dist/index.html` puts the file at `_deepnote_static/index.html`,
-and that path is what the site serves.
+Publish a dedicated build directory, such as a Vite build, a Next.js HTML export, or a directory
+of HTML files:
 
-Use `--path` to publish below a subdirectory of the static root — useful for keeping versions side by
-side:
+```bash
+deepnote publish ./dist --project-id <project-id>
+```
+
+For the first publish, `--create` makes the data app project for you, at the workspace root or in the
+folder given by `--folder-id`:
+
+```bash
+deepnote publish ./dist --create "Revenue review"
+```
+
+The build directory is checked before anything is created, so a `.env` file or a bad path leaves no
+empty project behind. The command prints the new project's ID; pass it as `--project-id` for later
+publishes, since each `--create` makes another project. A new project isn't in a sync workspace, so
+`--create` doesn't update one, and `--sync-root` is refused with it. If publishing fails after
+`--create` made the project, the error names it, so you can retry with `--project-id` instead of
+creating another.
+
+A data app project has exactly one notebook, and the command prints its ID after publishing. A page
+doesn't need to set this ID: the [token handshake](#calling-the-api-as-the-viewer) hands it to the
+page as `notebookId`, so a copy of the project keeps working. To replace that notebook's blocks with a
+local `.deepnote` file, push it to that ID (this also runs the notebook):
+
+```bash
+deepnote run app.deepnote --cloud --notebook-id <notebook-id> --push --yes
+```
+
+The command uploads files below `_deepnote_static`, replaces matching files, and publishes the app
+after all uploads succeed, so people with access to the project can open it. Remote files absent from
+the build are retained unless you use `--prune`. Use the URL printed by the command.
+
+The project must be a [data app project](/docs/data-apps). For any other project type, the
+command exits with code `2` before uploading anything. Publishing HTML files from a notebook project as
+a static website is no longer supported.
+
+<Callout status="warning">
+Every file in the build directory can be served to viewers, including dotfiles and source maps.
+Publish a clean build output directory that contains no credentials. As a safeguard, the command
+refuses a directory that contains a `.env` or `.env.*` file at any depth (exit code `2`, nothing is
+uploaded).
+</Callout>
+
+### Where the files go
+
+`dist/index.html` is uploaded as `_deepnote_static/index.html`. Use `--path` to publish below a
+subdirectory, for example to keep separate versions:
 
 ```bash
 deepnote publish ./dist --project-id <project-id> --path _deepnote_static/v2
 ```
 
-`--path` must be `_deepnote_static` or a directory under it; anything else is rejected before the
-command touches the project. Nested path segments are percent-encoded in the printed URL, so a path
-containing `#` or `?` still yields a working link.
+The target must be `_deepnote_static` or a directory below it. The printed URL includes that path
+with special characters encoded. Deepnote serves `index.html` for directory URLs; other URLs must
+match the filename, such as `about.html`.
 
-Always use the URL the command prints rather than assembling one yourself. Deepnote serves each
-project's site from its own dedicated origin and hands out the shareable link on the main domain, so
-a hand-built URL is unlikely to resolve.
+### Who can view a data app
 
-## Who can view a published site
+Viewers must be signed in, have an active Deepnote account, and have project access. Workspace
+members, project collaborators (including app users), and user groups can receive that access.
+Project editors can always open the app; everyone else can open it once it is published.
+Publishing also requires **Allow static file sharing in projects** in the workspace settings. These
+permissions are checked on every request.
 
-Static site sharing is **not** public hosting. Every viewer must be:
+A published data app can also be [made public](/docs/data-apps#sharing-an-app-publicly), so
+anyone with its link can open it, including people without a Deepnote account. Only a project admin
+can do that, and only in the app's **Share** dialog in Deepnote: `deepnote publish` publishes an app
+to the people with project access and can't make it public.
 
-1. **Signed in to Deepnote** — anonymous visitors are redirected to sign-in, never served content.
-2. **An active user** — suspended or deactivated accounts are refused.
-3. **Able to view the project** — workspace members, project collaborators (including app users),
-   and user groups with project access.
+### Calling the API as the viewer
 
-Two further switches can turn a site off independently of the project setting: a workspace-level
-static file sharing setting, and plan availability for the feature. Access is re-checked on every
-request, so revoking any of these — the project toggle, the workspace setting, the viewer's account,
-or the plan — takes effect immediately rather than at the next deploy.
+A published data app can read notebook inputs and run the project's notebook as the person viewing
+it. Deepnote hands the page a viewer token that expires after 15 minutes. It can read notebook
+inputs and block metadata (without source), read the notebook's
+[app data](/docs/deepnote-api-runs#return-structured-data-from-a-notebook), start detached runs in this project or other
+non-private projects in the workspace where the viewer has direct access (runs in other projects
+also require execute permission), poll the viewer's own runs for their `snapshotBlocks`, and read pages of
+[DataFrames that notebooks stored by name](/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page).
+Visitors of a public app can start runs only with **Execute** access and get an empty
+`snapshotBlocks` and no `error` for them, so read their results from app data once the run succeeds. Every other endpoint
+answers `403`, so features you built against a local preview with a personal token can fail in the
+published app. See the
+[cloud app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/cloud-app)
+for the token handshake. The handshake reply also names the project's notebook as `notebookId`, so the
+page doesn't need to set it.
 
-<Callout status="warning">
-There is no anonymous tier and no link-only tier for static sites. A link alone never grants access,
-so you cannot use `deepnote publish` to serve a page to the general public, to an unauthenticated
-webhook consumer, or to a search engine crawler.
-</Callout>
+Because the page decides what the token is used for, anyone who can publish to the project can act
+with the access of each person who opens the app. See
+[Apps that call the API as their viewer](/docs/deepnote-api#apps-that-call-the-api-as-their-viewer).
 
-This is the main difference from [data apps](/docs/data-apps), which do offer **Anyone with a link**
-and **Public** access levels. If your deliverable has to reach people without Deepnote accounts, a
-data app is the model that supports it — not a published static site.
-
-## Options
-
-| Option                           | Description                                                              | Default                     |
-| -------------------------------- | ------------------------------------------------------------------------ | --------------------------- |
-| `--project-id <id>`              | Project to publish to (required)                                         |                             |
-| `--path <prefix>`                | Target directory at or below `_deepnote_static`                          | `_deepnote_static`          |
-| `--api-access enabled\|disabled` | Explicitly enable or disable Deepnote API access for the site            | unchanged                   |
-| `--prune`                        | Delete remote files below `--path` that are absent from the local build  | `false`                     |
-| `--sync-root <dir>`              | Sync workspace whose local mirror to update                              | search upwards from `<dir>` |
-| `--no-sync-root`                 | Publish without looking for or updating a sync workspace                 | `false`                     |
-| `--force`                        | Publish even when Deepnote holds changes a sync workspace has not pulled | `false`                     |
-| `--token <token>`                | API token                                                                | `DEEPNOTE_TOKEN`            |
-| `--url <url>`                    | API base URL (for single-tenant instances)                               | `https://api.deepnote.com`  |
-| `-q, --quiet`                    | Suppress progress output; errors still print to stderr                   | `false`                     |
-
-## API access for published sites
-
-By default a published site is a plain static website: it can serve HTML, CSS, JavaScript, and
-assets, but it cannot call the Deepnote API.
-
-Passing `--api-access enabled` lets the page acquire a project- and viewer-scoped token from the
-Deepnote shell that embeds it. The token expires 15 minutes after it is minted and has a deliberately
-narrow surface — read the configured notebook's inputs and block metadata (no block source), start a
-detached run, and poll that run for its outputs as `snapshotBlocks` — which is what makes an
-interactive page possible without a server of your own. Every other endpoint answers 403, so a
-feature that works in a local preview with a personal token can break only once embedded.
-
-The page obtains the token by posting a `deepnote-static-files-api-token-request` message to the
-shell origin, which replies with the token, the API origin to send it to, and its expiry. Expiry is
-not a permanent failure: repeat that request to receive a fresh token, ideally shortly before the
-current one expires and again on a 401. `examples/local-runner/cloud-app` implements the handshake
-and the refresh.
-
-This is a second opt-in layered on top of site sharing, and it can only ever narrow the audience, not
-widen it: a viewer who cannot see the site cannot obtain a token for it. Because every viewer is a
-signed-in user with project access, the token is minted for that identity.
-
-<Callout status="warning">
-API access is security-sensitive and is never enabled implicitly. Enable it only when the page needs
-to load notebooks or start runs, and remember that anyone who can view the site can exercise that
-access.
-</Callout>
-
-Omitting the flag leaves the project's current setting untouched, so a routine redeploy cannot
-silently turn API access on or off. Pass `--api-access disabled` to turn it off explicitly.
-
-## Removing files from an earlier build
-
-By default publish replaces the files present in your local directory and leaves everything else
-alone, so assets from an older build accumulate. `--prune` deletes remote files below `--path` that
-are absent locally:
+### Remove files from an earlier build
 
 ```bash
 deepnote publish ./dist --project-id <project-id> --prune
 ```
 
-Pruning is ordered so a failed deploy cannot leave the site half-deleted. Stale paths that block a
-directory the new build needs are removed first, because the upload cannot proceed without them.
-Every other stale file is removed only after all uploads have succeeded.
+`--prune` deletes remote files below the target path that are absent from the build. Stale files
+blocking required directories are removed before uploading; other stale files are removed only
+after all uploads succeed.
 
-<Callout status="info">
-`deepnote publish --prune` deletes **remote** files that are missing locally. The unrelated
-[`deepnote sync --prune`](/docs/deepnote-cli-sync) deletes **local** files that are missing in the
-cloud. The two flags share a name and point in opposite directions.
+`publish --prune` deletes **remote** files. [`sync --prune`](/docs/deepnote-cli-sync) deletes
+**local** files absent from Deepnote.
+
+### Work with a sync workspace
+
+When publishing from a synced workspace, publish also updates its `.files/` mirror and
+`.deepnote-sync.json`. Use `--sync-root <dir>` to select a workspace, or `--no-sync-root` to skip
+workspace updates, for example in CI.
+
+Keep the app's source and its build directory outside the project's `.files/_deepnote_static/`.
+Publish replaces files there with the build, and with `--prune` deletes files the build lacks, so
+when it updates the workspace it refuses a directory at, below or containing that folder with exit code `2`.
+
+If a file to be replaced or pruned changed remotely since the workspace's recorded baseline,
+publish stops before writing. Pull and reconcile the changes with `deepnote sync --all-files`,
+or use `--force` to overwrite them. This check requires a recorded server `updatedAt`; files
+without that baseline are not protected by it.
+
+### Unpublish a data app
+
+```bash
+deepnote unpublish --project-id <project-id>
+```
+
+`unpublish` makes the app editor-only again without changing its files. Run `deepnote publish` to
+publish it again.
+
+### Recover from a failed publish
+
+Invalid local paths, conflicting destination paths, `.env` files, files over 100 MiB in the build
+directory, or a build directory that overlaps the project's `.files/_deepnote_static` stop the command before
+uploads, with exit code `2`. Each local file is read before its
+remote copy is replaced.
+
+If an upload fails, successful uploads remain in place, the app keeps its previous publish state, and
+remaining stale files are not pruned. An app that was already published stays published and serves the
+partly updated files, which can leave it unable to load. The command reports the failures and exits
+with code `1`. Fix the reported errors and publish again. Replacement overwrites the remote file in
+place rather than deleting it first, so the path is never empty, but a request that failed after the
+server committed the replacement leaves the new version in place.
+
+## Streamlit apps
+
+Without `--upload`, the entrypoint and its dependencies must already be in the project's Files.
+Upload them in Deepnote, or push them with `deepnote sync --all-files` alongside a notebook push.
+Sync does not push a `.py`-only edit alone.
+
+Pass the project-relative path:
+
+```bash
+deepnote streamlit publish apps/dashboard.py --project-id <project-id>
+```
+
+Add `--upload` to upload the entrypoint from the current directory first:
+
+```bash
+deepnote streamlit publish apps/dashboard.py --project-id <project-id> --upload
+```
+
+`--upload` reads the entrypoint relative to the current directory (in a sync workspace, the
+project's `.files` folder) and uploads only that file; its dependencies must already be in the
+project's Files. When a sync workspace at or above that file tracks the project, the upload is
+recorded in `.deepnote-sync.json` and written to the project's `.files` folder. A file that
+workspace has synced with `--all-files` or uploaded before is not overwritten if it changed in
+Deepnote since: run the `deepnote sync` command the error prints, which overwrites the `.files`
+copy with the Deepnote copy, or pass `--force` to overwrite the Deepnote copy. Any other file is
+overwritten without a check.
+
+<Callout status="warning">
+Creating a Streamlit app restarts the project machine and interrupts anyone working in the project.
 </Callout>
 
-## Failure behavior
+The command prints the app URL and waits up to 10 minutes for `running`. If the entrypoint is
+already served, it reports the existing app ID and URL without restarting the machine. It waits
+for that app too: `unavailable` can be a temporary state during a restart.
+Use `--no-wait` to return after creation or lookup without checking readiness.
 
-The command validates everything it can locally before touching the project, then makes remote
-changes in a fixed order.
+Deleting the entrypoint can remove its app registration, but some apps created in the UI retain it.
+`--upload` and sync both overwrite a changed entrypoint in place, so it keeps its app and URL.
+Deleting the entrypoint, or deleting and re-uploading it, removes the app; publishing again then
+creates a new app with a new URL. Creating a replacement app restarts the machine.
 
-- **Local path problems abort before any upload.** A filename with a leading or trailing space, a
-  backslash, or two local files that would collide at the same remote path all stop the command with
-  exit code `2` and an unchanged project.
-- **Each file is read before its remote copy is replaced**, so an unreadable local file leaves the
-  live version intact.
-- **Website sharing is enabled only after every upload succeeds.** A partial upload is reported as a
-  failure and does not flip the sharing setting or prune remaining stale files.
-- **A failed file is reported individually** and the command continues with the rest, then exits
-  with code `1`. Successful uploads are not rolled back — re-run the command once the cause is fixed.
+If the app calls the public API, the project owner must enable Streamlit app API access and the
+viewer must be signed in with direct project access. Streamlit viewer API access is limited to the
+hosting project. If it runs a notebook, deploy that notebook before publishing and keep its block
+IDs aligned with the local `.deepnote` file.
 
-### Exit codes
+A missing-entrypoint error means the file must be uploaded first: upload it in Deepnote, or run
+the command again with `--upload`. After a startup timeout, the app still exists; inspect it in
+Deepnote, start the project machine if it is stopped, and rerun publish to check its status again.
 
-| Code | Meaning                                                                                                  |
-| ---- | -------------------------------------------------------------------------------------------------------- |
-| `0`  | Files uploaded and website sharing enabled                                                               |
-| `1`  | A project lookup, upload, prune, or settings update failed, or Deepnote holds changes not pulled locally |
-| `2`  | Invalid usage — bad `--path`, missing directory, missing token, or an unusable `--sync-root`             |
+## Options
 
-<Callout status="info">
-Each file is replaced with a delete followed by an upload, so a file being overwritten is briefly
-unavailable on the live site. Publish during a quiet window if that matters for your deployment.
-</Callout>
+`deepnote publish <dir>`:
 
-## Working alongside `deepnote sync`
+| Option              | Description                                                 | Default                                |
+| ------------------- | ----------------------------------------------------------- | -------------------------------------- |
+| `--project-id <id>` | Target data app project; required unless `--create` is used |                                        |
+| `--create <name>`   | Create a data app project with this name and publish to it  |                                        |
+| `--folder-id <id>`  | Workspace folder for the project made by `--create`         | workspace root                         |
+| `--path <prefix>`   | Target directory at or below `_deepnote_static`             | `_deepnote_static`                     |
+| `--prune`           | Delete remote files absent from the build                   | `false`                                |
+| `--sync-root <dir>` | Sync workspace to update                                    | search upward from the build directory |
+| `--no-sync-root`    | Skip sync workspace discovery and updates                   | `false`                                |
+| `--force`           | Overwrite changes not pulled into the workspace             | `false`                                |
+| `--token <token>`   | API token                                                   | `DEEPNOTE_TOKEN`                       |
+| `--url <url>`       | API origin                                                  | `https://api.deepnote.com`             |
+| `-q, --quiet`       | Suppress progress and results; errors remain on stderr      | `false`                                |
 
-`_deepnote_static` is part of the same project file store that
-[`deepnote sync --all-files`](/docs/deepnote-cli-sync) mirrors, so both commands can write those
-paths. They coordinate rather than divide the namespace:
+`deepnote streamlit publish <entrypoint>`:
 
-- **`deepnote publish` is the write path for the static root.** It is the command that deploys a
-  build, and in practice the only one that should be authoring those files.
-- **`deepnote sync` mirrors them but never silently overwrites them.** Before pushing any working
-  file it checks the current state in Deepnote, and a file that changed since it last synced is
-  surfaced as a conflict to resolve rather than overwritten.
-- **When you publish from inside a synced workspace**, publish also updates that workspace's local
-  mirror and its `.deepnote-sync.json`, so the next sync sees the deploy as already up to date
-  instead of re-downloading the whole site.
-- **If Deepnote holds changes your workspace has not pulled**, publish stops before writing anything
-  rather than destroying content you have no local copy of. Run `deepnote sync --all-files` to bring
-  it down, or pass `--force` to overwrite.
+| Option              | Description                                            | Default                    |
+| ------------------- | ------------------------------------------------------ | -------------------------- |
+| `--project-id <id>` | Target project (required)                              |                            |
+| `--upload`          | Upload the entrypoint from the current directory first | `false`                    |
+| `--force`           | With `--upload`, overwrite a file changed in Deepnote  | `false`                    |
+| `--no-wait`         | Return without checking readiness                      | `false`                    |
+| `--token <token>`   | API token                                              | `DEEPNOTE_TOKEN`           |
+| `--url <url>`       | API origin                                             | `https://api.deepnote.com` |
+| `-q, --quiet`       | Suppress progress and results; errors remain on stderr | `false`                    |
 
-Use `--no-sync-root` for a CI deploy, where there is no workspace to keep in step and the extra
-lookup is pointless.
+## Exit codes
+
+| Code | `deepnote publish`                                                                                                                                                                                          | `deepnote streamlit publish`                                                                                                                        |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`  | Files uploaded and the app published                                                                                                                                                                        | App running, or created/found with `--no-wait`                                                                                                      |
+| `1`  | A request, upload, prune, or publishing failed; or unsynced remote changes                                                                                                                                  | A request or upload failed, a file changed in Deepnote, or startup timed out                                                                        |
+| `2`  | Not a data app project, invalid arguments, missing token/directory, `.env` or over-100 MiB file in the directory, unusable sync workspace, or directory overlapping the project's `.files/_deepnote_static` | Invalid arguments, missing token, a missing or over-100 MiB local file, an unusable sync workspace, or a symbolic link in the file's path inside it |
+
+Without `--no-wait`, a Streamlit app that remains unavailable exits with code `1` after the startup
+timeout.
+
+For `unpublish`, exit codes are `0` for success, `1` for a request failure (including a project that
+is not a data app), and `2` for invalid arguments or a missing token.
 
 ## Related
 
+- [Deepnote CLI](/docs/deepnote-cli) — install the CLI and see every command
 - [Syncing a workspace with the Deepnote CLI](/docs/deepnote-cli-sync) — mirror projects to a local
   directory and push notebook edits back
 - [Deepnote file sync](/docs/deepnote-file-sync) — the in-product feature that keeps a project synced
   with a `.deepnote` file in a Git repository
-- [Data apps](/docs/data-apps) — building interactive apps on Deepnote
+- [Data apps](/docs/data-apps) — building data apps with Deepnote Agent

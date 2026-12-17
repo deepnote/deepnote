@@ -52,11 +52,14 @@ deepnote convert notebook.ipynb
 # Schedule recurring runs in Deepnote Cloud
 deepnote schedule report.deepnote --daily --at 09:00
 
-# Publish a static website to an existing Deepnote project
+# Publish a build directory as a data app
 deepnote publish ./dist --project-id <uuid>
 
-# Stop serving it later without deleting its files
-deepnote static-site access --project-id <uuid> --sharing disabled
+# Make it editor-only again without deleting its files
+deepnote unpublish --project-id <uuid>
+
+# Serve a file already in the project as a Streamlit app
+deepnote streamlit publish apps/dashboard.py --project-id <uuid>
 ```
 
 ## Commands
@@ -273,19 +276,19 @@ Without `--python`, the CLI also picks up a `.venv` or `venv` next to (or above)
 
 #### Agent Block (`--prompt` and agent blocks)
 
-The `--prompt` flag appends an agent block to the notebook (or creates one from scratch) and runs it. The agent can read prior block outputs, execute Python code, and add new blocks to the notebook autonomously.
+`--prompt` adds an agent block and runs the notebook. Without a file, it creates a new notebook.
+The agent can read outputs, run Python, and add code and text blocks.
 
-**Requirements:**
+```bash
+OPENAI_API_KEY=sk-... deepnote run my-project.deepnote --prompt "Analyze the sales data"
+```
 
-- `OPENAI_API_KEY` environment variable must be set (works with any OpenAI-compatible API)
-- Optionally set `OPENAI_BASE_URL` for non-OpenAI providers (Ollama, LiteLLM, etc.)
-- Model selection precedence:
-  - If the agent block sets `deepnote_agent_model` to a specific model, that model is used.
-  - If `deepnote_agent_model` is `"auto"` (or omitted), `OPENAI_MODEL` is used when set.
-  - If neither a block-specific model nor `OPENAI_MODEL` is set, the runtime falls back to `gpt-5`.
-  - `OPENAI_BASE_URL` only changes the provider endpoint; it does not change the precedence above or the final `gpt-5` fallback.
+`--prompt` uses OpenAI with `OPENAI_MODEL`, or `gpt-6.1-sol` if unset. To use Claude or another
+provider, set `metadata.deepnote_agent_model` on an existing agent block, such as `claude-opus-5-5`
+with `ANTHROPIC_API_KEY`. See [agent block providers](../runtime-core/README.md#agent-block-providers)
+for all providers and custom endpoints, and [Cloud model support](../runtime-core/README.md#sharing-notebooks-with-cloud).
 
-When database integrations are configured, the agent is automatically made aware of them and can query them using `deepnote-toolkit`.
+The agent can also query configured database integrations using `deepnote-toolkit`.
 
 ### `lint <path>`
 
@@ -549,60 +552,66 @@ deepnote open my-project.deepnote -o json
 
 ### `publish <dir>`
 
-Publish a local static website to an existing Deepnote project. Matching remote files are replaced,
-then static website sharing is enabled only after every upload succeeds. By default, existing remote
-files that are absent locally and the project's API-access setting are both left unchanged.
+Publish a data app to a [data app project](https://deepnote.com/docs/data-apps). A
+**data app** is an HTML page, with its CSS, JavaScript, and assets, hosted by Deepnote and backed by the
+project's notebook; it can call the Deepnote API as its viewer. To serve a Python file already in the
+project as a Streamlit app, use [`streamlit publish`](#streamlit-publish-entrypoint).
+
+The command uploads a local build directory and publishes the app after every upload succeeds, so
+people with access to the project can open it. Other project types are refused with exit code `2`
+before anything is uploaded.
 
 ```bash
 deepnote publish ./dist --project-id <uuid>
+
+# First publish: create the data app project, then reuse the printed project ID
+deepnote publish ./dist --create "Revenue review"
 ```
+
+`--create` checks the build directory before creating the project, prints the new project's ID, and
+doesn't update a sync workspace.
 
 **Options:**
 
-| Option                           | Description                                                           | Default                     |
-| -------------------------------- | --------------------------------------------------------------------- | --------------------------- |
-| `--project-id <uuid>`            | Project to publish to (required)                                      |                             |
-| `--path <prefix>`                | Target directory at or below `_deepnote_static`                       | `_deepnote_static`          |
-| `--api-access enabled\|disabled` | Explicitly enable or disable API access for the published website     | unchanged                   |
-| `--prune`                        | Delete remote files below `--path` that are absent locally            | `false`                     |
-| `--sync-root <dir>`              | Sync workspace whose mirror to update                                 | search upwards from `<dir>` |
-| `--no-sync-root`                 | Publish without looking for or updating a sync workspace              | `false`                     |
-| `--force`                        | Publish even when Deepnote holds changes the workspace has not synced | `false`                     |
-| `--token <token>`                | Deepnote API token                                                    | `DEEPNOTE_TOKEN`            |
-| `--url <url>`                    | Deepnote API base URL                                                 | `https://api.deepnote.com`  |
+| Option                | Description                                                           | Default                                     |
+| --------------------- | --------------------------------------------------------------------- | ------------------------------------------- |
+| `--project-id <uuid>` | Data app project to publish to; required unless `--create` is used    |                                             |
+| `--create <name>`     | Create a data app project with this name and publish to it            |                                             |
+| `--folder-id <uuid>`  | Workspace folder for the project made by `--create`                   | workspace root                              |
+| `--path <prefix>`     | Target directory at or below `_deepnote_static`                       | `_deepnote_static`                          |
+| `--prune`             | Delete remote files below `--path` that are absent locally            | `false`                                     |
+| `--sync-root <dir>`   | Sync workspace whose mirror to update                                 | search upwards from the published directory |
+| `--no-sync-root`      | Publish without looking for or updating a sync workspace              | `false`                                     |
+| `--force`             | Publish even when Deepnote holds changes the workspace has not synced | `false`                                     |
+| `--token <token>`     | Deepnote API token                                                    | `DEEPNOTE_TOKEN`                            |
+| `--url <url>`         | Deepnote API base URL                                                 | `https://api.deepnote.com`                  |
 
-The command prints the canonical website URL returned by the server. Use `--api-access enabled`
-only when the website needs to load notebooks or start runs through the Deepnote API.
+A published data app calls the Deepnote API with a viewer token that can read notebook inputs and app
+data, start detached runs and poll the viewer's own runs; other endpoints answer `403`.
 
-Every published file is readable by anyone who can view the site, so the command refuses to publish
+Every published file is readable by anyone who can view the app, so the command refuses to publish
 a directory that contains a `.env` or `.env.*` file at any depth (exit code `2`, nothing uploaded).
 Publish a clean build output directory, not a project root.
 
+Files over 100 MiB cannot be uploaded; a directory containing one is refused the same way, before any
+remote file is replaced.
+
 #### Working with `deepnote sync`
 
-`_deepnote_static/` lives in the same project file store that [`deepnote sync --all-files`](#sync-dir)
-mirrors, so both commands write it. They share one baseline rather than dividing the namespace:
+When publishing from a synced workspace, the command updates its `.files/` mirror and
+`.deepnote-sync.json`. If a file to be replaced or pruned has changed remotely since its recorded
+baseline, publish stops: pull and reconcile the changes, or use `--force` to overwrite them.
+Use `--sync-root` to select a workspace or `--no-sync-root` for a CI deployment.
 
-- When the published directory sits inside a synced workspace, publish also writes the files into
-  that project's `.files/` mirror and records them in `.deepnote-sync.json` — exactly as a sync
-  download would. Afterwards the manifest, the mirror, and Deepnote agree, so sync sees the deploy
-  as already in step instead of re-downloading the whole site on its next run.
-- If files below `--path` changed in Deepnote since the workspace last recorded them (an
-  `--all-files` sync or an earlier publish), publish stops instead of destroying content the mirror
-  does not hold. Pull first, or pass `--force`.
-- `--prune` also drops the pruned files from the mirror, so a later push cannot resurrect them.
-- `--no-sync-root` skips all of this — the right choice for a CI deploy. Sync stays safe either way:
-  it checks every file against Deepnote before pushing and asks before overwriting a newer copy.
+Keep the app source and its build directory outside the project's `.files/_deepnote_static/`; when publish
+updates the workspace, a directory at, below or containing it is refused with exit code `2`.
 
-Note the two `--prune` flags point in opposite directions: `publish --prune` deletes **remote** files
-absent from the local build, while `sync --prune` deletes **local** files absent from the cloud.
+`publish --prune` deletes **remote** files absent from the build. `sync --prune` deletes **local**
+files absent from Deepnote.
 
 **Examples:**
 
 ```bash
-# Publish an app that needs a static-app viewer token
-deepnote publish ./dist --project-id <uuid> --api-access enabled
-
 # Remove files left behind by an older build
 deepnote publish ./dist --project-id <uuid> --prune
 
@@ -613,56 +622,129 @@ deepnote publish ./dist --project-id <uuid> --path _deepnote_static/v2
 deepnote publish ./dist --project-id <uuid> --no-sync-root
 ```
 
-### `static-site access`
+### `unpublish`
 
-Change access to an already-published static site without uploading or deleting files. At least one
-of `--sharing` and `--api-access` is required.
+Make a published data app editor-only again without uploading or deleting files. `deepnote publish`
+publishes it again.
 
 ```bash
-# Stop serving the site; its files remain stored
-deepnote static-site access --project-id <uuid> --sharing disabled
-
-# Serve the stored files again and allow viewer-scoped Deepnote API calls
-deepnote static-site access --project-id <uuid> --sharing enabled --api-access enabled
-
-# Revoke viewer API access without changing the current sharing setting
-deepnote static-site access --project-id <uuid> --api-access disabled
+deepnote unpublish --project-id <uuid>
 ```
 
-Disabling sharing also disables viewer API access. Re-enabling sharing later serves the same stored
-files at the canonical URL. Use `--token` or `DEEPNOTE_TOKEN` for authentication and `--url` to
-select a non-default API origin.
+Use `--token` or `DEEPNOTE_TOKEN` for authentication and `--url` to select a non-default API origin.
+
+### `streamlit publish <entrypoint>`
+
+Serve a Python file in the project's Files as a **Streamlit app**, a Python UI that runs on the
+project's hardware. The entrypoint is a project-relative path; the command registers it. With
+`--upload`, it first uploads the file from the current directory.
+
+```bash
+deepnote streamlit publish apps/dashboard.py --project-id <uuid>
+```
+
+**Options:**
+
+| Option                | Description                                           | Default                    |
+| --------------------- | ----------------------------------------------------- | -------------------------- |
+| `--project-id <uuid>` | Project to publish to (required)                      |                            |
+| `--upload`            | Upload the entrypoint first                           | `false`                    |
+| `--force`             | With `--upload`, overwrite a file changed in Deepnote | `false`                    |
+| `--no-wait`           | Exit without waiting for the app to start             | `false`                    |
+| `--token <token>`     | Deepnote API token                                    | `DEEPNOTE_TOKEN`           |
+| `--url <url>`         | Deepnote API base URL                                 | `https://api.deepnote.com` |
+
+Without `--upload`, the entrypoint and its dependencies must already be in the project's Files:
+upload them in Deepnote, or push them with `deepnote sync --all-files` alongside a notebook push.
+Sync does not push a `.py`-only edit alone.
+
+`--upload` reads `<entrypoint>` relative to the current directory (in a sync workspace, the
+project's `.files` folder) and uploads only that file; its dependencies must already be in the
+project's Files. When a sync workspace at or above that file tracks the project, the upload is
+recorded in `.deepnote-sync.json` and written to the project's `.files` folder. A file that
+workspace has synced with `--all-files` or uploaded before is not overwritten if it changed in
+Deepnote since: run the `deepnote sync` command the error prints, which overwrites the `.files`
+copy with the Deepnote copy, or pass `--force` to overwrite the Deepnote copy. Any other file is
+overwritten without a check.
+
+Creating a Streamlit app restarts the project machine and interrupts active work. The command
+prints the app URL and waits up to 10 minutes for it to start. An existing Streamlit app keeps its
+ID and URL and does not restart the machine. The command waits for existing Streamlit apps too.
+Use `--no-wait` to return after either creation or lookup without checking readiness.
+
+API calls from a hosted Streamlit app work only when the project owner has enabled Streamlit app
+API access, and only for signed-in viewers with direct access to the project.
+
+Deleting the entrypoint can remove its app registration; some apps created in the UI retain it.
+`--upload` and sync both overwrite a changed entrypoint in place, so it keeps its app. Deleting and
+re-uploading the entrypoint removes the app; publish again after that and use the new URL. See the
+[publishing guide](../../docs/deepnote-cli-publish.md) for access requirements and failure handling.
+
+**Examples:**
+
+```bash
+# Serve a file already in the project as a Streamlit app and wait for it to start
+deepnote streamlit publish apps/dashboard.py --project-id <uuid>
+
+# Upload the edited file from the current directory first, then serve it
+deepnote streamlit publish apps/dashboard.py --project-id <uuid> --upload
+
+# Publish without waiting for the app to start
+deepnote streamlit publish apps/dashboard.py --project-id <uuid> --no-wait
+```
 
 ### `schedule <path>`
 
-Create or update a recurring notebook run in Deepnote Cloud. This does not run the notebook
-immediately. If the local project is missing in Deepnote, the CLI creates it without opening a browser first.
+Create, update, list, add, or remove recurring notebook runs in Deepnote Cloud. This does not run the notebook
+immediately. If the local project is missing in Deepnote, scheduling creates it without opening a browser first.
 
 ```bash
 deepnote schedule report.deepnote --daily --at 09:00
 ```
 
-Choose exactly one frequency:
+Choose exactly one frequency, or pass `--remove` or `--list`. With `--schedule-id`, `--timezone`, `--name`,
+`--input`, or `--clear-inputs` on its own is also enough:
 
-| Option                  | Description                                     | Default                    |
-| ----------------------- | ----------------------------------------------- | -------------------------- |
-| `--hourly`              | Run every hour                                  | the creation minute        |
-| `--daily`               | Run every day                                   |                            |
-| `--weekly <day>`        | Run weekly on Monday-Sunday                     |                            |
-| `--monthly <day>`       | Run monthly on day 1-31                         |                            |
-| `--cron <expression>`   | Use a custom five-field cron expression         |                            |
-| `--at <HH:mm>`          | Time for daily/weekly/monthly; minute if hourly | the creation time          |
-| `--timezone <timezone>` | IANA timezone                                   | local system timezone      |
-| `--notebook <name>`     | Target a notebook in a multi-notebook file      | single notebook            |
-| `--token <token>`       | Deepnote API token                              | `DEEPNOTE_TOKEN` or `.env` |
-| `--url <url>`           | Deepnote API base URL                           | `https://api.deepnote.com` |
-| `--no-create`           | Fail rather than create a missing project       | `false`                    |
-| `--open`                | Open the scheduled notebook after configuration | `false`                    |
-| `-o, --output json`     | Print machine-readable JSON                     | text                       |
+| Option                  | Description                                                         | Default                    |
+| ----------------------- | ------------------------------------------------------------------- | -------------------------- |
+| `--hourly`              | Run every hour                                                      | the creation minute        |
+| `--daily`               | Run every day                                                       |                            |
+| `--weekly <day>`        | Run weekly on Monday-Sunday                                         |                            |
+| `--monthly <day>`       | Run monthly on day 1-31                                             |                            |
+| `--cron <expression>`   | Use a custom five-field cron expression                             |                            |
+| `--at <HH:mm>`          | Time for daily/weekly/monthly; minute if hourly                     | the creation time          |
+| `--timezone <timezone>` | IANA timezone                                                       | local system timezone      |
+| `--notebook <name>`     | Target a notebook in a multi-notebook file                          | single notebook            |
+| `--token <token>`       | Deepnote API token                                                  | `DEEPNOTE_TOKEN` or `.env` |
+| `--url <url>`           | Deepnote API base URL                                               | `https://api.deepnote.com` |
+| `--no-create`           | Fail rather than create a missing project                           | `false`                    |
+| `--open`                | Open the scheduled notebook after configuration                     | `false`                    |
+| `--remove`              | Remove the notebook's schedule, or the one named by `--schedule-id` | `false`                    |
+| `--list`                | List the notebook's schedules and their ids                         | `false`                    |
+| `--schedule-id <id>`    | Change or remove one schedule of a notebook that has several        |                            |
+| `--add`                 | Add another schedule to the notebook                                | `false`                    |
+| `--name <name>`         | Name of the schedule, with `--add` or `--schedule-id`               |                            |
+| `-i, --input <key=val>` | Input value, with `--add` or `--schedule-id` (can be repeated)      |                            |
+| `--clear-inputs`        | Remove the schedule's input values, with `--schedule-id`            | `false`                    |
+| `-o, --output json`     | Print machine-readable JSON                                         | text                       |
 
-Deepnote supports one scheduled notebook per project. Re-running this command updates that project
-schedule, including when a different notebook is selected. Scheduling availability depends on the
-workspace plan.
+Running the command again updates the notebook's schedule; other notebooks keep theirs. Scheduling
+availability depends on the workspace plan.
+
+`--remove` deletes the notebook's schedule. It never creates a project, works on any plan, and exits
+`0` when there is nothing to remove.
+
+The command and `--remove` exit `1` for a notebook that has more than one schedule. `--list` shows
+its schedules and their ids, `--schedule-id <id>` changes or removes one, `--add` adds another, and
+`--input` sets values for a schedule's runs. None of them creates a project.
+
+With `--schedule-id` and `--add`, `--hourly`, `--daily`, `--weekly` and `--monthly` need `--at`, and
+`--cron` takes none. With `--schedule-id`, an omitted `--timezone` keeps the schedule's own, and a
+change resumes a paused schedule and makes you its owner. `--add` exits `2` for a notebook that is
+not in Deepnote, and `0` without adding anything when a schedule with the same timing, name and
+inputs exists. `--input` values are typed by the notebook's input blocks and merged into the
+schedule's own. Added schedules don't update the notebook's outputs until you turn that on in
+Deepnote, and schedules with input values never do; clear the values first.
 
 Without `--at`, a schedule fires at the time it was created — hour and minute for daily, weekly and
 monthly, the minute alone for `--hourly`. Deepnote's scheduling UI defaults new schedules the same
@@ -683,6 +765,24 @@ deepnote schedule report.deepnote --daily --open
 
 # Machine-readable output
 deepnote schedule report.deepnote --hourly -o json
+
+# Remove one notebook's schedule
+deepnote schedule project.deepnote --notebook "Weekly review" --remove
+
+# List the notebook's schedules and their ids
+deepnote schedule report.deepnote --list
+
+# Move schedule 15 to 09:00 every day, keeping its timezone
+deepnote schedule report.deepnote --schedule-id 15 --daily --at 09:00
+
+# Remove only schedule 15
+deepnote schedule report.deepnote --schedule-id 15 --remove
+
+# Add an evening schedule with its own input value
+deepnote schedule report.deepnote --add --daily --at 18:00 --name Evening -i region=EU
+
+# Rename schedule 15 and change one of its input values
+deepnote schedule report.deepnote --schedule-id 15 --name Morning -i region=US
 ```
 
 ### `sync [dir]`
@@ -722,6 +822,11 @@ notebook; skipped files are reported as `N file(s) kept from Deepnote`. Files sy
 `updatedAt` was recorded have no baseline to compare and are still overwritten; they become
 verifiable after the next pull.
 
+Downloads are checked in the other direction. A pull does not replace a local copy that was edited
+since the last sync, or a local file that was never synced, without the same `--on-conflict` choice;
+skipped files are reported as `N local file(s) kept`, and the next sync asks again. A local copy that
+already matches the Deepnote version is recorded as synced without asking.
+
 If a push changes `project.name`, the current run finishes in the existing local directory. The next
 sync sees the new cloud name and moves the tracked directory through the normal cloud-rename path.
 Renaming the local directory itself does not rename the cloud project. The full import contract is in
@@ -745,6 +850,7 @@ the listed workspace; verify the API token and `--url` before retrying.
 | `--delete-missing-notebooks` | On push, delete cloud notebooks removed from the local project          | off          |
 | `--prune`                    | Delete local files for projects/files that no longer exist in the cloud | off          |
 | `--dry-run`                  | Show what would be synced without writing anything                      | off          |
+| `--concurrency <n>`          | How many projects to sync at once                                       | `8`          |
 | `-o, --output <fmt>`         | Output format: `json` or `llm`                                          | text         |
 
 **Examples:**
@@ -806,6 +912,8 @@ deepnote integrations pull
 
 If the local integrations file contains invalid YAML (for example, unresolved merge conflict markers), the command fails with exit code 2 and does not modify any files — fix or delete the file manually, then re-run.
 
+`integrations pull`, `integrations add`, and `integrations edit` do not write a secret to the `.env` file when the file would not read it back unchanged, for example a value with a line break that also contains the two characters `\n`, or a value that conflicts with lines already in the file. The command prints a warning naming the env var, leaves any existing `.env` entry for that env var as it was, and writes every other secret. A final warning gives the number of skipped secrets.
+
 **Examples:**
 
 ```bash
@@ -850,7 +958,30 @@ deepnote integrations edit <integration-id>
 | `--file <path>`     | Path to integrations file               | `.deepnote.env.yaml` |
 | `--env-file <path>` | Path to `.env` file for storing secrets | `.env`               |
 
-Like `integrations pull`, both commands fail with exit code 2 and leave all files untouched if the integrations file contains invalid YAML.
+### `integrations auth [id]`
+
+Authenticate a `big-query` integration configured with `authMethod: google-oauth` so `deepnote run` can execute SQL blocks against it locally — the only integration type and auth method this command supports; anything else is rejected. Without `[id]`, it picks the sole matching integration automatically, prompts with a picker when there are several, and errors when there are none. If `[id]` is not found in the local integrations file, it is resolved from the Deepnote API instead, using `--token` or `DEEPNOTE_TOKEN`.
+
+Opens a browser to Deepnote's OAuth consent screen and completes the token exchange locally; the URL is always printed too, so you can open it yourself if the browser does not open automatically on this machine. Requires a browser and a signed-in Deepnote session. On success, the refresh token is stored under `~/.deepnote/federated-auth-tokens/` — one file per integration, mode `0600` in a `0700` directory on POSIX. On Windows the file mode is not enforced; confidentiality instead relies on the `%USERPROFILE%` ACL. The stored credential is keyed by integration id only, machine-wide: authenticating once satisfies every local project that references the same id with the same `clientId`/`clientSecret`/`project`, and re-authenticating replaces it everywhere. `deepnote run` rejects the credential in a project whose values differ; bring them back in line (for example with `deepnote integrations pull`) rather than re-authenticating from that project.
+
+```bash
+deepnote integrations auth
+deepnote integrations auth <integration-id>
+```
+
+**Options:**
+
+| Option              | Description                                    | Default                    |
+| ------------------- | ---------------------------------------------- | -------------------------- |
+| `--file <path>`     | Path to integrations file                      | `.deepnote.env.yaml`       |
+| `--env-file <path>` | Path to `.env` file                            | `.env`                     |
+| `--domain <domain>` | Deepnote domain                                | `deepnote.com`             |
+| `--url <url>`       | API base URL                                   | `https://api.deepnote.com` |
+| `--token <token>`   | Bearer token (or use `DEEPNOTE_TOKEN` env var) |                            |
+
+The flow is interactive only — there is no headless or CI path; use service-account authentication for CI instead. It affects local runs only: `deepnote run --cloud` authenticates BigQuery with the workspace's own server-side credentials and never reads this token store. `deepnote run --dry-run` reports whether a credential is stored and matches the configured `clientId`/`clientSecret`/`project`, without contacting Google or writing anything. Once a run starts, the access token minted from the stored refresh token is fixed for the kernel's lifetime (about an hour). Over SSH or another remote session, the browser and the CLI's loopback listener end up on different machines, so the post-consent redirect has nowhere to land — there is no built-in port tunneling.
+
+`integrations pull`, `integrations add`, `integrations edit`, and `integrations auth` all fail with exit code 2 and leave all files untouched if the integrations file contains invalid YAML.
 
 ### `notebooks rename <notebook-id> <new-name>`
 
@@ -926,6 +1057,21 @@ deepnote install-skills
 
 **Supported agents:** Claude Code, Cursor, Windsurf, GitHub Copilot, Cline, Roo Code, Augment, Continue, Antigravity, Trae, Goose, Junie, Kilo Code, Kiro, Codex, Gemini CLI, Amp, Kimi Code CLI, OpenCode.
 
+**Agents that do not discover skills on their own** read a single instructions file instead, so the
+command also writes a pointer to the installed skill into that file. It is a managed block between
+`<!-- BEGIN DEEPNOTE SKILL -->` and `<!-- END DEEPNOTE SKILL -->`, replaced in place on the next
+install; the rest of the file is left untouched. A global pointer names the skill by absolute path,
+since the agent reads that file from any project. A file holding markers that cannot be paired — one
+left behind by a hand edit, say — is reported and left alone rather than rewritten.
+
+| Agent              | Instructions file (project)       | Instructions file (`--global`) |
+| ------------------ | --------------------------------- | ------------------------------ |
+| Codex              | `AGENTS.md`                       | `~/.codex/AGENTS.md`           |
+| Amp, Kimi Code CLI | `AGENTS.md`                       | `~/.config/AGENTS.md`          |
+| OpenCode           | `AGENTS.md`                       | `~/.config/opencode/AGENTS.md` |
+| Gemini CLI         | `GEMINI.md`                       | `~/.gemini/GEMINI.md`          |
+| GitHub Copilot     | `.github/copilot-instructions.md` | —                              |
+
 **Examples:**
 
 ```bash
@@ -970,8 +1116,8 @@ These options work with all commands:
   the local `.deepnote` file, or the current directory when only `--notebook-id` is given
 - `schedule`: next to the `.deepnote` file
 - `sync`: the sync root
-- `publish` and `static-site access`: the current directory
-- `integrations pull`: the file given by `--env-file` (default `.env`)
+- `publish`, `unpublish` and `streamlit publish`: the current directory
+- `integrations pull` and `integrations auth`: the file given by `--env-file` (default `.env`)
 
 `--token` wins over everything, and a value already set in the shell wins over `.env`.
 

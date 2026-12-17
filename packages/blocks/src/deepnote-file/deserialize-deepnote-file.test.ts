@@ -213,6 +213,27 @@ describe('deserializeDeepnoteFile', () => {
     expect(result.project.notebooks[0].blocks[0].contentHash).toBeUndefined()
   })
 
+  it.each([
+    ['a known project type', 'data_app'],
+    ['a project type this version does not know', 'future_kind'],
+  ])('keeps %s', (_, type) => {
+    parseYaml.mockReturnValue({
+      metadata: {
+        createdAt: '2025-01-01T00:00:00Z',
+      },
+      version: '1',
+      project: {
+        id: 'project-123',
+        name: 'Test Project',
+        notebooks: [],
+        type,
+      },
+    })
+
+    const result = deserializeDeepnoteFile('yaml-content')
+    expect(result.project.type).toBe(type)
+  })
+
   it('throws error if YAML parsing fails', () => {
     parseYaml.mockImplementation(() => {
       throw new Error('Failed to parse Deepnote file: invalid syntax')
@@ -265,6 +286,46 @@ describe('deserializeDeepnoteFile', () => {
     expect(() => deserializeDeepnoteFile('bad')).toThrow('Failed to parse the Deepnote file: blocks.0.type: Required.')
 
     safeParseSpy.mockRestore()
+  })
+
+  describe('block normalization', () => {
+    function deserializeSingleBlock(block: Record<string, unknown>) {
+      parseYaml.mockReturnValue({
+        metadata: { createdAt: '2025-01-01T00:00:00Z' },
+        version: '1',
+        project: {
+          id: 'project-123',
+          name: 'Test Project',
+          notebooks: [
+            {
+              id: 'notebook-1',
+              name: 'Test Notebook',
+              blocks: [{ id: 'block-1', blockGroup: 'group-1', sortingKey: '0', ...block }],
+            },
+          ],
+        },
+      })
+
+      return deserializeDeepnoteFile('yaml-content').project.notebooks[0].blocks[0]
+    }
+
+    it('fills metadata defaults when metadata is absent', () => {
+      expect(deserializeSingleBlock({ type: 'input-text' }).metadata).toHaveProperty(
+        'deepnote_variable_name',
+        'unnamed_variable'
+      )
+    })
+
+    it('fills absent content with an empty string for blocks that do not use content', () => {
+      expect(deserializeSingleBlock({ type: 'image' }).content).toBe('')
+    })
+
+    it('accepts minute-precision execution timestamps', () => {
+      expect(deserializeSingleBlock({ type: 'code', executionStartedAt: '2024-01-01T10:15Z' })).toHaveProperty(
+        'executionStartedAt',
+        '2024-01-01T10:15Z'
+      )
+    })
   })
 })
 

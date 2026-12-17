@@ -13,11 +13,12 @@ Deepnote notebooks can be used locally on your machine in several ways, each off
 
 | Method                                        | Best For                  | Execution | Editing | Difficulty |
 | --------------------------------------------- | ------------------------- | --------- | ------- | ---------- |
-| **VS Code and Cursor extensions**             | Full-featured development | ✅ Yes    | ✅ Yes  | Easy       |
-| **Deepnote Toolkit**                          | Custom implementations    | ✅ Yes    | ✅ Yes  | Advanced   |
-| **Local Singleplayer <br></br>(coming soon)** | Local AI IDE              | ✅ Yes    | ✅ Yes  | Easy       |
+| **VS Code and Cursor extensions**             | Full-featured development | ✅        | ✅      | Easy       |
+| **Deepnote CLI**                              | Scripting, CI, AI agents  | ✅        | ❌      | Easy       |
+| **Deepnote Toolkit**                          | Custom implementations    | ✅        | ✅      | Advanced   |
+| **Local Singleplayer <br></br>(coming soon)** | Local AI IDE              | ✅        | ✅      | Easy       |
 
-## 🚀 VS Code and Cursor extensions (recommended)
+## VS Code and Cursor extensions (recommended)
 
 The **Deepnote extension** is available from the **VS Code Marketplace** and the **Open VSX Registry**. It supports local notebook editing and execution in VS Code and Cursor.
 
@@ -25,13 +26,13 @@ The editor feature claims in this guide apply only to VS Code and Cursor.
 
 ### Features
 
-- ✅ **Full editing capabilities** - Edit code, markdown, and SQL blocks
-- ✅ **Execute notebooks** - Run Python code and SQL queries locally
-- ✅ **Database integrations** - Connect to PostgreSQL, BigQuery, Snowflake, and more
-- ✅ **Multiple block types** - Work with code, SQL, markdown, and specialized blocks
-- ✅ **Init notebooks** - Automatic initialization code execution
-- ✅ **Secure credentials** - Encrypted storage using VS Code's SecretStorage API
-- ✅ **Project explorer** - Browse and manage multiple notebooks
+- **Full editing capabilities** - Edit code, markdown, and SQL blocks
+- **Execute notebooks** - Run Python code and SQL queries locally
+- **Database integrations** - Connect to PostgreSQL, BigQuery, Snowflake, and more
+- **Multiple block types** - Work with code, SQL, markdown, and specialized blocks
+- **Init notebooks** - Automatic initialization code execution
+- **Secure credentials** - Encrypted storage using VS Code's SecretStorage API
+- **Project explorer** - Browse and manage multiple notebooks
 
 ### Installation
 
@@ -41,14 +42,14 @@ Choose your editor and install the extension:
 
 - **[Install from VS Code Marketplace →](https://marketplace.visualstudio.com/items?itemName=Deepnote.vscode-deepnote)**
 - Or use Quick Open: `Cmd+P` / `Ctrl+P` → `ext install Deepnote.vscode-deepnote`
-- Requires VS Code 1.103.0 or higher
+- Requires VS Code 1.95.0 or higher
 
 #### Cursor
 
 - **[Install from Open VSX Registry →](https://open-vsx.org/extension/Deepnote/vscode-deepnote)**
 - Or search for "Deepnote" in Cursor's extension marketplace
 
-**Additional requirement**: Python 3.10 or higher
+**Additional requirement**: Python 3.11 to 3.14
 
 ### Getting started
 
@@ -83,19 +84,41 @@ Results are displayed as interactive tables that you can explore and export.
 
 Open the Command Palette and type `Deepnote` to see all available commands:
 
-- `Deepnote: Refresh explorer` - Refresh the project explorer
-- `Deepnote: Open notebook` - Open a specific notebook
-- `Deepnote: Open file` - Open the raw .deepnote file
-- `Deepnote: Reveal in explorer` - Show active notebook in explorer
-- `Deepnote: Manage integrations` - Configure database connections
-- `Deepnote: New project` - Create a new Deepnote project
-- `Deepnote: Import notebook` - Import existing notebooks
+- `Deepnote: New Project` / `Deepnote: New Notebook` - Create a project or a notebook
+- `Deepnote: Import Notebook` - Import `.deepnote` files and Jupyter `.ipynb` notebooks
+- `Deepnote: Select Interpreter for Notebook` - Choose the Python interpreter a notebook runs on
+- `Deepnote: Manage Integrations` - Configure database connections
+- `Deepnote: Add SQL Block`, `Add Chart Block`, `Add Agent Block`, `Add Input Block` and more - Add a block to the notebook
+- `Deepnote: Open in Deepnote` - Upload the notebook to Deepnote Cloud and open it there
+- `Deepnote: Enable Snapshots` / `Disable Snapshots` - Choose whether outputs go to separate snapshot files
+- `Deepnote: Reveal in Explorer` - Show the active notebook in the Deepnote explorer
 
 ### Learn more
 
 - [GitHub repository](https://github.com/deepnote/vscode-deepnote)
 - [Architecture documentation](https://github.com/deepnote/vscode-deepnote/blob/main/specs/architecture.md)
 - [Contributing guide](https://github.com/deepnote/vscode-deepnote/blob/main/CONTRIBUTING.md)
+
+## Deepnote CLI
+
+The **Deepnote CLI** runs, inspects, converts and validates `.deepnote` files from the terminal, mirrors a whole workspace to a local directory, and publishes apps and Streamlit apps to a project. It is the right tool when you want notebooks in scripts, cron jobs, CI or AI agent workflows rather than in an editor.
+
+It also pairs well with terminal AI agents such as Claude Code or Codex CLI. Run `deepnote install-skills` to give the agent the `.deepnote` format and CLI reference; the agent then edits `.deepnote` files directly and uses `deepnote lint`, `deepnote run` and `-o llm` output to check its work. Agents that look up skills by themselves, such as Claude Code and Cursor, pick the skill up from their skills directory. For agents that read one instructions file instead, such as Codex, Gemini CLI and GitHub Copilot, the command also writes a pointer to the skill into that file (`AGENTS.md`, `GEMINI.md` or `.github/copilot-instructions.md`), so keep that file where the agent reads it.
+
+```bash
+npm install -g @deepnote/cli
+
+# Run a notebook locally
+deepnote run my-project.deepnote
+
+# Convert a Jupyter notebook to the Deepnote format
+deepnote convert notebook.ipynb
+
+# Mirror your workspace to ./workspace
+deepnote sync ./workspace
+```
+
+The CLI does not edit notebooks; pair it with the VS Code extension or the Deepnote editor for that. See the [Deepnote CLI](/docs/deepnote-cli) page for installation, authentication and the full command list.
 
 ## Deepnote Toolkit (advanced)
 
@@ -117,28 +140,27 @@ The toolkit is the core Python package that powers Deepnote's execution environm
 
 Consider using the Deepnote Toolkit if you:
 
-- ✅ Want to build custom notebook execution environments
-- ✅ Need to integrate Deepnote notebooks into existing Python applications
-- ✅ Are developing extensions or tools for Deepnote
-- ✅ Want full control over the execution environment
-- ✅ Need to customize the notebook runtime behavior
+- Want to build custom notebook execution environments
+- Need to integrate Deepnote notebooks into existing Python applications
+- Are developing extensions or tools for Deepnote
+- Want full control over the execution environment
+- Need to customize the notebook runtime behavior
 
 ### Installation
 
 **Requirements:**
 
-- Python 3.10+
-- Poetry (for dependency management)
+- Python 3.11 to 3.14
 - Java 11 (for PySpark features)
 
 **Install the toolkit:**
 
 ```bash
 # Install with pip
-pip install deepnote-toolkit
+pip install "deepnote-toolkit[server]"
 
 # Or with Poetry
-poetry add deepnote-toolkit
+poetry add "deepnote-toolkit[server]"
 ```
 
 ### CLI quick start
@@ -161,23 +183,6 @@ deepnote-toolkit config set server.jupyter_port 9000
 
 **Security Warning**: The CLI will warn if Jupyter runs without authentication. This is intended for local development only. Set `DEEPNOTE_JUPYTER_TOKEN` for shared environments.
 
-### Using in Python Code
-
-```python
-from deepnote_toolkit import DeepnoteKernel
-from deepnote_toolkit.sql import execute_sql
-
-# Execute SQL queries
-result = execute_sql(
-    query="SELECT * FROM users LIMIT 10",
-    connection_string="postgresql://localhost/mydb"
-)
-
-# Use Deepnote components
-from deepnote_toolkit.components import DataTable
-DataTable(result)
-```
-
 ### Development setup
 
 For developers who want to contribute or customize the toolkit, see the [Contributing Guide](https://github.com/deepnote/deepnote-toolkit/blob/main/CONTRIBUTING.md) for detailed setup instructions including Docker development.
@@ -196,9 +201,9 @@ The toolkit provides access to advanced Deepnote features:
 
 - [GitHub Repository](https://github.com/deepnote/deepnote-toolkit)
 - [API Documentation](https://github.com/deepnote/deepnote-toolkit/tree/main/docs)
-- [Contributing Guide](https://github.com/deepnote/deepnote-toolkit/blob/main/README.md#development-workflow)
+- [Contributing Guide](https://github.com/deepnote/deepnote-toolkit/blob/main/CONTRIBUTING.md)
 
-## 🔮 Local singleplayer (coming soon)
+## Local singleplayer (coming soon)
 
 We're working on a **Local Singleplayer** experience that will provide a complete, standalone Deepnote environment running entirely on your local machine.
 
@@ -206,26 +211,26 @@ We're working on a **Local Singleplayer** experience that will provide a complet
 
 Want to be notified when Local Singleplayer launches?
 
-- ⭐ Star the [Deepnote GitHub repository](https://github.com/deepnote/deepnote)
-- 📧 Sign up for updates at [deepnote.com](https://deepnote.com)
-- 💬 Join the discussion in [GitHub Discussions](https://github.com/deepnote/deepnote/discussions)
+- Star the [Deepnote GitHub repository](https://github.com/deepnote/deepnote)
+- Sign up for updates at [deepnote.com](https://deepnote.com)
+- Join the discussion in [GitHub Discussions](https://github.com/deepnote/deepnote/discussions)
 
-## Comparison Matrix
+## Comparison matrix
 
 ### Feature Comparison
 
-| Feature                     | VS Code and Cursor extensions | Deepnote Toolkit | Local Singleplayer\* |
-| --------------------------- | ----------------------------- | ---------------- | -------------------- |
-| **View notebooks**          | ✅                            | ✅               | ✅                   |
-| **Edit notebooks**          | ✅                            | ✅               | ✅                   |
-| **Execute code**            | ✅                            | ✅               | ✅                   |
-| **SQL blocks**              | ✅                            | ✅               | ✅                   |
-| **Database integrations**   | ✅                            | ✅               | ✅                   |
-| **Real-time collaboration** | ❌                            | ❌               | ❌                   |
-| **Deepnote UI**             | ❌                            | ❌               | ✅                   |
-| **Offline mode**            | ✅                            | ✅               | ✅                   |
-| **Custom integrations**     | ⚠️ Limited                    | ✅               | ✅                   |
-| **AI features**             | ❌                            | ❌               | ✅                   |
+| Feature                     | VS Code and Cursor extensions                         | Deepnote CLI                                                                            | Deepnote Toolkit | Local Singleplayer\* |
+| --------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------- | -------------------- |
+| **View notebooks**          | ✅                                                    | ✅                                                                                      | ✅               | ✅                   |
+| **Edit notebooks**          | ✅                                                    | ❌                                                                                      | ✅               | ✅                   |
+| **Execute code**            | ✅                                                    | ✅                                                                                      | ✅               | ✅                   |
+| **SQL blocks**              | ✅                                                    | ✅                                                                                      | ✅               | ✅                   |
+| **Database integrations**   | ✅                                                    | ✅                                                                                      | ✅               | ✅                   |
+| **Real-time collaboration** | ❌                                                    | ❌                                                                                      | ❌               | ❌                   |
+| **Deepnote UI**             | ❌                                                    | ❌                                                                                      | ❌               | ✅                   |
+| **Offline mode**            | ✅                                                    | ✅                                                                                      | ✅               | ✅                   |
+| **Custom integrations**     | ⚠️ Limited                                            | ⚠️ Limited                                                                              | ✅               | ✅                   |
+| **AI features**             | ⚠️ Agent blocks (OpenAI; other providers coming soon) | ⚠️ Agent blocks (OpenAI, Anthropic, or an OpenAI-compatible endpoint with tool calling) | ❌               | ✅                   |
 
 \*Coming soon
 
@@ -242,6 +247,7 @@ If you encounter issues with any local setup option:
 
 - [Deepnote community](https://github.com/deepnote/deepnote/discussions)
 - [Deepnote Documentation](https://deepnote.com/docs)
+- [Deepnote CLI](/docs/deepnote-cli)
 - [VS Code Extension Issues](https://github.com/deepnote/vscode-deepnote/issues)
 - [Deepnote Toolkit Issues](https://github.com/deepnote/deepnote-toolkit/issues)
 

@@ -1,5 +1,7 @@
+import { convertToEnvironmentVariableName } from '@deepnote/blocks'
 import type { DatabaseIntegrationConfig, SqlIntegrationConfig } from './database-integration-config'
 import type { DatabaseIntegrationMetadataByType } from './database-integration-metadata-schemas'
+import { isFederatedAuthSecretField } from './secret-field-paths'
 import { getSnowflakeSqlAlchemyInput } from './snowflake-integration-env-vars'
 import type { SqlAlchemyInput } from './sql-alchemy-types'
 import {
@@ -34,7 +36,7 @@ export function getEnvironmentVariablesForIntegrations(
     const envVarsForThisIntegration: Array<EnvVar> = Object.entries(integration.metadata)
       .filter(([key]) => {
         // Filter out caCertificateText - we only provide the path, not the cert text
-        return key !== 'caCertificateText'
+        return key !== 'caCertificateText' && !isFederatedAuthSecretField(integration.type, integration.metadata, key)
       })
       .map(([key, rawValue]) => {
         const name = `${namePrefix}_${key.toUpperCase()}`
@@ -628,6 +630,22 @@ const getBigQuerySqlAlchemyInput = (
   }
 }
 
+/**
+ * @returns sql alchemy input for a BigQuery integration authenticated via Google OAuth, given an
+ * access token minted by the caller. `user_supplied_client=true` tells the runtime to build its
+ * BigQuery client from `access_token` / `project` instead of a service account.
+ */
+export function getBigQueryOAuthSqlAlchemyInput(
+  metadata: Extract<DatabaseIntegrationMetadataByType['big-query'], { authMethod: 'google-oauth' }>,
+  accessToken: string
+): SqlAlchemyInput {
+  return {
+    url: 'bigquery://?user_supplied_client=true',
+    params: { access_token: accessToken, project: metadata.project },
+    param_style: 'pyformat',
+  }
+}
+
 export class SpannerServiceAccountParseError extends Error {
   cause: Error
   constructor(message: string, params: { cause: Error }) {
@@ -731,15 +749,6 @@ function getCACertificatePath({
   caCertificateName: string
 }) {
   return `${projectRoot}/.deepnote/${integrationId}/${caCertificateName}`
-}
-
-function convertToEnvironmentVariableName(str: string) {
-  // Environment variable names used by the utilities in the Shell and Utilities volume of IEEE Std 1003.1-2001
-  // consist solely of uppercase letters, digits, and the '_' (underscore) from the characters defined in
-  // Portable Character Set and do not begin with a digit.
-  const notFirstDigit = /^\d/.test(str) ? `_${str}` : str
-  const upperCased = notFirstDigit.toUpperCase()
-  return upperCased.replace(/[^\w]/g, '_')
 }
 
 export function getSqlEnvVarName(integrationId: string): string {

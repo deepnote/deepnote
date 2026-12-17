@@ -16,9 +16,9 @@ import {
 import chalk from 'chalk'
 import type { Command } from 'commander'
 import dotenv from 'dotenv'
-import { type Document, isSeq } from 'yaml'
+import { type Document, isMap, isSeq, type YAMLMap } from 'yaml'
 import { ExitCode } from '../exit-codes'
-import { debug, log, output } from '../output'
+import { debug, log, output, warn } from '../output'
 import { MissingTokenError, resolveToken } from '../utils/auth'
 import { updateDotEnv } from '../utils/dotenv'
 import { isErrnoENOENT } from '../utils/file-resolver'
@@ -80,6 +80,29 @@ export async function readIntegrationsDocument(filePath: string): Promise<Docume
     }
     throw error
   }
+}
+
+/**
+ * Find the YAML map node for an integration by its ID in the document's integrations sequence.
+ * Matches case-insensitively.
+ */
+export function findIntegrationMapById(doc: Document, targetId: string): YAMLMap | null {
+  const integrations = doc.get('integrations')
+  if (!isSeq(integrations)) {
+    return null
+  }
+
+  const wanted = targetId.toLowerCase()
+  for (const item of integrations.items) {
+    if (!isMap(item)) {
+      continue
+    }
+    const id = item.get('id')
+    if (typeof id === 'string' && id.toLowerCase() === wanted) {
+      return item
+    }
+  }
+  return null
 }
 
 /**
@@ -153,9 +176,10 @@ async function pullIntegrations(options: IntegrationsPullOptions): Promise<void>
   }
 
   // Write secrets to .env file
-  if (secretCount > 0) {
-    await updateDotEnv(envFilePath, secrets)
-    log(chalk.dim(`Updated ${envFilePath} with ${secretCount} secret(s)`))
+  const skippedSecrets = secretCount > 0 ? await updateDotEnv(envFilePath, secrets) : []
+  const writtenSecretCount = secretCount - skippedSecrets.length
+  if (writtenSecretCount > 0) {
+    log(chalk.dim(`Updated ${envFilePath} with ${writtenSecretCount} secret(s)`))
   }
 
   // Write YAML file (with comments and formatting preserved)
@@ -176,8 +200,11 @@ async function pullIntegrations(options: IntegrationsPullOptions): Promise<void>
   if (preservedCount > 0) {
     output(chalk.dim(`  Preserved ${preservedCount} local-only integration(s)`))
   }
-  if (secretCount > 0) {
-    output(chalk.dim(`  Stored ${secretCount} secret(s) in ${envFilePath}`))
+  if (writtenSecretCount > 0) {
+    output(chalk.dim(`  Stored ${writtenSecretCount} secret(s) in ${envFilePath}`))
+  }
+  if (skippedSecrets.length > 0) {
+    warn(`Skipped ${skippedSecrets.length} of ${secretCount} secret(s) for ${envFilePath}. See the warnings above.`)
   }
 }
 

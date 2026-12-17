@@ -28,6 +28,7 @@ streamlit
 pyspark
 Supabase
 supabase
+pooler
 Trino
 nbdime
 Fastai
@@ -89,6 +90,7 @@ SECURITYADMIN
 pkcs
 topk
 pubout
+nocrypt
 auslh
 SCIM
 authorisation
@@ -313,6 +315,9 @@ foodpanda
 Shippit
 Webflow
 
+# Fictional company in examples/lindquett-software
+Lindquett
+
 # Notebook formats & libraries (docs refresh)
 Polars
 polars
@@ -321,3 +326,14 @@ quarto
 reticulate
 dedent
 dedenting
+urlencode
+vCpus
+elif
+difftool
+textconv
+Tsvg
+gsub
+nullglob
+Metabase
+EMEA
+Dagster

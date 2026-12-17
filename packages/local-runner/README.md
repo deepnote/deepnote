@@ -104,8 +104,8 @@ const result = await scheduleInCloud(
 
 This creates or updates the recurring schedule in Deepnote Cloud without running the notebook
 immediately. If the project is missing, it is created first; pass `createIfMissing: false` to require
-an existing cloud notebook. Deepnote has one schedule per project, so scheduling another notebook
-from the same project re-points that schedule.
+an existing cloud notebook. Each notebook has its own schedule; other notebooks' schedules are not
+affected.
 
 One file shape cannot be created this way: a project that declares an `initNotebookId`. The public
 API can neither set nor read a project's init designation, so a created notebook would run without
@@ -122,6 +122,63 @@ its setup — at whatever hour the cron names, which is the least visible place 
 
 Import such a project into Deepnote once, which keeps the designation, then run or schedule it —
 that path creates nothing and so never refuses.
+
+### Remove a Deepnote Cloud schedule
+
+```ts
+import { unscheduleInCloud } from "@deepnote/local-runner";
+
+const result = await unscheduleInCloud("examples/6_with_inputs.deepnote", {
+  token: process.env.DEEPNOTE_TOKEN,
+});
+// result.removed / result.notebookId
+```
+
+It finds the notebook like `scheduleInCloud`, but never creates anything and won't guess between
+same-named projects. `removed` is `false` when there was no schedule, and `notebookId` is `null`
+when the notebook is not in Deepnote.
+
+### List, add, change, or remove a notebook's schedules
+
+`scheduleInCloud` and `unscheduleInCloud` throw `MultipleSchedulesError`, with its `scheduleCount`,
+for a notebook that has more than one schedule. Pick a schedule by its id instead:
+
+```ts
+import {
+  addScheduleInCloud,
+  listSchedulesInCloud,
+  removeScheduleInCloud,
+  updateScheduleInCloud,
+} from "@deepnote/local-runner";
+
+const options = { token: process.env.DEEPNOTE_TOKEN };
+const { schedules } = await listSchedulesInCloud("report.deepnote", options);
+// schedules[0].id / .cron / .timezone / .nextRunAt / .isPaused / .pauseReason / .name / .inputs
+
+const { id } = schedules[0];
+await updateScheduleInCloud("report.deepnote", id, { name: "Daily" }, options);
+// { changed, previous, schedule }
+
+await removeScheduleInCloud("report.deepnote", id, options);
+// { notebookId, removed }
+
+await addScheduleInCloud(
+  "report.deepnote",
+  { cron: "0 18 * * *", name: "Evening", inputs: { region: "EU" } },
+  options,
+);
+// { added, schedule }
+```
+
+These take the same options as `unscheduleInCloud`, find the notebook the same way, and never create
+a project; `listSchedulesInCloud` and `addScheduleInCloud` return `notebookId: null` for a notebook
+that is not in Deepnote. For an id that is not one of the notebook's schedules, `updateScheduleInCloud`
+throws `ScheduleNotFoundError` and `removeScheduleInCloud` returns `removed: false`.
+`updateScheduleInCloud` sends nothing when nothing would change (`changed: false`) and merges `inputs`
+into the schedule's own (`inputs: null` removes them); a real change resumes a paused schedule and
+makes the token's owner its owner. `addScheduleInCloud` returns an existing schedule with the same
+timing, name, and inputs instead of adding one. Input values are typed by the file's input blocks, as
+with `runInCloud`.
 
 ### Serve it to a static page
 

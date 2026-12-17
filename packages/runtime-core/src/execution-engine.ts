@@ -1,12 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import type {
-  DeepnoteBlock,
-  DeepnoteFile,
-  ExecutableBlock,
-  InputBlock,
-  InputBlockValueOverride,
-} from '@deepnote/blocks'
+import type { DeepnoteBlock, DeepnoteFile, InputBlock, InputBlockValueOverride } from '@deepnote/blocks'
 import {
   createPythonCode,
   decodeUtf8NoBom,
@@ -18,6 +12,7 @@ import {
   isAgentBlock,
   isExecutableBlock,
   isInputBlock,
+  sortBlocksBySortingKey,
 } from '@deepnote/blocks'
 import type { IOutput } from '@jupyterlab/nbformat'
 import {
@@ -37,28 +32,6 @@ import {
 } from './runtime-errors'
 import { type ServerInfo, startServer, stopServer } from './server-starter'
 import type { BlockExecutionResult, ExecutionSummary, RuntimeConfig } from './types'
-
-// Re-export for backwards compatibility - these are now defined in @deepnote/blocks
-export const executableBlockTypes: ExecutableBlock['type'][] = [
-  'agent',
-  'code',
-  'sql',
-  'notebook-function',
-  'visualization',
-  'pivot-table',
-  'button',
-  'big-number',
-  'input-text',
-  'input-textarea',
-  'input-checkbox',
-  'input-select',
-  'input-slider',
-  'input-date',
-  'input-date-range',
-  'input-file',
-]
-
-export const executableBlockTypeSet: ReadonlySet<string> = new Set(executableBlockTypes)
 
 function createErrorOutput(error: Error): IOutput {
   return {
@@ -149,6 +122,13 @@ export class ExecutionEngine {
   }
 
   /**
+   * Jupyter token of the server (available after start() is called).
+   */
+  get serverToken(): string | null {
+    return this.server?.token ?? null
+  }
+
+  /**
    * Pid of the deepnote-toolkit server process (available after start() is called).
    */
   get serverPid(): number | null {
@@ -175,7 +155,10 @@ export class ExecutionEngine {
 
     try {
       this.kernel = new KernelClient()
-      await this.kernel.connect(server.url, { startupTimeoutMs: this.config.kernelStartupTimeoutMs })
+      await this.kernel.connect(server.url, {
+        startupTimeoutMs: this.config.kernelStartupTimeoutMs,
+        token: server.token,
+      })
     } catch (error) {
       await this.stop()
       throw error
@@ -290,7 +273,7 @@ export class ExecutionEngine {
       notebookIndex: number
     }> = []
     for (const notebook of notebooks) {
-      const sortedBlocks = this.sortBlocks(notebook.blocks)
+      const sortedBlocks = sortBlocksBySortingKey(notebook.blocks)
       for (const block of sortedBlocks) {
         if (isExecutableBlock(block)) {
           if (blockIdFilter && !blockIdFilter.has(block.id)) {
@@ -336,14 +319,6 @@ export class ExecutionEngine {
           const agentBlockIndex = notebook?.blocks.findIndex(b => b.id === block.id) ?? -1
           if (!notebook || agentBlockIndex < 0) {
             throw new Error(`Agent block "${block.id}" not found in notebook`)
-          }
-
-          const apiKey = process.env.OPENAI_API_KEY
-          if (!apiKey) {
-            throw new Error(
-              'OPENAI_API_KEY environment variable is required for agent blocks.\n' +
-                'Set it to your OpenAI API key, or set OPENAI_BASE_URL for compatible providers.'
-            )
           }
 
           const notebookContext = serializeNotebookContext(file, notebookIndex, collectedOutputs)
@@ -437,7 +412,6 @@ export class ExecutionEngine {
           }
 
           const agentContext: AgentBlockContext = {
-            openAiToken: apiKey,
             mcpServers: projectMcpServers,
             notebookContext,
             addAndExecuteCodeBlock,
@@ -558,13 +532,6 @@ export class ExecutionEngine {
   }
 
   /**
-   * Sort blocks by their sortingKey.
-   */
-  private sortBlocks(blocks: DeepnoteBlock[]): DeepnoteBlock[] {
-    return [...blocks].sort((a, b) => a.sortingKey.localeCompare(b.sortingKey))
-  }
-
-  /**
    * Ensure a requested block exists in the selected notebooks and is executable.
    */
   private assertExecutableBlockExists(blockId: string, notebooks: DeepnoteFile['project']['notebooks']): void {
@@ -650,7 +617,7 @@ export class ExecutionEngine {
     const inputBlocks: InputBlock[] = []
 
     for (const notebook of notebooks) {
-      for (const block of this.sortBlocks(notebook.blocks)) {
+      for (const block of sortBlocksBySortingKey(notebook.blocks)) {
         if (isInputBlock(block) && block.metadata.deepnote_variable_name === inputName) {
           inputBlocks.push(block)
         }

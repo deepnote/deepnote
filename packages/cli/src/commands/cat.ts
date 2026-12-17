@@ -205,7 +205,7 @@ async function printBlock(block: DeepnoteBlock, options: CatOptions): Promise<vo
 
   // Show content unless --tree mode
   if (!options.tree) {
-    let content = getBlockContent(block)
+    let content = getDisplayContent(block)
     if (content) {
       output('')
       if (block.type === 'markdown' || block.type.startsWith('text-cell-')) {
@@ -247,17 +247,24 @@ function filterBlocks(blocks: DeepnoteBlock[], options: CatOptions): DeepnoteBlo
 }
 
 /**
+ * Get the content to show for a block in text output.
+ */
+function getDisplayContent(block: DeepnoteBlock): string | undefined {
+  switch (block.type) {
+    case 'separator':
+      return '---'
+    default:
+      return getBlockContent(block)
+  }
+}
+
+/**
  * Get the content of a block.
  */
 function getBlockContent(block: DeepnoteBlock): string | undefined {
   // Blocks with direct content
   if ('content' in block && typeof block.content === 'string') {
     return block.content
-  }
-
-  // Separator blocks show a horizontal line
-  if (block.type === 'separator') {
-    return '---'
   }
 
   return undefined

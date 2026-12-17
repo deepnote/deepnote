@@ -1,126 +1,122 @@
-# Deepnote apps
+# Build and publish data apps and Streamlit apps
 
-Deepnote has several distinct app models. They differ in what the app is made of, where it runs, who
-hosts it, and what credentials it gets. Choosing the wrong one usually shows up late — as a file an
-agent cannot create, hardware that is not there, or an API call that silently does nothing once the
-app is published.
+Use **data app** for an HTML, CSS, and JavaScript page hosted by a data app project, and **Streamlit
+app** for a Python UI. A data app can be interactive and run notebooks through the Deepnote API. Follow the matching
+workflow to prepare files, publish, and verify the result as its intended viewer.
 
-Read this before choosing, building, previewing, publishing, or explaining a Deepnote app.
+## Choose a workflow
 
-## Decision table
+Keep the user's chosen framework and hosting target. If neither is specified, choose by the work
+needed:
 
-| Need                                                 | Model                                 | Hosting                     | Viewer-scoped API access               | Project hardware    | Can an agent create the files?          |
-| ---------------------------------------------------- | ------------------------------------- | --------------------------- | -------------------------------------- | ------------------- | --------------------------------------- |
-| Present notebook blocks with inputs and outputs      | Data app (notebook app)               | Deepnote                    | Not applicable (app runs the notebook) | Yes                 | No — created in the Deepnote UI         |
-| Python UI framework, custom widgets                  | Streamlit app                         | Deepnote (project hardware) | Not applicable (server-side Python)    | Yes                 | Yes — it is a `.py` file in the project |
-| Custom HTML/JS, no Deepnote calls                    | Published static site                 | Deepnote (browser only)     | No                                     | No                  | Yes — plain files + `deepnote publish`  |
-| Custom HTML/JS that starts and reads notebook runs   | Published browser app with API access | Deepnote (browser only)     | Yes, viewer-scoped, run loop only      | Yes, for the run    | Yes — same, plus `--api-access enabled` |
-| Custom UI plus local Python, scheduling, run history | Local Node app (`serveStatic`)        | Local machine               | No — it uses the operator's own token  | Only for cloud runs | Yes — static dir + a `serve.mjs`        |
+| Need                                                                | Choose        | Prepare                                                         |
+| ------------------------------------------------------------------- | ------------- | --------------------------------------------------------------- |
+| Build a custom HTML/JS interface hosted by Deepnote                 | Data app      | A data app project and a browser build directory                |
+| Run a Python UI with custom widgets                                 | Streamlit app | A `.py` entrypoint and its dependencies in the project's Files  |
+| Use local Python, scheduling, or run history through a local server | Local server  | A browser build, a `.deepnote` file, and a `serveStatic` server |
 
-## 1. Data apps (notebook apps)
+Data apps run in the browser; their notebook runs use project hardware. Streamlit apps run on
+project hardware. A local server runs on the operator's machine and can send notebook runs
+to Deepnote.
 
-Built from notebook blocks through Deepnote's app UI: choose which blocks appear, whether a block
-shows code, output, or both, then set app permissions independently of the project's. Viewers change
-input blocks and re-run; runs are stateless per viewer and execute on the project's hardware.
+Data app viewers must sign in and have project access; data apps have no public or link-only sharing.
+Streamlit apps follow the project's sharing settings, but only signed-in viewers with project access can
+use their viewer API access. Apps published from notebook blocks are deprecated; do not build new ones.
 
-This is the right model when the deliverable is the notebook itself. It is not deprecated, and it is
-not a fallback for the other models — use the product terms "data app" or "notebook app".
+## Prepare a Streamlit app
 
-An agent cannot create one from files: app creation and its settings live in the Deepnote product.
-An agent's contribution is the notebook — blocks, inputs, layout-friendly ordering. See
-`docs/data-apps.md` for the product behavior.
+1. Write the `.py` entrypoint and install its dependencies so they survive a machine restart: list
+   them in the project's `requirements.txt`, which the Init notebook installs on every start. An
+   ad-hoc `!pip install` is gone after the restart that creating the app triggers. A customized Init
+   notebook can drop that install, so check it still runs before publishing. Adding a package for an
+   app that already exists installs nothing by itself, because re-publishing does not restart the
+   machine; the app picks it up when the project's shared machine restarts and Init runs again. A
+   hosted Streamlit app stays on that shared machine, so in a privately-run project an install from
+   the editor, a terminal or `POST /v2/projects/{projectId}/machine/restart` hits the caller's own
+   machine and never reaches the app; the shared machine is the one `PATCH …/machine` with
+   `"restart": true` acts on (see [machines](https://deepnote.com/docs/deepnote-api-machines)). The
+   app inherits the project's integrations and sharing settings and sleeps when its hardware is
+   inactive.
+2. If the app runs a notebook, deploy that notebook before publishing. Keep the local `.deepnote`
+   file's block IDs aligned with the deployed notebook; preview with
+   `deepnote run <file> --cloud --push --dry-run`, then apply the intended changes with
+   `deepnote run <file> --cloud --push --yes`.
+3. Put the local dependencies in the project's Files: upload them in Deepnote, or push them with
+   `deepnote sync --all-files` alongside a notebook push. Sync does not push a `.py`-only edit
+   alone. Upload the entrypoint in Deepnote, or with `--upload` in the next step.
+4. Follow [Publish a Streamlit app](cli-publish.md#publish-a-streamlit-app), then open the returned
+   URL and test the app as its intended viewer.
 
-## 2. Streamlit apps
+Creating a Streamlit app restarts the project machine and interrupts active work. `--upload` and
+sync both overwrite a changed entrypoint in place, so it keeps its app and URL. Deleting and
+re-uploading an entrypoint can remove its app registration instead; publish again after that and use
+the new URL. Some Streamlit apps created in the UI retain their registration.
 
-A `.py` entrypoint in the project, served on the **project's hardware**. Deepnote detects a Streamlit
-file and deploys it; the app inherits the project's environment, integrations, and sharing settings,
-and sleeps when the hardware is inactive.
+For ordinary Python integration access, use the project's integrations. Federated-auth integrations
+require each viewer to authenticate; see [Streamlit apps](https://deepnote.com/docs/streamlit).
 
-An agent working on local files can write and edit that `.py` file like any other source file. What
-it cannot do is create the file remotely: hosted MCP can activate an existing entrypoint in a
-project, but it cannot upload or author the `.py` file itself. Do not plan a workflow that assumes an
-agent can stand up a complete Streamlit app in a hosted project from scratch.
+For public API calls as the viewer, the project owner must enable Streamlit app API access, and
+the viewer must be signed in with direct project access. This token can access notebooks and stored
+DataFrames only in the hosting project. Handle missing viewer credentials with a sign-in/access
+hint or saved results instead of offering a run that will fail.
+Do not substitute the publisher's personal token.
 
-Streamlit apps run server-side Python, so they use ordinary integration access, not a viewer token.
-Federated-auth integrations are the exception — each viewer authenticates individually
-(`docs/streamlit.md`).
+## Prepare a data app
 
-## 3. Published static sites
+1. Use a data app project. Publishing refuses any other project type, and a `.deepnote` file cannot
+   create one. Create it on the first publish with `deepnote publish <dir> --create <name>`, or have
+   the user create it in Deepnote with **Create new → New data app**.
+2. Build the HTML, CSS, JavaScript, and assets into a dedicated output directory such as `dist`.
+   Exclude credentials and files that viewers should not receive.
+3. Use browser-compatible code. A published app has no local `serveStatic` routes or Python
+   server. If it runs notebooks, implement the viewer API flow below.
+4. Follow [Publish a data app](cli-publish.md#publish-a-data-app).
+5. Open the returned URL as a viewer with project access. Check assets, navigation, and any notebook
+   runs in that hosted page.
 
-Browser files — HTML, JS, CSS, assets — stored below `_deepnote_static/**` in the project's file
-store and served by Deepnote. There is no server: whatever the browser can do, the app can do.
+Use the URL returned by Deepnote. `/` serves `index.html`; a path ending in `/` serves that
+directory's `index.html`. Other paths serve exact filenames, so link to `about.html`, not `/about`.
 
-```bash
-deepnote publish ./dist --project-id <uuid>
-```
+### Add viewer API access
 
-`deepnote publish` deploys into `_deepnote_static/**`: it replaces matching files, optionally prunes
-stale ones, enables website sharing, and prints the canonical URL. Use that returned URL — never
-assemble a static-site URL by hand.
+A published data app always has viewer API access. When it needs notebook inputs or runs, use the token handshake in
+[cloud app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/cloud-app): request a token from the Deepnote shell over `postMessage`, pin
+the shell origin when sending and receiving messages, and send API requests to the returned API
+origin. Keep personal development tokens out of the published build.
 
-The site serves like a regular web server: the site URL's root serves `index.html`, a path ending in
-`/` serves that directory's `index.html`, and every other file is served at its own path
-(`about.html` → `<site URL>/about.html`; `/about` is not rewritten to it).
+An app's viewer token can access notebooks and stored DataFrames in the hosting project, even when
+it is private, and in other projects in the same workspace where the viewer has direct access,
+unless they are private (workspace members have No access). Another private project is refused
+even when the viewer owns it or was invited to it. Starting runs in other projects also requires
+execute permission. The token cannot list notebooks. Use the handshake reply's
+`notebookId` for the app's own notebook and supply other notebooks' IDs explicitly. Design the UI
+around its supported operations:
 
-Publishing and access are separate operations. To stop serving a site without deleting its files,
-run `deepnote static-site access --project-id <uuid> --sharing disabled`. Re-enable it later with
-`--sharing enabled`; use `--api-access enabled|disabled` to change viewer API access without
-republishing. Disabling sharing also disables viewer API access.
+- Read notebook inputs and block metadata, without source content.
+- Start a detached run and poll that viewer's own run by ID.
+- Render the returned `snapshotBlocks`; raw snapshot YAML and download URLs are unavailable.
+- Read pages of a
+  [stored DataFrame](https://deepnote.com/docs/deepnote-api-runs#read-a-stored-dataframe-page-by-page),
+  except in a privately-run project.
 
-Ownership note: the static root is a subtree of the same project file store that
-`deepnote sync --all-files` mirrors, so both commands write those paths. They share one baseline
-rather than splitting the namespace, and `publish` is the deploying writer — build output goes
-through `publish`, not through a synced workspace. Two consequences for anyone scripting a deploy:
+A viewer's run replaces stored DataFrames unless it is started with
+`detachedRunStorageMode: "readonly"`, so an app that reads them starts its viewers' runs with it.
+Start over at page 0 whenever a page's `referenceId` differs from page 0's.
+Instead of the handshake, a page can load `https://deepnote.com/static/app-client/v1.js`, whose
+`Deepnote.connect()` gets and refreshes the token for the app's own project. Errors from its
+`dataframe(name, { pageIndex, pageSize })` carry the server's message but not the status, so when a
+page after page 0 fails, read page 0 again and start over if its `referenceId` changed.
 
-- Publish looks upwards from the published directory for a sync workspace and updates its mirror, so
-  the next sync sees the deploy as already in step. A CI deploy has no workspace to update and
-  should pass `--no-sync-root`.
-- If a path publish is about to write or prune has moved on in Deepnote since that workspace last
-  synced, it exits 1 without touching the project. Sync first, or pass `--force`. A sibling under
-  the target that is not in this build (and not being pruned) does not stop the deploy.
+Do not offer notebook enumeration, run history, or access to another viewer's runs in the embedded
+app. Other endpoints return 403. If a local preview has these features, hide them when `isEmbedded`
+is true and surface unexpected API errors.
 
-`references/cli-publish.md` (options, exit codes, the full coordination rules) and
-`references/cli-sync.md` carry the rest.
+Refresh the token through the handshake before its 15-minute expiry and retry authentication on a 401. Verify the hosted flow: a successful local preview with a personal token does not test viewer
+permissions or token refresh.
 
-## 4. Published browser apps with API access
+## Run a local server
 
-A published static site with **API access for static apps** enabled — a separate opt-in from website
-sharing:
-
-```bash
-deepnote publish ./dist --project-id <uuid> --api-access enabled
-```
-
-The embedded page never carries a personal token. The Deepnote shell hands it a short-lived,
-project- and viewer-scoped token over `postMessage`, together with the API origin to send it to; the
-app must pin the shell origin in both directions of that handshake. A personal token used during
-local development stays local and is never embedded in the published site.
-
-The viewer token is limited to one run loop:
-
-| Allowed                                                                          | Not allowed                    |
-| -------------------------------------------------------------------------------- | ------------------------------ |
-| Read the configured notebook's inputs and block metadata, without source content | Enumerate notebooks            |
-| Start a detached run                                                             | Enumerate run history          |
-| Poll that viewer's own run by id                                                 | Call arbitrary `/v2` endpoints |
-| Receive sanitized output blocks (`snapshotBlocks`) instead of raw snapshot YAML  | Read another viewer's run      |
-
-Every other endpoint answers HTTP 403 with `This endpoint is not available to static app tokens`,
-`snapshotDelivery` is ignored (`snapshotContent` and `snapshotDownloadUrl` are always null), and the
-token expires 15 minutes after it is minted, unlike a personal API key. Code developed against a
-local preview with a personal token keeps working there and breaks only once embedded — and the
-break stays invisible when the app swallows the 403 or the 401 from an expired token. Guard the
-paths that cannot succeed on an `isEmbedded` check, surface the responses you do not handle, and
-refresh the token over `postMessage` before it expires — `examples/local-runner/cloud-app` does
-this for its run-history panel and token refresh, and is the reference implementation for the
-handshake.
-
-## 5. Local Node-backed apps (`serveStatic`)
-
-`serveStatic` from `@deepnote/local-runner` is a **local server runtime**, not a published site. It
-serves a static directory from `127.0.0.1` and adds a small API in front of a `.deepnote` file. This
-is the model for a local dashboard or a demo on the operator's machine; publishing its directory to
-Deepnote gives you model 3 or 4 instead, with none of these routes.
+Use `serveStatic` from `@deepnote/local-runner` to serve the build and a notebook from `127.0.0.1`:
 
 ```ts
 const { port, close } = await serveStatic({
@@ -130,45 +126,26 @@ const { port, close } = await serveStatic({
 });
 ```
 
-| Route                         | Request                                                             | Response                                                                                      |
-| ----------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `GET /api/info`               | —                                                                   | `{ notebook, inputs, runTarget }` — input blocks for building controls, plus where runs go    |
-| `POST /api/run`               | `{ inputs }`                                                        | `{ target, success, outputs, summary, snapshotYaml, runId?, viewUrl?, created? }`             |
-| `POST /api/schedule-cloud`    | `{ schedule: { frequency, time, … }, timezone? }` or raw `{ cron }` | the created or updated cloud schedule; does not run the notebook now                          |
-| `GET /api/cloud-runs`         | —                                                                   | `{ runs, viewUrl }`; `{ runs: [] }` when there is no token or the notebook is not in Deepnote |
-| `GET /api/cloud-runs/{runId}` | —                                                                   | `{ runId, status, success, outputs, snapshotYaml }` for one past run, without re-running it   |
+Choose `runTarget: "cloud"` (the default) to run in Deepnote using `DEEPNOTE_TOKEN`, or `"local"`
+to use a local Python environment with `deepnote-toolkit[server]`. Cloud mode creates the notebook
+if it does not exist; local mode writes snapshots beside the notebook and returns no cloud run ID.
 
-Any other `GET` serves a file from the directory, path-traversal and symlink guarded.
+Build controls from `GET /api/info`, submit inputs to `POST /api/run`, and render outputs in the
+page. Use the `@deepnote/local-runner/snapshot-reader` browser bundle to read snapshot YAML.
+For cloud scheduling and run history routes, consult the
+[local-runner API](https://github.com/deepnote/deepnote/tree/main/packages/local-runner#readme) and
+[run app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/run-app).
 
-**Run target.** One endpoint, one button, wherever the run happens. `runTarget` defaults to `cloud`
-— `POST /api/run` goes to Deepnote (needs `DEEPNOTE_TOKEN`) and creates the notebook there if it
-does not exist yet. `runTarget: 'local'` runs in a local Python kernel instead, which needs
-`deepnote-toolkit[server]`, and writes a snapshot next to the notebook like `deepnote run`. A local
-run reports no `runId`/`viewUrl`, and the cloud-run routes answer empty.
+Publishing this build as a data app does not deploy the local server. Replace local API calls
+with the viewer API flow before publishing it to Deepnote.
 
-**Rendering stays in the page.** To display outputs, use the `snapshot-reader.js` browser bundle
-(`@deepnote/local-runner/snapshot-reader`) to parse snapshot YAML client-side. Embedded published
-apps (model 4) do not need it for run results — those arrive pre-parsed as `snapshotBlocks`.
+## Choose the available tool
 
-See `packages/local-runner/README.md` and `examples/local-runner/run-app` for the full package
-surface.
-
-## MCP surfaces are not interchangeable
-
-Three separate things, often confused:
-
-- **`@deepnote/mcp`** — the local-file MCP server shipped from this repository. It reads, writes,
-  converts, and runs `.deepnote` files on the local filesystem. It knows nothing about hosted
-  projects, publishing, or apps.
-- **Hosted MCP at `https://deepnote.com/mcp`** — operates on hosted workspace state (projects,
-  notebooks, blocks, runs, integrations) under the authenticating identity's permissions. See
-  `docs/deepnote-mcp.md`; the authoritative tool list is the server's own `tools/list`, so do not
-  assume a fixed set or count.
-- **Codex-plugin documentation and skills** — a _consumer_ of the hosted MCP, not a third MCP
-  implementation.
-
-For static sites, use `deepnote publish` when a local terminal is available. When only the hosted MCP
-can deploy, use its narrow `publish_static_site` tool if the connected server advertises it; then use
-`update_project` to disable or re-enable sharing, or to change viewer API access, without changing
-the published files. Do not fall back to notebook execution as a way to write website files. Hosted
-MCP still cannot upload a Streamlit entrypoint.
+- With a terminal, use the CLI publishing workflow linked above.
+- With only hosted MCP (`https://deepnote.com/mcp`), inspect its advertised tools. Use
+  `write_file` to write a data app's files below `_deepnote_static/`, then `update_project` to publish
+  or unpublish it. Set `overwrite` when replacing an existing file, and check the returned path:
+  without it, Deepnote writes a uniquely named copy and the app keeps serving the old file. Do not use notebook execution to write app files. Hosted MCP can also write a
+  Streamlit entrypoint with `write_file` and serve it with `create_streamlit_app`.
+- Use local `@deepnote/mcp` for local `.deepnote` file work. It does not manage hosted apps or
+  publish files.
