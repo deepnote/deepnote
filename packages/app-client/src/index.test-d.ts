@@ -21,10 +21,11 @@ import type {
 type Check<T extends true> = T
 
 // Compile-only: `pnpm typecheck` fails if a public type inherits `z.looseObject`'s catch-all, which accepts misspelt
-// fields and rejects interface-typed values such as `ProducerSnapshotBlock`.
+// fields and rejects interface-typed values.
 type HasNoCatchAll<T> = string extends keyof T ? false : true
 type _PublicTypesDeclareTheirFields = [
   Check<HasNoCatchAll<DeepnoteInput>>,
+  Check<HasNoCatchAll<DeepnoteSnapshotBlock>>,
   Check<HasNoCatchAll<DeepnoteRun>>,
   Check<HasNoCatchAll<DeepnoteAppData>>,
   Check<HasNoCatchAll<DeepnoteDataframeColumn>>,
@@ -32,15 +33,6 @@ type _PublicTypesDeclareTheirFields = [
   Check<HasNoCatchAll<NonNullable<DeepnoteNotebookResponse['notebook']['inputs']>[number]>>,
   Check<HasNoCatchAll<DeepnoteRunResponse['run']>>,
 ]
-interface ProducerSnapshotBlock {
-  id: string
-  type: string
-  outputs: unknown[]
-  metadata: Record<string, unknown>
-  outputHead: string | null
-}
-const producerBlock: ProducerSnapshotBlock = { id: 'b3', type: 'code', outputs: [], metadata: {}, outputHead: null }
-const _blockFromInterface: DeepnoteSnapshotBlock = producerBlock
 
 // Compile-only: `pnpm typecheck` fails when a schema or the run request stops matching the generated OpenAPI types.
 type JsonBody<Part> = Part extends { content: { 'application/json': infer Body } } ? Body : never
