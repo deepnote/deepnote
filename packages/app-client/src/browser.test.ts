@@ -214,7 +214,7 @@ describe('static-files-app-client', () => {
         Promise.resolve({ status: 200, json: () => stallUntilAborted(signal) } as Response),
     ],
   ])('stops waiting for an app origin that stalls on %s and asks the shell', async (_case, stall) => {
-    window.postMessage = vi.fn() as typeof window.postMessage
+    window.postMessage = vi.fn<typeof window.postMessage>()
     window.fetch = ((url: string, init?: RequestInit) =>
       url === STATIC_FILES_API_TOKEN_PATH ? stall(init?.signal) : fetchMock(url, init)) as typeof window.fetch
     const onAuthExpired = vi.fn()
@@ -234,7 +234,7 @@ describe('static-files-app-client', () => {
   })
 
   it('renews through the app origin once the timeout of the first token request has passed', async () => {
-    window.postMessage = vi.fn() as typeof window.postMessage
+    window.postMessage = vi.fn<typeof window.postMessage>()
     window.fetch = ((url: string, init?: RequestInit) =>
       url !== STATIC_FILES_API_TOKEN_PATH
         ? fetchMock(url, init)
@@ -285,11 +285,11 @@ describe('static-files-app-client', () => {
   })
 
   it.each([
-    ['is not JSON', { ok: false, status: 502, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }],
+    ['is not JSON', new Response('<html>Bad Gateway</html>', { status: 502 })],
     ['has no string message', jsonResponse(502, { message: 42 })],
   ])('fails with the status when the error body %s', async (_case, response) => {
     answerHandshake(tokenReply(900))
-    fetchMock.mockResolvedValueOnce(response as unknown as Response)
+    fetchMock.mockResolvedValueOnce(response)
 
     const refused = window.Deepnote.connect()
       .notebook('nb-1')
@@ -317,11 +317,9 @@ describe('static-files-app-client', () => {
   it('rejects with the read error when a successful response body cannot be read', async () => {
     answerHandshake(tokenReply(900))
     const timeout = new DOMException('The operation timed out.', 'TimeoutError')
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: () => Promise.reject(timeout),
-    } as unknown as Response)
+    const response = new Response('{}', { status: 200 })
+    vi.spyOn(response, 'json').mockRejectedValue(timeout)
+    fetchMock.mockResolvedValueOnce(response)
 
     const refused = window.Deepnote.connect()
       .notebook('nb-1')
@@ -591,7 +589,7 @@ describe('static-files-app-client', () => {
   })
 
   it('stops picking and clears the highlight when the shell says so', () => {
-    window.postMessage = vi.fn() as typeof window.postMessage
+    window.postMessage = vi.fn<typeof window.postMessage>()
     const button = document.createElement('button')
     const handleAppClick = vi.fn()
     button.addEventListener('click', handleAppClick)
