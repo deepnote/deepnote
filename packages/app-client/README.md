@@ -56,8 +56,9 @@ default; any other `timeoutMs` that is not a finite number rejects the call befo
 first whose `schema` field equals `schema`, and `null` when there is none.
 
 A non-2xx API response rejects the call with an `Error` whose message is the response's `message`,
-or `Request failed with status <status>`. A 2xx response whose body doesn't match its schema rejects
-it with `Deepnote returned an unexpected response for <path>.`
+or `Request failed with status <status>`. A 2xx response whose body isn't JSON or doesn't match its
+schema rejects it with `Deepnote returned an unexpected response for <path>.`, whose `cause` is the
+parse or validation error.
 
 ## Node entry
 

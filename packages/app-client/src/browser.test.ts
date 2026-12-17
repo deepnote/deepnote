@@ -303,9 +303,16 @@ describe('static-files-app-client', () => {
     expect(await refused).toEqual(new Error('Request failed with status 502'))
   })
 
-  it('fails when the API answers with a body the client cannot read', async () => {
+  it.each([
+    [
+      "doesn't match its schema",
+      jsonResponse(202, { status: 'pending', createdAt: 't' }),
+      expect.objectContaining({ issues: [expect.objectContaining({ path: ['runId'] })] }),
+    ],
+    ["isn't JSON", new Response('<html>Bad Gateway</html>', { status: 200 }), expect.any(SyntaxError)],
+  ])('fails with its error as the cause when a successful response body %s', async (_case, response, cause) => {
     answerHandshake(tokenReply(900))
-    fetchMock.mockResolvedValueOnce(jsonResponse(202, { status: 'pending', createdAt: 't' }))
+    fetchMock.mockResolvedValueOnce(response)
 
     const refused = window.Deepnote.connect()
       .notebook('nb-1')
@@ -313,7 +320,7 @@ describe('static-files-app-client', () => {
       .catch(error => error)
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(await refused).toEqual(new Error('Deepnote returned an unexpected response for /v2/runs.'))
+    expect(await refused).toEqual(new Error('Deepnote returned an unexpected response for /v2/runs.', { cause }))
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 

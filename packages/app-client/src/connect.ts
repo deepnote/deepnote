@@ -85,9 +85,14 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
         error.success && error.data.message ? error.data.message : `Request failed with status ${response.status}`
       )
     }
-    const body = schema.safeParse(await response.json())
+    const json: unknown = await response.json().catch((error: unknown) => {
+      throw error instanceof SyntaxError
+        ? new Error(`Deepnote returned an unexpected response for ${path}.`, { cause: error })
+        : error
+    })
+    const body = schema.safeParse(json)
     if (!body.success) {
-      throw new Error(`Deepnote returned an unexpected response for ${path}.`)
+      throw new Error(`Deepnote returned an unexpected response for ${path}.`, { cause: body.error })
     }
     return body.data
   }
