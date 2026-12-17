@@ -569,7 +569,7 @@ ${commandEntries}
                         'rename:Rename a notebook in Deepnote Cloud'
                     )
                     _arguments \\
-                        '2: :->subcommand' \\
+                        '1: :->subcommand' \\
                         '*:: :->args'
                     case $state in
                         subcommand)

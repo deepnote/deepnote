@@ -280,6 +280,11 @@ describe('CLI', () => {
       const [authBranch, defaultBranch] = integrationsArgs.split('*)')
       expect(authBranch).toContain("'--domain[Deepnote domain]:domain:'")
       expect(defaultBranch.slice(0, defaultBranch.indexOf('esac'))).not.toContain('--domain')
+      const notebooksBlock = output.slice(
+        output.indexOf("'rename:Rename a notebook in Deepnote Cloud'"),
+        output.indexOf("'notebooks subcommands'")
+      )
+      expect(notebooksBlock).toContain("'1: :->subcommand'")
       consoleSpy.mockRestore()
     })
 
