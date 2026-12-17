@@ -508,18 +508,21 @@ describe('static-files-app-client', () => {
     expect(await settled).toEqual(new Error('Run run-1 did not finish in time.'))
   })
 
-  it.each([Number('invalid'), '30s'])('rejects a run whose timeout is %s without starting it', async timeoutMs => {
-    answerHandshake(tokenReply(900))
+  it.each([Number('invalid'), Number.POSITIVE_INFINITY, '30000'])(
+    'rejects a run whose timeout is %o without starting it',
+    async timeoutMs => {
+      answerHandshake(tokenReply(900))
 
-    const settled = window.Deepnote.connect()
-      .notebook('nb-1')
-      .run({}, { timeoutMs: timeoutMs as number })
-      .catch(error => error)
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
+      const settled = window.Deepnote.connect()
+        .notebook('nb-1')
+        .run({}, { timeoutMs: timeoutMs as number })
+        .catch(error => error)
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
 
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(await settled).toEqual(new Error('timeoutMs must be a number of milliseconds.'))
-  })
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(await settled).toEqual(new Error('timeoutMs must be a finite number of milliseconds.'))
+    }
+  )
 
   it('returns a successful run with no result when storing the result outlives the timeout', async () => {
     answerHandshake(tokenReply(900))

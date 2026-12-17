@@ -107,8 +107,8 @@ export function connect(options: Partial<DeepnoteConnectOptions> = {}): Deepnote
     runOptions: Partial<DeepnoteRunOptions> = {}
   ): Promise<DeepnoteRunResult> {
     const timeoutMs = runOptions.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS
-    if (typeof timeoutMs !== 'number' || Number.isNaN(timeoutMs)) {
-      throw new Error('timeoutMs must be a number of milliseconds.')
+    if (!z.number().safeParse(timeoutMs).success) {
+      throw new Error('timeoutMs must be a finite number of milliseconds.')
     }
     // Viewers' runs must not alter the project's files.
     const started = await api('/v2/runs', DeepnoteCreateRunResponseSchema, {
