@@ -518,6 +518,17 @@ describe('serveStatic', () => {
       expect(status).toBe(200)
       expect(runner).toHaveBeenCalledWith(join(dir, 'notebook.deepnote'), { count: '9' }, expect.any(Object))
     })
+
+    it('runs a request from its own page opened through a port forward on another port', async () => {
+      const status = await rawPost(
+        localServer.port,
+        '/api/run',
+        { host: 'localhost:8080', origin: 'http://localhost:8080' },
+        JSON.stringify({ inputs: {} })
+      )
+
+      expect(status).toBe(200)
+    })
   })
 
   it('POST /api/schedule-cloud rejects a rebound hostname whose Origin and Host agree', async () => {
@@ -579,7 +590,7 @@ describe('serveStatic', () => {
       const status = await rawPost(
         handle.port,
         '/api/schedule-cloud',
-        { origin: `http://${hostname}:${handle.port}` },
+        { host: `${hostname}:${handle.port}`, origin: `http://${hostname}:${handle.port}` },
         JSON.stringify({ cron: '0 9 * * *' })
       )
 

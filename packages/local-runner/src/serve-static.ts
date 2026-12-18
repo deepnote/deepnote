@@ -331,25 +331,23 @@ function isLoopbackHost(host: string | undefined): boolean {
  * Reject browser requests from another origin before a route that spends the token or runs code on
  * this machine reads its body. Requests without Origin remain available to scripts and CLI clients.
  *
- * The Origin is checked against the socket this request actually arrived on, never against `Host`.
- * `Host` is client-controlled, so matching the two only proves the caller sent itself a matching
- * pair — which is exactly what a DNS-rebinding page does once its hostname resolves to 127.0.0.1,
- * and it would have carried this server's token off the back of it. The port comes from
- * `req.socket.localPort` for the same reason: it is the port we are listening on, not a claim.
+ * The Origin is compared with `Host` rather than the socket's port, so a page opened through a port
+ * forward reaches its own server. A DNS-rebinding page sends a matching pair too, but under its own
+ * hostname, and both must be loopback names.
  */
 function rejectCrossOriginRequest(req: IncomingMessage, res: ServerResponse): boolean {
   if (req.headers.origin === undefined) {
     return false
   }
-  if (isOwnOrigin(req.headers.origin, req.socket.localPort)) {
+  if (isOwnOrigin(req.headers.origin, req.headers.host)) {
     return false
   }
   sendJson(res, 403, { error: 'Cross-origin requests are not allowed' })
   return true
 }
 
-/** True only for `http://<loopback>:<the port this socket is bound to>`. */
-function isOwnOrigin(origin: string, localPort: number | undefined): boolean {
+/** True only for `http://<loopback>:<port>` with the same host and port as `Host`. */
+function isOwnOrigin(origin: string, host: string | undefined): boolean {
   let parsed: URL
   try {
     parsed = new URL(origin)
@@ -361,10 +359,7 @@ function isOwnOrigin(origin: string, localPort: number | undefined): boolean {
   if (parsed.protocol !== 'http:' || !LOOPBACK_HOSTNAMES.has(parsed.hostname)) {
     return false
   }
-  // The server binds to 127.0.0.1, so `localPort` is always present on a real request; treating an
-  // absent one as a match would reopen the hole on whatever produced it. A page on port 80 sends
-  // an Origin with no port.
-  return localPort !== undefined && (parsed.port || '80') === String(localPort)
+  return host !== undefined && parsed.host === new URL(`http://${host}`).host
 }
 
 interface ScheduleRequest {
