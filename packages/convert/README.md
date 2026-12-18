@@ -157,7 +157,7 @@ Since Jupyter (`.ipynb`) is the standard format, notebooks from cloud platforms 
 | **Azure ML Notebooks** | ✅ Fully compatible | Standard Jupyter with Azure metadata               |
 | **JupyterLab/Hub**     | ✅ Fully compatible | Standard Jupyter format                            |
 
-Platform-specific cell metadata and notebook metadata are preserved during roundtrip conversion, allowing notebooks to be edited in Deepnote and exported back to the original platform without losing settings.
+Platform-specific cell metadata is preserved during roundtrip conversion, allowing notebooks to be edited in Deepnote and exported back to the original platform without losing settings. Notebook metadata, such as the kernel spec and Colab and Kaggle settings, is kept in the `.deepnote` file and restored when `deepnote convert` or `deepnote-convert` converts the file back to `.ipynb`. The Deepnote web app does not keep it.
 
 ## Programmatic Usage
 
