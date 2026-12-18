@@ -103,6 +103,11 @@ export function convertJupyterNotebookToDeepnote(
   const executionMode = notebook.metadata?.deepnote_execution_mode as 'block' | 'downstream' | undefined
   const isModule = notebook.metadata?.deepnote_is_module as boolean | undefined
   const workingDirectory = notebook.metadata?.deepnote_working_directory as string | undefined
+  const jupyterMetadata = Object.fromEntries(
+    Object.entries(notebook.metadata ?? {}).filter(
+      ([key]) => key === 'accelerator' || key === 'colab' || key === 'kaggle'
+    )
+  )
 
   // Prefer ID from metadata (for roundtrip), otherwise generate a new one
   const resolvedNotebookId = notebookId ?? randomUUID()
@@ -123,6 +128,7 @@ export function convertJupyterNotebookToDeepnote(
           executionMode: executionMode ?? 'block',
           id: resolvedNotebookId,
           isModule: isModule ?? false,
+          ...(Object.keys(jupyterMetadata).length > 0 ? { jupyterMetadata } : {}),
           name: notebookName ?? filenameWithoutExt,
           workingDirectory,
         },

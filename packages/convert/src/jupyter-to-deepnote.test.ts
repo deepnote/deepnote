@@ -1,3 +1,4 @@
+// cspell:ignore databundle
 import * as crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -1111,6 +1112,18 @@ describe('snapshot tests - exact YAML output format', () => {
             executionMode: block
             id: test-uuid-031
             isModule: false
+            jupyterMetadata:
+              kaggle:
+                accelerator: none
+                dataSources:
+                  - databundleVersionId: 26502
+                    sourceId: 3136
+                    sourceType: competition
+                dockerImageVersionId: 29507
+                isGpuEnabled: false
+                isInternetEnabled: false
+                language: python
+                sourceType: notebook
             name: titanic-tutorial
         settings: {}
       version: 1.0.0

@@ -45,9 +45,7 @@ async function run() {
     const jsonSchema = z.toJSONSchema(schema, { target: 'draft-07', io: 'input' })
 
     if (name === 'DeepnoteFile') {
-      // For DeepnoteFile, strip the massive notebooks.blocks array to keep it compact.
-      // The block schema is already defined in DeepnoteBlock above.
-      stripBlocksFromFile(jsonSchema)
+      prepareFileSchema(jsonSchema)
     }
 
     // biome-ignore lint/suspicious/noExplicitAny: JSON schema types are incompatible between libraries
@@ -68,16 +66,20 @@ async function run() {
 }
 
 // biome-ignore lint/suspicious/noExplicitAny: walking arbitrary JSON schema structure
-function stripBlocksFromFile(schema: any) {
+function prepareFileSchema(schema: any) {
   try {
-    const projectProps = schema.properties?.project?.properties
-    if (!projectProps?.notebooks?.items?.properties?.blocks) {
+    const notebookProps = schema.properties?.project?.properties?.notebooks?.items?.properties
+    if (!notebookProps?.blocks) {
       return
     }
-    projectProps.notebooks.items.properties.blocks = {
+    // Reuse the generated DeepnoteBlock type instead of inlining its schema.
+    notebookProps.blocks = {
       type: 'array',
       description: 'Array of DeepnoteBlock objects (see DeepnoteBlock type above)',
       tsType: 'DeepnoteBlock[]',
+    }
+    if (notebookProps.jupyterMetadata) {
+      notebookProps.jupyterMetadata.tsType = 'Record<string, unknown>'
     }
   } catch {
     // If structure doesn't match, leave as-is

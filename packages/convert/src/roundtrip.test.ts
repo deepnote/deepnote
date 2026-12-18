@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
-import { deserializeDeepnoteFile } from '@deepnote/blocks'
+import { deserializeDeepnoteFile, serializeDeepnoteFile } from '@deepnote/blocks'
 import { describe, expect, it } from 'vitest'
 import { convertDeepnoteToJupyterNotebooks } from './deepnote-to-jupyter'
 import { convertJupyterNotebookToDeepnote } from './jupyter-to-deepnote'
@@ -113,6 +113,21 @@ describe('Deepnote → Jupyter → Deepnote roundtrip', () => {
 })
 
 describe('Platform-specific Jupyter notebook compatibility', () => {
+  it.each([
+    { filename: 'colab-sample.ipynb', keys: ['accelerator', 'colab'] },
+    { filename: 'kaggle-sample.ipynb', keys: ['kaggle'] },
+  ])('preserves notebook metadata from $filename through a Deepnote file', async ({ filename, keys }) => {
+    const original: JupyterNotebook = JSON.parse(await fs.readFile(join(testFixturesDir, filename), 'utf-8'))
+    const deepnote = convertJupyterNotebookToDeepnote({ filename, notebook: original }, { projectName: 'Test' })
+    const reloaded = deserializeDeepnoteFile(serializeDeepnoteFile(deepnote))
+    const [{ notebook }] = convertDeepnoteToJupyterNotebooks(reloaded)
+
+    for (const key of keys) {
+      expect(original.metadata[key]).toBeDefined()
+      expect(notebook.metadata[key]).toEqual(original.metadata[key])
+    }
+  })
+
   it('preserves Google Colab metadata during roundtrip', async () => {
     const inputPath = join(testFixturesDir, 'colab-sample.ipynb')
     const originalJson = await fs.readFile(inputPath, 'utf-8')
