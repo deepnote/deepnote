@@ -583,7 +583,7 @@ describe('String escaping', () => {
 
     expect(result).toContain('mo.md(r"""')
     // Triple quotes are escaped by breaking the raw string and concatenating
-    expect(result).toContain('Text with """+\'"\'+r""" triple quotes')
+    expect(result).toContain('Text with """+\'"""\'+r""" triple quotes')
     expect(result).toContain('""")')
   })
 
@@ -595,8 +595,8 @@ describe('String escaping', () => {
     const result = serializeMarimoFormat(app)
 
     // Each """ should be escaped by breaking the raw string
-    // The pattern """+'"'+r""" should appear for each embedded triple quote
-    const escapePattern = /"""\+'"'\+r"""/g
+    // The pattern """+'"""'+r""" should appear for each embedded triple quote
+    const escapePattern = /"""\+'"""'\+r"""/g
     const escapeCount = (result.match(escapePattern) || []).length
     expect(escapeCount).toBe(4) // 4 embedded triple quotes in the content
   })
@@ -613,9 +613,9 @@ describe('String escaping', () => {
 
     const result = serializeMarimoFormat(app)
 
-    // Verify the structure: r"""..."""+'"'+r"""..."""
+    // Verify the structure: r"""..."""+'"""'+r"""..."""
     expect(result).toContain('mo.md(r"""')
-    expect(result).toContain('"""+\'"\'+r"""')
+    expect(result).toContain('"""+\'"""\'+r"""')
     // The closing should still be """
     expect(result).toMatch(/"""[)\s]*return/)
   })
@@ -666,11 +666,27 @@ describe('String escaping', () => {
     expect(result).toContain('import marimo as mo')
     expect(result).toContain('title="Test \\"quotes\\" and \\\\backslash\\nand newline"')
     expect(result).toContain('mo.md(r"""')
-    expect(result).toContain('Markdown with """+\'"\'+r"""')
+    expect(result).toContain('Markdown with """+\'"""\'+r"""')
   })
 })
 
 describe('Marimo format roundtrip', () => {
+  it('preserves triple quotes in markdown and SQL cells', () => {
+    const app = {
+      cells: [
+        { cellType: 'markdown' as const, content: 'Docstring example:\n```python\ndef f():\n    """Doc."""\n```' },
+        { cellType: 'sql' as const, content: 'SELECT \'"""\' AS q', exports: ['df'] },
+      ],
+    }
+
+    const parsed = parseMarimoFormat(serializeMarimoFormat(app))
+
+    expect(parsed.cells.map(cell => cell.content)).toEqual([
+      'Docstring example:\n```python\ndef f():\n    """Doc."""\n```',
+      'SELECT \'"""\' AS q',
+    ])
+  })
+
   it('preserves content during parse → serialize roundtrip', () => {
     const original = `import marimo
 

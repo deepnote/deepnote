@@ -109,7 +109,7 @@ export function serializeMarimoFormat(app: MarimoApp): string {
     // Add cell content
     if (cell.cellType === 'markdown') {
       // Wrap markdown in mo.md()
-      const escaped = escapeTripleQuote(cell.content)
+      const escaped = escapeTripleQuote(cell.content, 'r')
       lines.push(`    mo.md(r"""`)
       for (const contentLine of escaped.split('\n')) {
         // Don't add indentation to empty or whitespace-only lines
@@ -123,7 +123,7 @@ export function serializeMarimoFormat(app: MarimoApp): string {
       lines.push('    return')
     } else if (cell.cellType === 'sql') {
       // Wrap SQL query in mo.sql()
-      const escaped = escapeTripleQuote(cell.content)
+      const escaped = escapeTripleQuote(cell.content, 'f')
       const varName = cell.exports && cell.exports.length > 0 ? cell.exports[0] : 'df'
 
       // Check if there's an 'engine' dependency for the SQL connection
@@ -289,12 +289,12 @@ function escapeString(str: string): string {
 }
 
 /**
- * Escapes content for use in a Python raw triple-quoted string (r""").
- * Raw strings don't interpret escape sequences, so we can't use backslashes to escape.
- * When we encounter triple quotes, we break the raw string and concatenate with a regular string.
+ * Escapes content for use in a Python triple-quoted string with the given prefix
+ * (`r` for `r"""`, `f` for `f"""`).
+ * A raw string can't escape `"""` with a backslash, so each `"""` closes the string,
+ * concatenates a regular string holding the three quotes and reopens it: the text
+ * `a"""b` is written as r"""a"""+'"""'+r"""b""".
  */
-function escapeTripleQuote(str: string): string {
-  // Split the raw string at """ and concatenate with a regular string containing the quote
-  // r"""text""" becomes r"""text""" + '"' + r"""more"""
-  return str.replace(/"""/g, '"""+\'"\'+r"""')
+function escapeTripleQuote(str: string, prefix: 'r' | 'f'): string {
+  return str.replace(/"""/g, `"""+'"""'+${prefix}"""`)
 }
