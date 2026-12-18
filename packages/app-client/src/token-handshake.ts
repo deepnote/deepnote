@@ -5,6 +5,7 @@ import {
   STATIC_FILES_API_TOKEN_REQUEST_MESSAGE,
   STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE,
 } from './protocol'
+import { DeepnoteTokenResponseMessageSchema } from './schemas'
 import type { DeepnoteAuth, DeepnoteConnectOptions } from './types'
 
 const HANDSHAKE_TIMEOUT_MS = 8_000
@@ -18,24 +19,11 @@ export interface TokenProvider {
 }
 
 function parseTokenReply(data: unknown): DeepnoteAuth | null {
-  const reply = data as {
-    type?: unknown
-    token?: unknown
-    apiOrigin?: unknown
-    expiresAtSeconds?: unknown
-    projectId?: unknown
-    notebookId?: unknown
-  } | null
-  if (
-    !reply ||
-    reply.type !== STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE ||
-    typeof reply.token !== 'string' ||
-    typeof reply.apiOrigin !== 'string' ||
-    typeof reply.expiresAtSeconds !== 'number' ||
-    !Number.isFinite(reply.expiresAtSeconds)
-  ) {
+  const parsed = DeepnoteTokenResponseMessageSchema.safeParse(data)
+  if (!parsed.success) {
     return null
   }
+  const reply = parsed.data
   try {
     const url = new URL(reply.apiOrigin)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') {
@@ -46,8 +34,8 @@ function parseTokenReply(data: unknown): DeepnoteAuth | null {
       token: reply.token,
       apiOrigin: url.origin,
       expiresAtMs: reply.expiresAtSeconds * 1000,
-      projectId: typeof reply.projectId === 'string' ? reply.projectId : null,
-      notebookId: typeof reply.notebookId === 'string' ? reply.notebookId : null,
+      projectId: reply.projectId,
+      notebookId: reply.notebookId,
     }
   } catch {
     return null
@@ -92,7 +80,7 @@ export function createTokenProvider(options: Partial<DeepnoteConnectOptions>): T
           options.onAuthExpired()
         }
       }, HANDSHAKE_TIMEOUT_MS)
-      function onMessage(event: MessageEvent) {
+      function onMessage(event: MessageEvent<unknown>) {
         if (event.source !== window.parent || event.origin !== shellOrigin) {
           return
         }

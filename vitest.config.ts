@@ -18,7 +18,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'json', 'html', 'lcov'],
       include: ['packages/*/src/**/*.ts'],
-      exclude: ['**/*.test.ts', '**/*.integration.test.ts'],
+      exclude: ['**/*.test.ts', '**/*.test-d.ts', '**/*.integration.test.ts'],
     },
     setupFiles: [path.resolve(__dirname, 'test-helpers/expect-url-with-query-params.ts')],
     bail: 1,

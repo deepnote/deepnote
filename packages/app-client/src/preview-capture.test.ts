@@ -1,61 +1,76 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE } from './protocol'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { STATIC_FILES_APP_PICK_START_MESSAGE, STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE } from './protocol'
 
 const SHELL_ORIGIN = 'https://deepnote.test'
-const mockPreview = new Blob(['png'], { type: 'image/png' })
 
-vi.mock('modern-screenshot', () => ({ domToBlob: vi.fn(async () => mockPreview) }))
+const domToBlob = vi.hoisted(() => vi.fn<() => Promise<Blob>>())
+vi.mock('modern-screenshot', () => ({ domToBlob }))
 
 describe('answerPreviewRequests', () => {
-  let parent: Window
+  const shell = document.createElement('iframe')
+  const channels: MessageChannel[] = []
 
   beforeAll(async () => {
+    // The client reads the shell's origin from the script that loads it.
     const script = document.createElement('script')
     script.src = `${SHELL_ORIGIN}/static/app-client/v1.js`
     Object.defineProperty(document, 'currentScript', { value: script, configurable: true })
+    document.body.append(shell)
     // jsdom has no FontFaceSet.
     Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } })
-    const frame = document.createElement('iframe')
-    document.body.append(frame)
-    if (frame.contentWindow == null) {
+    if (shell.contentWindow == null) {
       throw new Error('iframe contentWindow is null')
     }
-    parent = frame.contentWindow
-    vi.spyOn(window, 'parent', 'get').mockReturnValue(parent)
+    // The client answers only inside a frame, and jsdom's window is its own parent.
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(shell.contentWindow)
     const { answerPreviewRequests } = await import('./preview-capture')
     answerPreviewRequests()
   })
 
-  function requestPreview(origin: string) {
-    const port = {
-      onmessage: null,
-      onmessageerror: null,
-      // A mock has one call signature, so it takes the arguments of both postMessage overloads.
-      postMessage: vi.fn<(message: unknown, transferOrOptions?: Transferable[] | StructuredSerializeOptions) => void>(),
-      close: vi.fn<MessagePort['close']>(),
-      start: vi.fn<MessagePort['start']>(),
-      addEventListener: vi.fn<MessagePort['addEventListener']>(),
-      removeEventListener: vi.fn<MessagePort['removeEventListener']>(),
-      dispatchEvent: vi.fn<MessagePort['dispatchEvent']>(),
-    } satisfies MessagePort
+  beforeEach(() => {
+    domToBlob.mockReset()
+    domToBlob.mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
+  })
+
+  afterAll(() => {
+    for (const channel of channels) {
+      channel.port1.close()
+      channel.port2.close()
+    }
+    vi.restoreAllMocks()
+  })
+
+  function requestFromParent(data: unknown, origin = SHELL_ORIGIN) {
+    const channel = new MessageChannel()
+    channels.push(channel)
+    const replies: unknown[] = []
+    channel.port2.onmessage = event => replies.push(event.data)
     window.dispatchEvent(
-      new MessageEvent('message', {
-        data: { type: STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE },
-        origin,
-        source: parent,
-        ports: [port],
-      })
+      new MessageEvent('message', { data, origin, source: shell.contentWindow, ports: [channel.port1] })
     )
-    return port
+    return replies
   }
 
-  it('sends a preview only to a parent on the shell origin', async () => {
-    const embedder = requestPreview(`${SHELL_ORIGIN}.embedder.test`)
-    const shell = requestPreview(SHELL_ORIGIN)
+  it('answers a preview request from the shell and ignores its other messages', async () => {
+    const ignored = requestFromParent({ type: STATIC_FILES_APP_PICK_START_MESSAGE })
+    const answered = requestFromParent({ type: STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE })
+    await vi.waitFor(() => expect(answered).toHaveLength(1))
 
-    // Both requests take the same path, so a reply to the embedder would arrive before the shell's.
-    await vi.waitFor(() => expect(shell.postMessage).toHaveBeenCalledWith(mockPreview))
-    expect(embedder.postMessage).not.toHaveBeenCalled()
+    expect(domToBlob).toHaveBeenCalledTimes(1)
+    expect(ignored).toEqual([])
+  })
+
+  it('sends a preview only to a parent on the shell origin', async () => {
+    const embedder = requestFromParent(
+      { type: STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE },
+      `${SHELL_ORIGIN}.embedder.test`
+    )
+    const answered = requestFromParent({ type: STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE })
+    await vi.waitFor(() => expect(answered).toHaveLength(1))
+
+    // Both requests take the same path, so had the embedder's been answered, domToBlob would already have run for it.
+    expect(domToBlob).toHaveBeenCalledTimes(1)
+    expect(embedder).toEqual([])
   })
 })
