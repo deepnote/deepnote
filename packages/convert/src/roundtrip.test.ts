@@ -241,7 +241,7 @@ describe('Platform-specific Jupyter notebook compatibility', () => {
     }
   })
 
-  it.each(['colab-sample.ipynb', 'kaggle-sample.ipynb', 'sagemaker-sample.ipynb'])(
+  it.each(['colab-sample.ipynb', 'colab-widgets-sample.ipynb', 'kaggle-sample.ipynb', 'sagemaker-sample.ipynb'])(
     'preserves notebook metadata of %s through a saved .deepnote file',
     async filename => {
       const original: JupyterNotebook = JSON.parse(await fs.readFile(join(testFixturesDir, filename), 'utf-8'))

@@ -59,7 +59,7 @@ Each entry in `project.notebooks` has:
 - `executionMode` - `block` (run individually) or `downstream` (run with dependents)
 - `blocks` - Array of content blocks
 - `workingDirectory` - Optional base directory for file operations
-- `jupyterMetadata` - Optional notebook-level metadata from the source `.ipynb`, other than keys starting with `deepnote_` (for example `kernelspec`, Colab's `accelerator` and `colab`, Kaggle's `kaggle`); written on Jupyter import and restored as notebook metadata when `deepnote convert` or `deepnote-convert` converts back to `.ipynb`
+- `jupyterMetadata` - Optional notebook-level metadata from the source `.ipynb`, other than keys starting with `deepnote_` (for example `kernelspec`, Colab's `accelerator` and `colab`, Kaggle's `kaggle`); written on Jupyter import and restored as notebook metadata when `deepnote convert` or `deepnote-convert` converts back to `.ipynb`; saved widget state (`widgets`) moves to the snapshot file with the outputs when they are split out
 
 ## Blocks
 

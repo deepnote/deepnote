@@ -1,6 +1,13 @@
 import type { DeepnoteBlock, DeepnoteFile, DeepnoteSnapshot } from '@deepnote/blocks'
 import type { MergeOptions } from './types'
 
+type DeepnoteNotebook = DeepnoteFile['project']['notebooks'][number]
+
+function withSnapshotWidgetState(notebook: DeepnoteNotebook, snapshot: DeepnoteSnapshot): DeepnoteNotebook {
+  const widgets = snapshot.project.notebooks.find(candidate => candidate.id === notebook.id)?.jupyterMetadata?.widgets
+  return widgets === undefined ? notebook : { ...notebook, jupyterMetadata: { ...notebook.jupyterMetadata, widgets } }
+}
+
 /**
  * Merges outputs from a snapshot into a source file.
  * Returns a new DeepnoteFile with outputs added from the snapshot.
@@ -59,7 +66,7 @@ export function mergeSnapshotIntoSource(
     project: {
       ...source.project,
       notebooks: source.project.notebooks.map(notebook => ({
-        ...notebook,
+        ...withSnapshotWidgetState(notebook, snapshot),
         blocks: notebook.blocks.map(block => {
           const snapshotData = outputMap.get(block.id)
 

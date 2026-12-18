@@ -95,7 +95,7 @@ Options: `jupyter` (default), `quarto`, `percent`, `marimo`
 
 #### `--singleFile`
 
-By default, when converting **to** Deepnote, cell outputs are split into a separate snapshot file under a `snapshots/` directory beside the `.deepnote`, leaving the main file output-free. Pass `--singleFile` to inline the outputs into the single `.deepnote` and skip the snapshot:
+By default, when converting **to** Deepnote, cell outputs and saved Jupyter widget state are split into a separate snapshot file under a `snapshots/` directory beside the `.deepnote`, leaving the main file output-free. Pass `--singleFile` to inline the outputs into the single `.deepnote` and skip the snapshot:
 
 ```bash
 deepnote-convert notebook.ipynb --singleFile
