@@ -112,6 +112,15 @@ export interface MarimoAppInput {
   app: MarimoApp
 }
 
+/** Written by `escapeTripleQuote` in deepnote-to-marimo.ts; older exports concatenated `'"'` instead of `'"""'`. */
+const escapedTripleQuote = String.raw`"""\+'"(?:"")?'\+(?:r|f|rf|fr)?"""`
+
+const tripleQuotedBody = String.raw`"""((?:${escapedTripleQuote}|(?!${escapedTripleQuote})[\s\S])*?)"""`
+
+function unescapeTripleQuote(str: string): string {
+  return str.replace(new RegExp(escapedTripleQuote, 'g'), '"""')
+}
+
 /**
  * Parses a Marimo Python file into a MarimoApp structure.
  *
@@ -132,16 +141,6 @@ export interface MarimoAppInput {
  * const app = parseMarimoFormat(content)
  * ```
  */
-/**
- * Reverses the escaping the Marimo export applies to `"""` inside a triple-quoted string:
- * the string is closed, a literal holding the quotes is concatenated and the string is
- * reopened, as in r"""a"""+'"""'+r"""b""". Older exports wrote `'"'` as the middle
- * literal for each `"""`, so that form is read back as `"""` too.
- */
-function unescapeTripleQuote(str: string): string {
-  return str.replace(/"""\+'"(?:"")?'\+(?:r|f|rf|fr)?"""/g, '"""')
-}
-
 export function parseMarimoFormat(content: string): MarimoApp {
   const cells: MarimoCell[] = []
 
@@ -289,10 +288,9 @@ export function parseMarimoFormat(content: string): MarimoApp {
     if (isMarkdown) {
       // Extract markdown content from mo.md() call
       // Support all valid Python string prefixes: r, f, rf, fr, or none
-      const mdMatch =
-        /(?:mo|marimo)\.md\s*\(\s*(?:(?:r|f|rf|fr)?(?:"""([\s\S]*?)"""|'''([\s\S]*?)'''|"([^"]*)"|'([^']*)'))\s*\)/.exec(
-          body
-        )
+      const mdMatch = new RegExp(
+        String.raw`(?:mo|marimo)\.md\s*\(\s*(?:(?:r|f|rf|fr)?(?:${tripleQuotedBody}|'''([\s\S]*?)'''|"([^"]*)"|'([^']*)'))\s*\)`
+      ).exec(body)
       if (mdMatch) {
         const mdContent =
           (mdMatch[1] !== undefined ? unescapeTripleQuote(mdMatch[1]) : undefined) ||
@@ -312,10 +310,9 @@ export function parseMarimoFormat(content: string): MarimoApp {
     } else if (isSql) {
       // Extract SQL query from mo.sql() call
       // Pattern: variable = mo.sql(f"""query""", engine=engine) or mo.sql("""query""", engine=engine)
-      const sqlMatch =
-        /(?:mo|marimo)\.sql\s*\(\s*(?:f)?(?:"""([\s\S]*?)"""|'''([\s\S]*?)'''|"([^"]*)"|'([^']*)')\s*(?:,[\s\S]*)?\)/.exec(
-          body
-        )
+      const sqlMatch = new RegExp(
+        String.raw`(?:mo|marimo)\.sql\s*\(\s*(?:f)?(?:${tripleQuotedBody}|'''([\s\S]*?)'''|"([^"]*)"|'([^']*)')\s*(?:,[\s\S]*)?\)`
+      ).exec(body)
       if (sqlMatch) {
         const sqlQuery =
           (sqlMatch[1] !== undefined ? unescapeTripleQuote(sqlMatch[1]) : undefined) ||

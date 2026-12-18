@@ -288,13 +288,7 @@ function escapeString(str: string): string {
   )
 }
 
-/**
- * Escapes content for use in a Python triple-quoted string with the given prefix
- * (`r` for `r"""`, `f` for `f"""`).
- * A raw string can't escape `"""` with a backslash, so each `"""` closes the string,
- * concatenates a regular string holding the three quotes and reopens it: the text
- * `a"""b` is written as r"""a"""+'"""'+r"""b""".
- */
+/** Python raw strings keep the backslash of an escape, so `"""` is concatenated as a regular string instead. */
 function escapeTripleQuote(str: string, prefix: 'r' | 'f'): string {
   return str.replace(/"""/g, `"""+'"""'+${prefix}"""`)
 }

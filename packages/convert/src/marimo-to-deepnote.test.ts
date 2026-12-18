@@ -35,27 +35,20 @@ function getMockedRandomUUID() {
 }
 
 describe('parseMarimoFormat', () => {
-  it('reads back triple quotes escaped by string concatenation', () => {
+  it('reads back triple quotes escaped by older exports', () => {
     const content = `import marimo
 
 app = marimo.App()
 
 @app.cell
 def __():
-    mo.md(r"""
-    Use \`"""\` for docstrings: """+'"""'+r"""Doc."""+'"""'+r"""
-    """)
-    return
-
-@app.cell
-def __():
-    mo.md(r"""Older export: """+'"'+r"""x""")
+    mo.md(r"""Older export: print("""+'"'+r"""hi"""+'"'+r""")""")
     return
 `
 
     const app = parseMarimoFormat(content)
 
-    expect(app.cells.map(cell => cell.content)).toEqual(['Use `"""` for docstrings: """Doc."""', 'Older export: """x'])
+    expect(app.cells.map(cell => cell.content)).toEqual(['Older export: print("""hi""")'])
   })
 
   it('parses version and app settings', () => {

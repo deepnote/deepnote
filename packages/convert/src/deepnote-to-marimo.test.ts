@@ -587,6 +587,16 @@ describe('String escaping', () => {
     expect(result).toContain('""")')
   })
 
+  it('reopens a SQL f-string with f after an escaped triple quote', () => {
+    const app = {
+      cells: [{ cellType: 'sql' as const, content: 'SELECT \'"""\' AS q, {x} AS v' }],
+    }
+
+    const result = serializeMarimoFormat(app)
+
+    expect(result).toContain('SELECT \'"""+\'"""\'+f"""\' AS q, {x} AS v')
+  })
+
   it('handles markdown with multiple triple quote sequences', () => {
     const app = {
       cells: [{ cellType: 'markdown' as const, content: '""" first """ and """ second """' }],
@@ -675,7 +685,8 @@ describe('Marimo format roundtrip', () => {
     const app = {
       cells: [
         { cellType: 'markdown' as const, content: 'Docstring example:\n```python\ndef f():\n    """Doc."""\n```' },
-        { cellType: 'sql' as const, content: 'SELECT \'"""\' AS q', exports: ['df'] },
+        { cellType: 'markdown' as const, content: 'Example:\n```python\nprint("""hi""")\n```\nMore text.' },
+        { cellType: 'sql' as const, content: 'SELECT "say ""hi""", x FROM t', exports: ['df'] },
       ],
     }
 
@@ -683,7 +694,8 @@ describe('Marimo format roundtrip', () => {
 
     expect(parsed.cells.map(cell => cell.content)).toEqual([
       'Docstring example:\n```python\ndef f():\n    """Doc."""\n```',
-      'SELECT \'"""\' AS q',
+      'Example:\n```python\nprint("""hi""")\n```\nMore text.',
+      'SELECT "say ""hi""", x FROM t',
     ])
   })
 
