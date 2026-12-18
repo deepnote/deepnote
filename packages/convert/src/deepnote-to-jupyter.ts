@@ -24,6 +24,8 @@ export interface ConvertBlocksToJupyterOptions {
   environment?: Environment
   /** Execution snapshot metadata */
   execution?: Execution
+  /** Notebook-level Jupyter metadata kept from the source notebook; the Deepnote keys override it */
+  jupyterMetadata?: Record<string, unknown>
 }
 
 /**
@@ -54,6 +56,7 @@ export function convertBlocksToJupyterNotebook(
   return {
     cells,
     metadata: {
+      ...options.jupyterMetadata,
       deepnote_notebook_id: options.notebookId,
       deepnote_notebook_name: options.notebookName,
       deepnote_execution_mode: options.executionMode,
@@ -215,5 +218,6 @@ function convertNotebookToJupyter(
     workingDirectory: notebook.workingDirectory,
     environment: deepnoteFile.environment,
     execution: deepnoteFile.execution,
+    jupyterMetadata: notebook.jupyterMetadata,
   })
 }
