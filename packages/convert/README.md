@@ -95,7 +95,7 @@ Options: `jupyter` (default), `quarto`, `percent`, `marimo`
 
 #### `--singleFile`
 
-By default, when converting **to** Deepnote, cell outputs are split into a separate snapshot file under a `snapshots/` directory beside the `.deepnote`, leaving the main file output-free. Pass `--singleFile` to inline the outputs into the single `.deepnote` and skip the snapshot:
+By default, when converting **to** Deepnote, cell outputs and saved Jupyter widget state are split into a separate snapshot file under a `snapshots/` directory beside the `.deepnote`, leaving the main file output-free. Pass `--singleFile` to inline the outputs into the single `.deepnote` and skip the snapshot:
 
 ```bash
 deepnote-convert notebook.ipynb --singleFile
@@ -157,7 +157,7 @@ Since Jupyter (`.ipynb`) is the standard format, notebooks from cloud platforms 
 | **Azure ML Notebooks** | ✅ Fully compatible | Standard Jupyter with Azure metadata               |
 | **JupyterLab/Hub**     | ✅ Fully compatible | Standard Jupyter format                            |
 
-Platform-specific cell metadata is preserved during roundtrip conversion, allowing notebooks to be edited in Deepnote and exported back to the original platform without losing settings.
+Platform-specific cell metadata is preserved during roundtrip conversion, allowing notebooks to be edited in Deepnote and exported back to the original platform without losing settings. Notebook metadata, such as the kernel spec and Colab and Kaggle settings, is kept in the `.deepnote` file and restored when `deepnote convert` or `deepnote-convert` converts the file back to `.ipynb`. The Deepnote web app does not keep it.
 
 ## Programmatic Usage
 

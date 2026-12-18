@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises'
 import { join } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
-import { deserializeDeepnoteFile } from '@deepnote/blocks'
+import { deserializeDeepnoteFile, serializeDeepnoteFile } from '@deepnote/blocks'
 import { describe, expect, it } from 'vitest'
 import { convertDeepnoteToJupyterNotebooks } from './deepnote-to-jupyter'
 import { convertJupyterNotebookToDeepnote } from './jupyter-to-deepnote'
@@ -240,6 +240,19 @@ describe('Platform-specific Jupyter notebook compatibility', () => {
       }
     }
   })
+
+  it.each(['colab-sample.ipynb', 'colab-widgets-sample.ipynb', 'kaggle-sample.ipynb', 'sagemaker-sample.ipynb'])(
+    'preserves notebook metadata of %s through a saved .deepnote file',
+    async filename => {
+      const original: JupyterNotebook = JSON.parse(await fs.readFile(join(testFixturesDir, filename), 'utf-8'))
+
+      const deepnote = convertJupyterNotebookToDeepnote({ filename, notebook: original }, { projectName: 'Test' })
+      const saved = deserializeDeepnoteFile(serializeDeepnoteFile(deepnote))
+      const roundtripped = convertDeepnoteToJupyterNotebooks(saved)[0].notebook
+
+      expect(roundtripped.metadata).toMatchObject(original.metadata)
+    }
+  )
 })
 
 describe('Jupyter → Deepnote → Jupyter roundtrip', () => {

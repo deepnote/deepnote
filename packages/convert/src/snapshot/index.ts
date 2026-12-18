@@ -55,6 +55,7 @@ export {
   encodeNotebookIdForFilename,
   generateSnapshotFilename,
   hasOutputs,
+  hasWidgetState,
   slugifyProjectName,
   splitByNotebooks,
   splitDeepnoteFile,

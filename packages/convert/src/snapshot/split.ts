@@ -3,6 +3,8 @@ import { isExecutableBlockType } from '@deepnote/blocks'
 import { addContentHashes, computeSnapshotHash } from './hash'
 import type { NotebookSplitEntry, SplitResult } from './types'
 
+type DeepnoteNotebook = DeepnoteFile['project']['notebooks'][number]
+
 /**
  * Creates a slug from a project name.
  * Normalizes accented characters to ASCII equivalents (e.g., é → e),
@@ -139,6 +141,12 @@ export function stripOutputsFromBlock(block: DeepnoteBlock): DeepnoteBlock {
   return rest as DeepnoteBlock
 }
 
+/** Saved Jupyter widget state holds rendered output, so it stays in the snapshot with the block outputs. */
+function stripWidgetState({ jupyterMetadata, ...notebook }: DeepnoteNotebook): DeepnoteNotebook {
+  const { widgets: _widgets, ...rest } = jupyterMetadata ?? {}
+  return Object.keys(rest).length > 0 ? { ...notebook, jupyterMetadata: rest } : notebook
+}
+
 /**
  * Splits a DeepnoteFile into a source file (no outputs) and a snapshot file (outputs only).
  *
@@ -164,7 +172,7 @@ export function splitDeepnoteFile(file: DeepnoteFile): SplitResult {
     project: {
       ...fileWithHashes.project,
       notebooks: fileWithHashes.project.notebooks.map(notebook => ({
-        ...notebook,
+        ...stripWidgetState(notebook),
         blocks: notebook.blocks.map(stripOutputsFromBlock),
       })),
     },
@@ -203,6 +211,10 @@ export function hasOutputs(file: DeepnoteFile): boolean {
     }
   }
   return false
+}
+
+export function hasWidgetState(file: DeepnoteFile): boolean {
+  return file.project.notebooks.some(notebook => notebook.jupyterMetadata?.widgets !== undefined)
 }
 
 const SPLIT_DEEPNOTE_EXT = '.deepnote'

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
 import { serializeDeepnoteFile, serializeDeepnoteSnapshot } from '@deepnote/blocks'
-import { getSnapshotDir, getSnapshotPath, hasOutputs, splitDeepnoteFile } from './snapshot'
+import { getSnapshotDir, getSnapshotPath, hasOutputs, hasWidgetState, splitDeepnoteFile } from './snapshot'
 
 export interface WriteDeepnoteFileOptions {
   /** The DeepnoteFile to write */
@@ -25,11 +25,11 @@ export interface WriteDeepnoteFileResult {
 /**
  * Writes a DeepnoteFile to disk, optionally splitting outputs into a snapshot file.
  *
- * When singleFile is false (default) and the file contains outputs:
+ * When singleFile is false (default) and the file contains outputs or saved Jupyter widget state:
  * - Splits the file in memory into source (no outputs) and snapshot (with outputs)
  * - Writes both files in parallel
  *
- * When singleFile is true or there are no outputs:
+ * When singleFile is true or there is nothing to split out:
  * - Writes the complete file as-is
  *
  * @param options - Write options including the file, output path, and project name
@@ -42,8 +42,7 @@ export async function writeDeepnoteFile(options: WriteDeepnoteFileOptions): Prom
   const parentDir = dirname(outputPath)
   await fs.mkdir(parentDir, { recursive: true })
 
-  // If singleFile mode or no outputs, write complete file
-  if (singleFile || !hasOutputs(file)) {
+  if (singleFile || !(hasOutputs(file) || hasWidgetState(file))) {
     const yamlContent = serializeDeepnoteFile(file)
     await fs.writeFile(outputPath, yamlContent, 'utf-8')
     return { sourcePath: outputPath }

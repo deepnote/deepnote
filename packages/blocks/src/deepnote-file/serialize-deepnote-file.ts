@@ -1,4 +1,4 @@
-import { stringify } from 'yaml'
+import { Document, isScalar, Scalar, visit } from 'yaml'
 
 import type { DeepnoteFile, DeepnoteSnapshot } from './deepnote-file-schema'
 import { deepnoteFileSchema, deepnoteSnapshotSchema } from './deepnote-file-schema'
@@ -31,6 +31,19 @@ function normalizeSortingKeys<T extends DeepnoteFile | DeepnoteSnapshot>(data: T
   }
 }
 
+function stringifyYaml(value: DeepnoteFile | DeepnoteSnapshot): string {
+  const doc = new Document(value)
+  // parseYaml rejects a plain `<<` key as a merge key, so a literal one, as in kept Jupyter metadata, is quoted.
+  visit(doc, {
+    Pair(_, pair) {
+      if (isScalar(pair.key) && pair.key.value === '<<') {
+        pair.key.type = Scalar.QUOTE_DOUBLE
+      }
+    },
+  })
+  return doc.toString(yamlOptions)
+}
+
 /**
  * Serialize a DeepnoteFile to a YAML string.
  */
@@ -38,7 +51,7 @@ export function serializeDeepnoteFile(file: DeepnoteFile): string {
   // We pass object through zod schema to ensure stable fields order
   const withNormalizedSortingKeys = normalizeSortingKeys(file)
   const normalized = deepnoteFileSchema.parse(withNormalizedSortingKeys)
-  return stringify(normalized, yamlOptions)
+  return stringifyYaml(normalized)
 }
 
 /**
@@ -48,5 +61,5 @@ export function serializeDeepnoteSnapshot(snapshot: DeepnoteSnapshot): string {
   // We pass object through zod schema to ensure stable fields order
   const withNormalizedSortingKeys = normalizeSortingKeys(snapshot)
   const normalized = deepnoteSnapshotSchema.parse(withNormalizedSortingKeys)
-  return stringify(normalized, yamlOptions)
+  return stringifyYaml(normalized)
 }
