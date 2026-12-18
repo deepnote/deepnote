@@ -587,13 +587,12 @@ describe('String escaping', () => {
     expect(result).toContain('""")')
   })
 
-  it('leaves triple quotes after a backslash in the raw string', () => {
-    const content = 'Escape them: print(\\""")\\\nMore text.'
+  it('escapes triple quotes after a backslash only when they would end the raw string', () => {
+    const content = 'Keep \\""" but split \\\\""" here'
 
     const result = serializeMarimoFormat({ cells: [{ cellType: 'markdown', content }] })
 
-    expect(result).toContain('Escape them: print(\\""")\\\n')
-    expect(parseMarimoFormat(result).cells[0].content).toBe(content)
+    expect(result).toContain('Keep \\""" but split \\\\"""+\'"""\'+r""" here')
   })
 
   it('reopens a SQL f-string with f after an escaped triple quote', () => {
@@ -690,22 +689,20 @@ describe('String escaping', () => {
 })
 
 describe('Marimo format roundtrip', () => {
-  it('preserves triple quotes in markdown and SQL cells', () => {
+  it('preserves triple quotes and indentation in markdown and SQL cells', () => {
     const app = {
       cells: [
         { cellType: 'markdown' as const, content: 'Docstring example:\n```python\ndef f():\n    """Doc."""\n```' },
         { cellType: 'markdown' as const, content: 'Example:\n```python\nprint("""hi""")\n```\nMore text.' },
+        { cellType: 'markdown' as const, content: 'Keep \\""" but split \\\\""")\\\nMore text.' },
         { cellType: 'sql' as const, content: 'SELECT "say ""hi""", x FROM t', exports: ['df'] },
+        { cellType: 'sql' as const, content: "SELECT 'first\n  second' AS value", exports: ['df'] },
       ],
     }
 
     const parsed = parseMarimoFormat(serializeMarimoFormat(app))
 
-    expect(parsed.cells.map(cell => cell.content)).toEqual([
-      'Docstring example:\n```python\ndef f():\n    """Doc."""\n```',
-      'Example:\n```python\nprint("""hi""")\n```\nMore text.',
-      'SELECT "say ""hi""", x FROM t',
-    ])
+    expect(parsed.cells.map(cell => cell.content)).toEqual(app.cells.map(cell => cell.content))
   })
 
   it('preserves content during parse → serialize roundtrip', () => {
@@ -754,8 +751,9 @@ if __name__ == "__main__":
       const serialized = serializeMarimoFormat(app)
       const reparsed = parseMarimoFormat(serialized)
 
-      // Cell count should match
-      expect(reparsed.cells.length).toBe(app.cells.length)
+      expect(reparsed.cells.map(({ cellType, content }) => ({ cellType, content }))).toEqual(
+        app.cells.map(({ cellType, content }) => ({ cellType, content }))
+      )
     }
   })
 })
