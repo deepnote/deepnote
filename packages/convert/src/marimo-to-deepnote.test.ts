@@ -44,11 +44,24 @@ app = marimo.App()
 def __():
     mo.md(r"""Older export: print("""+'"'+r"""hi"""+'"'+r""")""")
     return
+
+@app.cell
+def __():
+    mo.md(
+        r"""
+    Formatted: print("""
+        + '"'
+        + r"""hi"""
+        + '"'
+        + r""")
+    """
+    )
+    return
 `
 
     const app = parseMarimoFormat(content)
 
-    expect(app.cells.map(cell => cell.content)).toEqual(['Older export: print("""hi""")'])
+    expect(app.cells.map(cell => cell.content)).toEqual(['Older export: print("""hi""")', 'Formatted: print("""hi""")'])
   })
 
   it('reads back escaped triple quotes after Ruff formatted and fixed the export', () => {

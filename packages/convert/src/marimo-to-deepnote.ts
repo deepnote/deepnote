@@ -113,7 +113,7 @@ export interface MarimoAppInput {
 }
 
 /** `escapeTripleQuote` output; Ruff spaces out the `+` and can drop the `f`, and older exports concatenated `'"'`. */
-const escapedTripleQuote = String.raw`"""(?:\s*\+\s*'"""'\s*\+\s*[rf]?|\+'"'\+r)"""`
+const escapedTripleQuote = String.raw`"""\s*\+\s*'(?:"""'\s*\+\s*[rf]?|"'\s*\+\s*r)"""`
 
 const tripleQuotedBody = String.raw`"""((?:\\[\s\S]|${escapedTripleQuote}|(?!${escapedTripleQuote})[^\\])*?)"""`
 
