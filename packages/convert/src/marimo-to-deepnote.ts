@@ -292,12 +292,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
         String.raw`(?:mo|marimo)\.md\s*\(\s*(?:(?:r|f|rf|fr)?(?:${tripleQuotedBody}|'''([\s\S]*?)'''|"([^"]*)"|'([^']*)'))\s*\)`
       ).exec(body)
       if (mdMatch) {
-        const mdContent =
-          (mdMatch[1] !== undefined ? unescapeTripleQuote(mdMatch[1]) : undefined) ||
-          mdMatch[2] ||
-          mdMatch[3] ||
-          mdMatch[4] ||
-          ''
+        const mdContent = unescapeTripleQuote(mdMatch[1] ?? '') || mdMatch[2] || mdMatch[3] || mdMatch[4] || ''
         cells.push({
           cellType: 'markdown',
           content: mdContent.trim(),
@@ -314,12 +309,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
         String.raw`(?:mo|marimo)\.sql\s*\(\s*(?:f)?(?:${tripleQuotedBody}|'''([\s\S]*?)'''|"([^"]*)"|'([^']*)')\s*(?:,[\s\S]*)?\)`
       ).exec(body)
       if (sqlMatch) {
-        const sqlQuery =
-          (sqlMatch[1] !== undefined ? unescapeTripleQuote(sqlMatch[1]) : undefined) ||
-          sqlMatch[2] ||
-          sqlMatch[3] ||
-          sqlMatch[4] ||
-          ''
+        const sqlQuery = unescapeTripleQuote(sqlMatch[1] ?? '') || sqlMatch[2] || sqlMatch[3] || sqlMatch[4] || ''
         cells.push({
           cellType: 'sql',
           content: sqlQuery.trim(),
