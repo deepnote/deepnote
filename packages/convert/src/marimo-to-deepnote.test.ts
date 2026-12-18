@@ -51,6 +51,44 @@ def __():
     expect(app.cells.map(cell => cell.content)).toEqual(['Older export: print("""hi""")'])
   })
 
+  it('reads back escaped triple quotes after Ruff formatted and fixed the export', () => {
+    const content = `import marimo as mo
+
+app = mo.App()
+
+
+@app.cell
+def __():
+    mo.md(
+        r"""
+    print("""
+        + '"""'
+        + r"""hi"""
+        + '"""'
+        + r""")
+    More text.
+    """
+    )
+    return
+
+
+@app.cell
+def __():
+    df = mo.sql(
+        """
+        SELECT '"""
+        + '"""'
+        + """' AS q, 1 AS x
+        """
+    )
+    return (df,)
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells.map(cell => cell.content)).toEqual(['print("""hi""")\nMore text.', 'SELECT \'"""\' AS q, 1 AS x'])
+  })
+
   it('parses version and app settings', () => {
     const content = `import marimo
 

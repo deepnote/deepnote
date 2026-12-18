@@ -288,7 +288,7 @@ function escapeString(str: string): string {
   )
 }
 
-/** Python raw strings keep the backslash of an escape, so `"""` is concatenated as a regular string instead. */
+/** A raw string can't escape `"""`, so it is concatenated; a quote after a backslash can't end the string and stays. */
 function escapeTripleQuote(str: string, prefix: 'r' | 'f'): string {
-  return str.replace(/"""/g, `"""+'"""'+${prefix}"""`)
+  return str.replace(/\\[\s\S]|"""/g, token => (token === '"""' ? `"""+'"""'+${prefix}"""` : token))
 }

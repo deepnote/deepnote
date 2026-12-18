@@ -112,13 +112,13 @@ export interface MarimoAppInput {
   app: MarimoApp
 }
 
-/** Written by `escapeTripleQuote` in deepnote-to-marimo.ts; older exports concatenated `'"'` instead of `'"""'`. */
-const escapedTripleQuote = String.raw`"""\+'"(?:"")?'\+(?:r|f|rf|fr)?"""`
+/** `escapeTripleQuote` output; Ruff spaces out the `+` and can drop the `f`, and older exports concatenated `'"'`. */
+const escapedTripleQuote = String.raw`"""(?:\s*\+\s*'"""'\s*\+\s*[rf]?|\+'"'\+r)"""`
 
-const tripleQuotedBody = String.raw`"""((?:${escapedTripleQuote}|(?!${escapedTripleQuote})[\s\S])*?)"""`
+const tripleQuotedBody = String.raw`"""((?:\\[\s\S]|${escapedTripleQuote}|(?!${escapedTripleQuote})[^\\])*?)"""`
 
 function unescapeTripleQuote(str: string): string {
-  return str.replace(new RegExp(escapedTripleQuote, 'g'), '"""')
+  return str.replace(new RegExp(String.raw`(\\[\s\S])|${escapedTripleQuote}`, 'g'), (_, pair?: string) => pair ?? '"""')
 }
 
 /**

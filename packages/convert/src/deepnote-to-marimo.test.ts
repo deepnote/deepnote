@@ -587,6 +587,15 @@ describe('String escaping', () => {
     expect(result).toContain('""")')
   })
 
+  it('leaves triple quotes after a backslash in the raw string', () => {
+    const content = 'Escape them: print(\\""")\\\nMore text.'
+
+    const result = serializeMarimoFormat({ cells: [{ cellType: 'markdown', content }] })
+
+    expect(result).toContain('Escape them: print(\\""")\\\n')
+    expect(parseMarimoFormat(result).cells[0].content).toBe(content)
+  })
+
   it('reopens a SQL f-string with f after an escaped triple quote', () => {
     const app = {
       cells: [{ cellType: 'sql' as const, content: 'SELECT \'"""\' AS q, {x} AS v' }],
