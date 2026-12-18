@@ -236,7 +236,10 @@ What that shared creation writes is the file as it stands. A `runInCloud` call's
 sent with the run, not baked into the notebook it creates — otherwise a schedule that joined the
 same creation would inherit that run's one-off arguments as its recurring defaults.
 
-The server binds to `127.0.0.1` and provides no WebSocket, watch, or rendering. Bring your own page
+The server binds to `127.0.0.1` and provides no WebSocket, watch, or rendering. It answers only
+requests addressed to `127.0.0.1`, `localhost`, or `[::1]`, on any port, and its `POST` routes
+refuse a browser request from a page on any other origin, so serve the page that calls them from
+`dir`. Scripts that send no `Origin` header are unaffected. Bring your own page
 — or, to _view_ an existing snapshot rather than run one, read it directly (below); that needs no
 server at all.
 

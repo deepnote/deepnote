@@ -7,7 +7,7 @@ import type { DeepnoteInput } from './load-file'
 import { runInCloud } from './run-in-cloud'
 import { runWithInputs } from './run-with-inputs'
 import type { ScheduleInCloudOptions } from './schedule-in-cloud'
-import type { ServeStaticHandle } from './serve-static'
+import type { RunnerFn, ServeStaticHandle } from './serve-static'
 import { serveStatic } from './serve-static'
 
 // Every other test injects `runner`, which means the defaults — the adapters that map RunOptions
@@ -54,10 +54,11 @@ project:
 version: '1.0.0'
 `
 
-// Raw request so an encoded traversal path is not normalized away by fetch/undici.
-function rawStatus(port: number, path: string): Promise<number> {
+// Raw request so an encoded traversal path is not normalized away by fetch/undici, and so `Host`
+// can be set, which fetch refuses.
+function rawStatus(port: number, path: string, headers: Record<string, string> = {}): Promise<number> {
   return new Promise((resolve, reject) => {
-    const req = request({ host: '127.0.0.1', port, path, method: 'GET' }, res => {
+    const req = request({ host: '127.0.0.1', port, path, method: 'GET', headers }, res => {
       res.resume()
       resolve(res.statusCode ?? 0)
     })
@@ -474,31 +475,60 @@ describe('serveStatic', () => {
     expect(status).toBe(403)
   })
 
-  it('POST /api/run allows a foreign origin when it targets a local kernel', async () => {
-    // The guard exists to protect the cloud token and the project content it can create. A local
-    // run spends neither, so folding the two routes together must not tighten it by accident.
-    const localServer = await serveStatic({
-      dir,
-      notebookPath: join(dir, 'notebook.deepnote'),
-      runTarget: 'local',
-      runner: async () => ({
-        outputs: [],
-        summary: { totalBlocks: 0, executedBlocks: 0, failedBlocks: 0, totalDurationMs: 0 },
-        snapshotYaml: 'ran',
-      }),
+  describe('POST /api/run on a local kernel', () => {
+    const runner = vi.fn<RunnerFn>(async () => ({
+      outputs: [],
+      summary: { totalBlocks: 0, executedBlocks: 0, failedBlocks: 0, totalDurationMs: 0 },
+    }))
+    let localServer: ServeStaticHandle
+
+    beforeEach(async () => {
+      localServer = await serveStatic({ dir, notebookPath: join(dir, 'notebook.deepnote'), runTarget: 'local', runner })
     })
-    try {
+
+    afterEach(async () => {
+      await localServer.close()
+    })
+
+    it.each([
+      // Only the hostname tells this one apart from the server's own page.
+      ['a foreign host on the same port', (port: number) => `http://attacker.example:${port}`],
+      ['a sandboxed iframe', () => 'null'],
+    ])('rejects a browser request from %s', async (_source, originOn) => {
+      // The shape of a cross-site simple request: no preflight, so the server is the only gate.
       const status = await rawPost(
         localServer.port,
         '/api/run',
-        { origin: 'https://attacker.example' },
+        { origin: originOn(localServer.port), 'content-type': 'text/plain;charset=UTF-8' },
+        JSON.stringify({ inputs: { count: '9' } })
+      )
+
+      expect(status).toBe(403)
+      expect(runner).not.toHaveBeenCalled()
+    })
+
+    it('runs a request from its own page', async () => {
+      const status = await rawPost(
+        localServer.port,
+        '/api/run',
+        { origin: `http://127.0.0.1:${localServer.port}` },
+        JSON.stringify({ inputs: { count: '9' } })
+      )
+
+      expect(status).toBe(200)
+      expect(runner).toHaveBeenCalledWith(join(dir, 'notebook.deepnote'), { count: '9' }, expect.any(Object))
+    })
+
+    it('runs a request from its own page opened through a port forward on another port', async () => {
+      const status = await rawPost(
+        localServer.port,
+        '/api/run',
+        { host: 'localhost:8080', origin: 'http://localhost:8080' },
         JSON.stringify({ inputs: {} })
       )
 
       expect(status).toBe(200)
-    } finally {
-      await localServer.close()
-    }
+    })
   })
 
   it('POST /api/schedule-cloud rejects a rebound hostname whose Origin and Host agree', async () => {
@@ -560,7 +590,7 @@ describe('serveStatic', () => {
       const status = await rawPost(
         handle.port,
         '/api/schedule-cloud',
-        { origin: `http://${hostname}:${handle.port}` },
+        { host: `${hostname}:${handle.port}`, origin: `http://${hostname}:${handle.port}` },
         JSON.stringify({ cron: '0 9 * * *' })
       )
 
@@ -621,6 +651,15 @@ describe('serveStatic', () => {
     } finally {
       await failing.close()
     }
+  })
+
+  it.each(['/api/cloud-runs/r1', '/'])('GET %s rejects a rebound hostname', async path => {
+    // A DNS-rebinding page's same-origin GET: its own hostname in Host, and no Origin to check.
+    expect(await rawStatus(handle.port, path, { host: `attacker.example:${handle.port}` })).toBe(403)
+  })
+
+  it('GET answers a loopback Host on another port, as a port forward sends', async () => {
+    expect(await rawStatus(handle.port, '/api/info', { host: 'localhost:8080' })).toBe(200)
   })
 
   it('GET /api/cloud-runs/{runId} returns 400 for a malformed run id, not 500', async () => {
