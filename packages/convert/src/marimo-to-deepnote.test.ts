@@ -123,6 +123,23 @@ def __(mo):
     expect(app.cells.map(cell => cell.content)).toEqual(['# Title\n\n- Item\n  - Nested', 'SELECT a,\n  b\nFROM t'])
   })
 
+  it('keeps the indentation in SQL that starts on the line of the opening quotes', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def __(mo):
+    df = mo.sql("""SELECT 'first
+      second' AS value""")
+    return df,
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells[0].content).toBe("SELECT 'first\n  second' AS value")
+  })
+
   it('parses version and app settings', () => {
     const content = `import marimo
 

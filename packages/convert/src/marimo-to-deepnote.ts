@@ -319,7 +319,8 @@ export function parseMarimoFormat(content: string): MarimoApp {
         const sqlQuery = unescapeTripleQuote(sqlMatch[1] ?? '') || sqlMatch[2] || sqlMatch[3] || sqlMatch[4] || ''
         cells.push({
           cellType: 'sql',
-          content: stripIndent(sqlQuery).trim(),
+          // SQL that opens on the quote line has no wrapper indentation; its spaces can belong to a string literal.
+          content: (/^\s*\n/.test(sqlQuery) ? stripIndent(sqlQuery) : sqlQuery).trim(),
           functionName,
           ...(dependencies && dependencies.length > 0 ? { dependencies } : {}),
           ...(exports && exports.length > 0 ? { exports } : {}),
