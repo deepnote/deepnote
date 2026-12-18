@@ -121,6 +121,13 @@ function unescapeTripleQuote(str: string): string {
   return str.replace(new RegExp(String.raw`(\\[\s\S])|${escapedTripleQuote}`, 'g'), (_, pair?: string) => pair ?? '"""')
 }
 
+/** Removes the indentation that all lines after the first share, as Marimo does when it renders markdown. */
+function stripIndent(str: string): string {
+  const indents = str.match(/(?<=\n)[ \t]*(?=\S)/g)
+  const indent = indents?.reduce((shortest, current) => (current.length < shortest.length ? current : shortest))
+  return indent ? str.replaceAll(`\n${indent}`, '\n') : str
+}
+
 /**
  * Parses a Marimo Python file into a MarimoApp structure.
  *
@@ -295,7 +302,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
         const mdContent = unescapeTripleQuote(mdMatch[1] ?? '') || mdMatch[2] || mdMatch[3] || mdMatch[4] || ''
         cells.push({
           cellType: 'markdown',
-          content: mdContent.trim(),
+          content: stripIndent(mdContent).trim(),
           functionName,
           ...(dependencies && dependencies.length > 0 ? { dependencies } : {}),
           ...(hidden ? { hidden } : {}),
@@ -312,7 +319,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
         const sqlQuery = unescapeTripleQuote(sqlMatch[1] ?? '') || sqlMatch[2] || sqlMatch[3] || sqlMatch[4] || ''
         cells.push({
           cellType: 'sql',
-          content: sqlQuery.trim(),
+          content: stripIndent(sqlQuery).trim(),
           functionName,
           ...(dependencies && dependencies.length > 0 ? { dependencies } : {}),
           ...(exports && exports.length > 0 ? { exports } : {}),

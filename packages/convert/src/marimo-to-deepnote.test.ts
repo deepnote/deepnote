@@ -89,6 +89,40 @@ def __():
     expect(app.cells.map(cell => cell.content)).toEqual(['print("""hi""")\nMore text.', 'SELECT \'"""\' AS q, 1 AS x'])
   })
 
+  it('removes the indentation Marimo adds to multi-line markdown and SQL', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def __(mo):
+    mo.md(
+        r"""
+        # Title
+
+        - Item
+          - Nested
+        """
+    )
+    return
+
+@app.cell
+def __(mo):
+    df = mo.sql(
+        f"""
+        SELECT a,
+          b
+        FROM t
+          """
+    )
+    return df,
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells.map(cell => cell.content)).toEqual(['# Title\n\n- Item\n  - Nested', 'SELECT a,\n  b\nFROM t'])
+  })
+
   it('parses version and app settings', () => {
     const content = `import marimo
 
