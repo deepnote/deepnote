@@ -369,12 +369,14 @@ Apps published from notebook blocks are deprecated; do not build new ones.
 | `deepnote streamlit publish <file>`           | Serve a project file as a Streamlit app, optionally uploading it first.                                                                                                                                                                                                                             |
 | `deepnote sync [dir]`                         | Sync Deepnote Cloud projects with a local directory, both ways: pull every project into `<folder path>/<project name>/` (one `.deepnote` per notebook), push local edits back (the exact-inverse ZIP import). State in `.deepnote-sync.json`; conflicts prompt (or `--on-conflict skip\|override`). |
 | `deepnote integrations pull\|add\|edit\|auth` | Manage database integrations in the local integrations file (`pull`, `add`, `edit`); `auth` authenticates a `big-query` + Google OAuth integration for local `deepnote run`, storing its token under `~/.deepnote/` instead                                                                         |
+| `deepnote notebooks rename <id> <name>`       | Rename a Deepnote Cloud notebook. Naming it `Init` designates the project's init notebook.                                                                                                                                                                                                          |
 
 ### CLI Command References
 
 - [Run command](references/cli-run.md)
 - [Schedule command](references/cli-schedule.md)
 - [Publish commands](references/cli-publish.md)
+- [Notebook commands](references/cli-notebooks.md)
 - [Convert command](references/cli-convert.md)
 - [Sync command](references/cli-sync.md)
 - [Analysis commands](references/cli-analysis.md)
