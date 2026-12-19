@@ -37,6 +37,8 @@ Workspace instructions are also used in guests' requests in the workspace's proj
   - Interaction style
   - Code styling preferences
 
+Custom instructions apply to all your requests. For instructions about one kind of task that your team shares, use [skills](/docs/skills).
+
 ## Example use case
 
 Let's look at a practical example:
