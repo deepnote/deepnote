@@ -81,8 +81,22 @@ export function serializeMarimoFormat(app: MarimoApp): string {
   lines.push('')
 
   // Cells can only see names defined in setup or by another cell.
-  // Conservatively skip setup if a code cell might already bind mo.
-  const mayDefineMo = app.cells.some(cell => cell.cellType === 'code' && /\bmo\b/.test(cell.content))
+  const mayDefineMo = app.cells.some(cell => {
+    if (cell.cellType !== 'code') return false
+
+    // Stay conservative when a string can span multiple lines.
+    if (/"""|'''|\\\r?\n/.test(cell.content)) return /\bmo\b/.test(cell.content.normalize('NFKC'))
+
+    return cell.content.split(/\r?\n/).some(line => {
+      // Only discard unambiguous comments and simple string assignments.
+      // An f-string may itself bind mo, or precede another statement.
+      const code = line
+        .replace(/^([^'"#]*)#.*/, '$1')
+        .replace(/^([ \t]*\w+[ \t]*=)[ \t]*(?:"[^"\\]*"|'[^'\\]*')[ \t]*(?:#.*)?$/, '$1')
+      // Python normalizes identifiers, so a fullwidth alias can also bind mo.
+      return /\bmo\b/.test(code.normalize('NFKC'))
+    })
+  })
   if (hasMarkdownOrSqlCells && !mayDefineMo) {
     lines.push('with app.setup:', '    import marimo as mo', '')
   }

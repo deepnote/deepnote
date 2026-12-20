@@ -539,9 +539,26 @@ describe('Marimo import handling', () => {
     expect(result).toContain('    import marimo as mo')
   })
 
+  it('adds setup when mo only occurs in comments or string literals', () => {
+    for (const content of ['# mo', "s = 'mo'", 's = "mo"', 'x = 1 # mo']) {
+      const result = serializeMarimoFormat({
+        cells: [
+          { cellType: 'code', content },
+          { cellType: 'markdown', content: 'hi' },
+        ],
+      })
+      expect(result).toContain('with app.setup:\n    import marimo as mo')
+    }
+  })
+
   it('avoids setup conflicts with existing bindings', () => {
     for (const content of [
       'import math, marimo as mo',
+      'import marimo as ｍｏ',
+      's = """demo\n#"""; import marimo as mo',
+      's = f"{"#"}"; import marimo as mo',
+      'import marimo\ns = f"{(mo := marimo)}"',
+      's = "#"; import marimo as mo',
       'if True:\n    import marimo as mo',
       'import marimo\nmo = marimo',
       'start = \'"""\'\nimport marimo as mo\nend = \'"""\'',
