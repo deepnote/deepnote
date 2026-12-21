@@ -63,7 +63,7 @@ Click the Python environment selector to open **Environment selection**, where y
 
 <Callout status="info">
 
-If the built-in environments don't meet your needs, no problem. You may **define a local Dockerfile** or bring your own image from any registry (e.g., ECR, Docker Hub, etc.). To learn more about custom environments, [hop over here](https://deepnote.com/docs/custom-environments).
+If the built-in environments don't meet your needs, no problem. You can bring your own image from any registry (e.g., ECR, Docker Hub, etc.). To learn more about custom environments, [hop over here](https://deepnote.com/docs/custom-environment).
 
 </Callout>
 
