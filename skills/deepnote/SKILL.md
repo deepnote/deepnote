@@ -59,6 +59,7 @@ Each entry in `project.notebooks` has:
 - `executionMode` - `block` (run individually) or `downstream` (run with dependents)
 - `blocks` - Array of content blocks
 - `workingDirectory` - Optional base directory for file operations
+- `jupyterMetadata` - Optional notebook metadata restored on Jupyter export
 
 ## Blocks
 
