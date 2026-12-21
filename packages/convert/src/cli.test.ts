@@ -309,6 +309,31 @@ version: "1.0.0"`
     expect(notebook.cells.length).toBeGreaterThan(0)
   })
 
+  it.each([
+    { outputs: 'kept', clearOutputs: false },
+    { outputs: 'cleared', clearOutputs: true },
+  ])(
+    'keeps saved widget state in the snapshot and restores it on export, with cell outputs $outputs',
+    async ({ clearOutputs }) => {
+      const fixturePath = path.join(__dirname, '../../../test-fixtures/colab-widgets-sample.ipynb')
+      const original: JupyterNotebook = JSON.parse(await fs.readFile(fixturePath, 'utf-8'))
+      const notebook = clearOutputs
+        ? { ...original, cells: original.cells.map(cell => ({ ...cell, outputs: [] })) }
+        : original
+      const notebookPath = path.join(tempDir, 'widgets.ipynb')
+      await fs.writeFile(notebookPath, JSON.stringify(notebook), 'utf-8')
+
+      const deepnotePath = await convert({ inputPath: notebookPath, cwd: tempDir })
+      const outputDir = await convert({ inputPath: deepnotePath, cwd: tempDir })
+
+      const sourceYaml = await fs.readFile(deepnotePath, 'utf-8')
+      const [exportedFile] = await fs.readdir(outputDir)
+      const exported: JupyterNotebook = JSON.parse(await fs.readFile(path.join(outputDir, exportedFile), 'utf-8'))
+      expect(sourceYaml).not.toContain('widget-state')
+      expect(exported.metadata).toMatchObject(original.metadata)
+    }
+  )
+
   it('throws error for non-existent paths', async () => {
     const nonExistentPath = path.join(tempDir, 'does-not-exist.ipynb')
 

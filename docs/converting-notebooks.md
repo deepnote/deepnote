@@ -202,7 +202,7 @@ version: "1.0.0"
 - **Raw cells**: Raw cells are not currently converted
 - **Widgets**: Interactive widgets may not be fully preserved
 - **Extensions**: Jupyter extensions and custom cell types are not supported
-- **Kernel metadata**: Kernel-specific metadata is not preserved
+- **Notebook metadata**: Notebook-level metadata (kernel spec, Colab and Kaggle settings) is kept in the `.deepnote` file and restored by `deepnote-convert --outputFormat jupyter`. The Deepnote web app does not keep it
 
 ## Converting Deepnote projects back to Jupyter notebooks
 
