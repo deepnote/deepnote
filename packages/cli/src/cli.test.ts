@@ -1,7 +1,21 @@
+import { execFileSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createProgram, run } from './cli'
 import { resetOutputConfig } from './output'
 import { version } from './version'
+
+function runBashCompletion(script: string, words: string[]): string[] {
+  const invocation = [
+    script,
+    'COMP_WORDS=("$@")',
+    `COMP_CWORD=$((\${#COMP_WORDS[@]} - 1))`,
+    '_deepnote_completions',
+    `printf '%s\\n' "\${COMPREPLY[@]}"`,
+  ].join('\n')
+  const output = execFileSync('bash', ['-c', invocation, 'bash', ...words], { encoding: 'utf8' })
+
+  return output.trim().split('\n').filter(Boolean)
+}
 
 describe('CLI', () => {
   beforeEach(() => {
@@ -82,6 +96,16 @@ describe('CLI', () => {
 
       expect(completionCmd).toBeDefined()
       expect(completionCmd?.description()).toBe('Generate shell completion scripts')
+    })
+
+    it('notebooks rename command is properly configured', () => {
+      const program = createProgram()
+      const notebooksCmd = program.commands.find(cmd => cmd.name() === 'notebooks')
+      const renameCmd = notebooksCmd?.commands.find(cmd => cmd.name() === 'rename')
+
+      expect(renameCmd).toBeDefined()
+      expect(renameCmd?.description()).toBe('Rename a notebook in Deepnote Cloud')
+      expect(renameCmd?.options.map(option => option.flags)).toContain('-o, --output <format>')
     })
 
     it('schedule command is properly configured', () => {
@@ -205,6 +229,23 @@ describe('CLI', () => {
             if [[ "\${subcommand}" == "integrations" || "\${subcommand}" == "auth" ]]; then
                 if [[ "\${cur}" == -* ]]; then
                     COMPREPLY=( $(compgen -W "--file --env-file --domain --url --token" -- "\${cur}") )`)
+      expect(runBashCompletion(output, ['deepnote', 'notebooks', 'rename', 'notebook-id', 'New name', '--'])).toEqual([
+        '--url',
+        '--token',
+        '--output',
+      ])
+      expect(runBashCompletion(output, ['deepnote', 'notebooks', 'rename', 'notebook-id', 'New name', '-'])).toEqual([
+        '-o',
+        '--url',
+        '--token',
+        '--output',
+      ])
+      expect(
+        runBashCompletion(output, ['deepnote', 'notebooks', 'rename', 'notebook-id', 'New name', '--output', ''])
+      ).toEqual(['json'])
+      expect(
+        runBashCompletion(output, ['deepnote', 'notebooks', 'rename', 'notebook-id', 'New name', '-o', ''])
+      ).toEqual(['json'])
       consoleSpy.mockRestore()
     })
 
@@ -239,6 +280,11 @@ describe('CLI', () => {
       const [authBranch, defaultBranch] = integrationsArgs.split('*)')
       expect(authBranch).toContain("'--domain[Deepnote domain]:domain:'")
       expect(defaultBranch.slice(0, defaultBranch.indexOf('esac'))).not.toContain('--domain')
+      const notebooksBlock = output.slice(
+        output.indexOf("'rename:Rename a notebook in Deepnote Cloud'"),
+        output.indexOf("'notebooks subcommands'")
+      )
+      expect(notebooksBlock).toContain("'1: :->subcommand'")
       consoleSpy.mockRestore()
     })
 
@@ -364,6 +410,15 @@ describe('CLI', () => {
       await expect(program.parseAsync(['validate', 'test.deepnote', '-o', 'toon'], { from: 'user' })).rejects.toThrow(
         'Invalid output format'
       )
+    })
+
+    it('errors when invalid output format is used with notebooks rename', async () => {
+      const program = createProgram()
+      program.exitOverride()
+
+      await expect(
+        program.parseAsync(['notebooks', 'rename', 'notebook-id', 'New name', '-o', 'yaml'], { from: 'user' })
+      ).rejects.toThrow('Invalid output format')
     })
   })
 
