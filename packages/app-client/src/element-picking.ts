@@ -4,6 +4,7 @@ import {
   STATIC_FILES_APP_PICK_START_MESSAGE,
   STATIC_FILES_APP_PICK_STOP_MESSAGE,
 } from './protocol'
+import { DeepnoteElementPickingMessageSchema } from './schemas'
 
 const BLOCKED_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'mouseup'] as const
 
@@ -28,6 +29,10 @@ function getShallowHtml(element: Element): string {
     clone.append(childClone)
   }
   return clone.outerHTML
+}
+
+function assertNever(value: never): never {
+  throw new Error(`Unexpected element-picking message: ${JSON.stringify(value)}`)
 }
 
 function blockEvent(event: Event) {
@@ -87,18 +92,25 @@ export function listenForElementPicking() {
     }
   }
 
-  window.addEventListener('message', (event: MessageEvent) => {
+  window.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.source !== window.parent || event.origin !== shellOrigin) {
       return
     }
 
-    if (event.data?.type === STATIC_FILES_APP_PICK_START_MESSAGE) {
-      startPicking()
+    const parsed = DeepnoteElementPickingMessageSchema.safeParse(event.data)
+    if (!parsed.success) {
       return
     }
-    if (event.data?.type === STATIC_FILES_APP_PICK_STOP_MESSAGE) {
-      stopPicking()
-      highlight(null)
+    switch (parsed.data.type) {
+      case STATIC_FILES_APP_PICK_START_MESSAGE:
+        startPicking()
+        break
+      case STATIC_FILES_APP_PICK_STOP_MESSAGE:
+        stopPicking()
+        highlight(null)
+        break
+      default:
+        assertNever(parsed.data)
     }
   })
 }

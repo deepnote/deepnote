@@ -6,7 +6,7 @@ This document provides guidelines for AI coding agents working on the Deepnote m
 
 This is a TypeScript monorepo for Deepnote's open-source packages, managed with pnpm workspaces. The repository contains:
 
-- **packages/app-client** - Browser client for Deepnote data app pages (`window.Deepnote`)
+- **packages/app-client** - Browser client for Deepnote data app pages (`window.Deepnote`) and the types of what it reads from servers and the Deepnote shell
 - **packages/blocks** - Core package for working with Deepnote blocks and notebook files
 - **packages/cli** - Command-line interface for running Deepnote projects locally and on Deepnote Cloud
 - **packages/cloud** - Client for the Deepnote Cloud runs API (trigger a run, poll it, fetch its snapshot)
