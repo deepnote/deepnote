@@ -130,8 +130,13 @@ Choose `runTarget: "cloud"` (the default) to run in Deepnote using `DEEPNOTE_TOK
 to use a local Python environment with `deepnote-toolkit[server]`. Cloud mode creates the notebook
 if it does not exist; local mode writes snapshots beside the notebook and returns no cloud run ID.
 
+Open the page at `127.0.0.1` or `localhost`: the server answers `403` to a request addressed to a
+host name that is not a loopback name.
+
 Build controls from `GET /api/info`, submit inputs to `POST /api/run`, and render outputs in the
-page. Use the `@deepnote/local-runner/snapshot-reader` browser bundle to read snapshot YAML.
+page. Serve that page from the same server: its `POST` routes refuse browser requests from any other
+origin, including a page on another port. Use the `@deepnote/local-runner/snapshot-reader` browser
+bundle to read snapshot YAML.
 For cloud scheduling and run history routes, consult the
 [local-runner API](https://github.com/deepnote/deepnote/tree/main/packages/local-runner#readme) and
 [run app example](https://github.com/deepnote/deepnote/tree/main/examples/local-runner/run-app).

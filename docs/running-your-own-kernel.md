@@ -13,6 +13,10 @@ Some features don't work yet. This includes the variable explorer, SQL cells, in
 </Callout>
 
 <Callout status="info">
+Building a Dockerfile in Deepnote stops working on January 15, 2027. Build the images on this page outside Deepnote, push them to a registry, and add them as a [custom environment](/docs/custom-environment#move-a-dockerfile-environment-to-a-hosted-image).
+</Callout>
+
+<Callout status="info">
 Deepnote uses the environment variable `DEFAULT_KERNEL_NAME` that you set in the Dockerfile and uses it to create new notebooks with that kernel.
 </Callout>
 
@@ -36,7 +40,7 @@ If you're comfortable using your own Docker image, the preferred way would be to
 
 ## Julia kernel
 
-Use a custom Dockerfile in the environment tab, and build an image with the following code:
+Build an image from the following Dockerfile and add it as a [custom environment](/docs/custom-environment#move-a-dockerfile-environment-to-a-hosted-image):
 
 ```bash
 FROM deepnote/python:3.7
@@ -53,7 +57,7 @@ ENV DEFAULT_KERNEL_NAME "julia-1.6"
 
 ## Bash kernel
 
-Use a custom Dockerfile in the environment tab, and build an image with the following code:
+Build an image from the following Dockerfile and add it as a [custom environment](/docs/custom-environment#move-a-dockerfile-environment-to-a-hosted-image):
 
 ```bash
 FROM deepnote/python:3.7
@@ -65,7 +69,7 @@ ENV DEFAULT_KERNEL_NAME "bash"
 
 ## Scala 2.12 kernel (Almond 0.13.2)
 
-Use a custom Dockerfile in the environment tab, and build an image with the following code:
+Build an image from the following Dockerfile and add it as a [custom environment](/docs/custom-environment#move-a-dockerfile-environment-to-a-hosted-image):
 
 ```bash
 FROM almondsh/almond:latest
@@ -75,7 +79,7 @@ ENV DEFAULT_KERNEL_NAME "scala212"
 
 ## Racket kernel
 
-Use a custom Dockerfile in the environment tab, and build an image with the following code:
+Build an image from the following Dockerfile and add it as a [custom environment](/docs/custom-environment#move-a-dockerfile-environment-to-a-hosted-image):
 
 ```bash
 FROM deepnote/python:3.7
@@ -117,7 +121,7 @@ You can [clone this project from Deepnote](https://deepnote.com/project/ead07c75
 
 ## Ruby
 
-Use custom Dockerfile in the environment tab, and build an image with the following code:
+Build an image from the following Dockerfile and add it as a [custom environment](/docs/custom-environment#move-a-dockerfile-environment-to-a-hosted-image):
 
 ```bash
 FROM deepnote/python:3.7
