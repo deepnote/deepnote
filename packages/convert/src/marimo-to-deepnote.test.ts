@@ -35,6 +35,124 @@ function getMockedRandomUUID() {
 }
 
 describe('parseMarimoFormat', () => {
+  it('reads back triple quotes escaped by older exports', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def __():
+    mo.md(r"""Older export: print("""+'"'+r"""hi"""+'"'+r""")""")
+    return
+
+@app.cell
+def __():
+    mo.md(
+        r"""
+    Formatted: print("""
+        + '"'
+        + r"""hi"""
+        + '"'
+        + r""")
+    """
+    )
+    return
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells.map(cell => cell.content)).toEqual(['Older export: print("""hi""")', 'Formatted: print("""hi""")'])
+  })
+
+  it('reads back escaped triple quotes after Ruff formatted and fixed the export', () => {
+    const content = `import marimo as mo
+
+app = mo.App()
+
+
+@app.cell
+def __():
+    mo.md(
+        r"""
+    print("""
+        + '"""'
+        + r"""hi"""
+        + '"""'
+        + r""")
+    More text.
+    """
+    )
+    return
+
+
+@app.cell
+def __():
+    df = mo.sql(
+        """
+        SELECT '"""
+        + '"""'
+        + """' AS q, 1 AS x
+        """
+    )
+    return (df,)
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells.map(cell => cell.content)).toEqual(['print("""hi""")\nMore text.', 'SELECT \'"""\' AS q, 1 AS x'])
+  })
+
+  it('removes the indentation Marimo adds to multi-line markdown and SQL', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def __(mo):
+    mo.md(
+        r"""
+        # Title
+
+        - Item
+          - Nested
+        """
+    )
+    return
+
+@app.cell
+def __(mo):
+    df = mo.sql(
+        f"""
+        SELECT a,
+          b
+        FROM t
+          """
+    )
+    return df,
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells.map(cell => cell.content)).toEqual(['# Title\n\n- Item\n  - Nested', 'SELECT a,\n  b\nFROM t'])
+  })
+
+  it('keeps the indentation in SQL that starts on the line of the opening quotes', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def __(mo):
+    df = mo.sql("""SELECT 'first
+      second' AS value""")
+    return df,
+`
+
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells[0].content).toBe("SELECT 'first\n  second' AS value")
+  })
+
   it('parses version and app settings', () => {
     const content = `import marimo
 
