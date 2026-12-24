@@ -9,6 +9,7 @@
     "coverage/**",
     "*.min.js",
     "*.min.css",
+    "**/.venv/**",
     "**/__marimo__/**",
     "openapi-types/deepnote-cloud-api.generated.d.ts",
     "cspell.json"
