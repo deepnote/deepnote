@@ -320,12 +320,18 @@ importers:
       '@deepnote/convert':
         specifier: workspace:*
         version: link:../convert
+      '@deepnote/database-integrations':
+        specifier: workspace:*
+        version: link:../database-integrations
       '@deepnote/runtime-core':
         specifier: workspace:*
         version: link:../runtime-core
       '@jupyterlab/nbformat':
         specifier: ^4.6.3
         version: 4.6.3
+      dotenv:
+        specifier: ^17.4.2
+        version: 17.4.2
     devDependencies:
       '@types/node':
         specifier: 22.20.1

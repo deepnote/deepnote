@@ -11,10 +11,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-// In a real project: `import { ... } from '@deepnote/database-integrations'` and '@deepnote/local-runner'.
-import { getEnvironmentVariablesForIntegrations } from '../../../packages/database-integrations/dist/index.js'
+// In a real project: `import { ... } from '@deepnote/local-runner'`.
 import { runWithInputs, serveStatic } from '../../../packages/local-runner/dist/index.js'
-import { buildLocal, buildSite, LOCAL_INTEGRATIONS } from './build.mjs'
+import { buildLocal, buildSite } from './build.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const example = join(here, '..')
@@ -23,13 +22,6 @@ const agentModel = process.env.PREVIEW_AGENT_MODEL ?? (process.env.ANTHROPIC_API
 const keyVar = (agentModel ?? '').startsWith('claude-') ? 'ANTHROPIC_API_KEY' : 'OPENAI_API_KEY'
 const python = process.env.DEEPNOTE_PYTHON ?? 'python3'
 const hubPort = Number(process.env.PORT ?? 4747)
-
-// `deepnote run` reads `.deepnote.env.yaml` and hands its integrations to the kernel as environment
-// variables. `serveStatic` doesn't yet, so the launcher sets them for the kernels it starts.
-for (const { name, value } of getEnvironmentVariablesForIntegrations(LOCAL_INTEGRATIONS, { projectRootDirectory: here })
-  .envVars) {
-  process.env[name] = value
-}
 
 // Each local run starts a deepnote-toolkit server on fixed ports, so two at once collide. Run one at
 // a time across all apps; for each app, a request still waiting is replaced by a newer one, since its

@@ -4,11 +4,12 @@ import { join } from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
 import { serializeDeepnoteSnapshot } from '@deepnote/blocks'
 import type { AgentStreamEvent, BlockExecutionResult, ExecutionOptions, ExecutionSummary } from '@deepnote/runtime-core'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock the execution engine so tests need no Python / deepnote-toolkit. `vi.hoisted` makes the
 // mock fns available inside the hoisted `vi.mock` factory; a real class keeps `new` working.
 const engineMock = vi.hoisted(() => ({
+  construct: vi.fn(),
   start: vi.fn(async () => {}),
   stop: vi.fn(async () => {}),
   runProject: vi.fn(),
@@ -17,6 +18,9 @@ const engineMock = vi.hoisted(() => ({
 vi.mock('@deepnote/runtime-core', () => ({
   detectDefaultPython: () => '/usr/bin/python3',
   ExecutionEngine: class {
+    constructor(config: unknown) {
+      engineMock.construct(config)
+    }
     start = engineMock.start
     stop = engineMock.stop
     runProject = engineMock.runProject
@@ -230,6 +234,57 @@ describe('runWithInputs', () => {
   it('rejects persistSnapshot:true for a path-less input before starting the engine', async () => {
     await expect(runWithInputs(NOTEBOOK, {}, { persistSnapshot: true })).rejects.toThrow(/requires a file path/)
     expect(engineMock.start).not.toHaveBeenCalled()
+  })
+
+  describe('integrations', () => {
+    const INTEGRATIONS = `integrations:
+  - id: deepnote-dataframe-sql
+    name: DataFrame SQL
+    type: pandas-dataframe
+    metadata: {}
+`
+    let dir: string
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'lr-run-'))
+    })
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true })
+    })
+
+    it('hands the kernel the integrations declared next to the notebook', async () => {
+      writeFileSync(join(dir, 'nb.deepnote'), NOTEBOOK)
+      writeFileSync(join(dir, '.deepnote.env.yaml'), INTEGRATIONS)
+
+      await runWithInputs(join(dir, 'nb.deepnote'), {}, { persistSnapshot: false })
+
+      expect(engineMock.construct).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ env: { SQL_DEEPNOTE_DATAFRAME_SQL: expect.stringContaining('duckdb') } })
+      )
+    })
+
+    it('reads them from workingDirectory when it is set', async () => {
+      writeFileSync(join(dir, '.deepnote.env.yaml'), INTEGRATIONS)
+
+      await runWithInputs(NOTEBOOK, {}, { workingDirectory: dir })
+
+      expect(engineMock.construct).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ env: { SQL_DEEPNOTE_DATAFRAME_SQL: expect.stringContaining('duckdb') } })
+      )
+    })
+
+    it('still runs, and reports the problem to onWarning, when the integrations file is invalid', async () => {
+      writeFileSync(join(dir, '.deepnote.env.yaml'), 'integrations: [')
+      const onWarning = vi.fn()
+
+      const result = await runWithInputs(NOTEBOOK, {}, { workingDirectory: dir, onWarning })
+
+      expect(result.summary.failedBlocks).toBe(0)
+      expect(onWarning).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('.deepnote.env.yaml'))
+      // The engine reports its own non-fatal problems through the same callback.
+      expect(capturedOptions?.onWarning).toBe(onWarning)
+    })
   })
 
   it('skips persistence when persistSnapshot is false, even for a path input', async () => {

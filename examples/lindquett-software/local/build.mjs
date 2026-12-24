@@ -13,9 +13,6 @@ import { deserializeDeepnoteFile, serializeDeepnoteFile } from '../../../package
 
 // SQL blocks in these notebooks query data frames. Deepnote Cloud provides that connection; a local
 // run reads it from `.deepnote.env.yaml` next to the notebook.
-export const LOCAL_INTEGRATIONS = [
-  { id: 'deepnote-dataframe-sql', name: 'DataFrame SQL', type: 'pandas-dataframe', metadata: {} },
-]
 const LOCAL_INTEGRATIONS_YAML = `integrations:
   - id: deepnote-dataframe-sql
     name: DataFrame SQL

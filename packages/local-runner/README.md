@@ -41,6 +41,18 @@ for (const { blockId, outputs } of outputs) {
 - A failing block is reported via `summary.failedBlocks` — it is **not** thrown. Only
   infrastructure/config errors throw (no Python env, missing toolkit, an invalid file).
 
+### Database integrations
+
+SQL blocks connect through the integrations in `.deepnote.env.yaml` next to the notebook (or in
+`workingDirectory`, when set), the same file `deepnote run` reads. `env:` references in it resolve
+against `process.env`, then a `.env` file in the same directory.
+
+- The connections go only to the kernel of that run; `process.env` is not changed.
+- An integration that can't be loaded doesn't stop the run. Pass `onWarning` to `runWithInputs` or
+  `serveStatic` to hear about it.
+- Integrations with per-user authentication, such as BigQuery with Google OAuth, are not supported
+  here. Run those notebooks with `deepnote run`. Integrations are not fetched from Deepnote Cloud either.
+
 ### Stream output live
 
 Two callbacks deliver output incrementally instead of waiting for the whole run — a code block's
@@ -189,6 +201,7 @@ const { port, close } = await serveStatic({
   dir: "./public", // your index.html + assets
   notebookPath: "examples/6_with_inputs.deepnote",
   // runTarget: "local",  // omit for Deepnote Cloud
+  // onWarning: console.warn,  // problems that don't stop a run
 });
 // GET  /api/info       -> { notebook, inputs, runTarget }  (input blocks, to build controls)
 // POST /api/run        -> { inputs } -> { target, success, outputs, snapshotYaml, ... }

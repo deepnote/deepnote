@@ -79,6 +79,8 @@ export interface ServeStaticOptions {
   runTarget?: RunTarget
   /** Bearer token for cloud runs. Defaults to `DEEPNOTE_TOKEN` in the environment. */
   cloudToken?: string
+  /** Called for problems that don't stop a run, such as an integration that could not be loaded. */
+  onWarning?: (message: string) => void
   /**
    * Override the runner behind `POST /api/run` (advanced; mainly for testing). Defaults to
    * `runInCloud`, or to `runWithInputs` when `runTarget` names a local kernel.
@@ -126,7 +128,8 @@ const CONTENT_TYPES: Record<string, string> = {
  *   Defaults to Deepnote Cloud (needs a token: `cloudToken` or `DEEPNOTE_TOKEN`), creating the
  *   notebook there first if it doesn't exist, so one call is always enough. With
  *   `runTarget: 'local'` it runs in a local Python kernel instead and writes a snapshot next to
- *   `notebookPath` (like `deepnote run`) unless `persistSnapshot: false`.
+ *   `notebookPath` (like `deepnote run`) unless `persistSnapshot: false`. Integrations come from
+ *   `.deepnote.env.yaml` next to `notebookPath`.
  * - `GET  /api/cloud-runs` → `{ runs, viewUrl }` — the notebook's run history in Deepnote. Answers
  *   `{ runs: [] }` rather than an error when there's no token or the notebook isn't in Deepnote.
  * - `GET  /api/cloud-runs/{runId}` → `{ status, success, outputs, snapshotYaml }` — one past run's
@@ -161,8 +164,10 @@ export function serveStatic(options: ServeStaticOptions): Promise<ServeStaticHan
           runWithInputs(input, inputs, {
             pythonEnv: runOptions?.pythonEnv,
             persistSnapshot: runOptions?.persistSnapshot,
+            onWarning: options.onWarning,
           })
-      : (input, inputs, runOptions) => runInCloud(input, inputs, { token: runOptions?.token }))
+      : (input, inputs, runOptions) =>
+          runInCloud(input, inputs, { token: runOptions?.token, onWarning: options.onWarning }))
 
   const server = createServer((req, res) => {
     handle(req, res).catch(error => {
