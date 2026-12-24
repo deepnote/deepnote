@@ -41,8 +41,10 @@
     "@deepnote/blocks": "workspace:*",
     "@deepnote/cloud": "workspace:*",
     "@deepnote/convert": "workspace:*",
+    "@deepnote/database-integrations": "workspace:*",
     "@deepnote/runtime-core": "workspace:*",
-    "@jupyterlab/nbformat": "^4.6.3"
+    "@jupyterlab/nbformat": "^4.6.3",
+    "dotenv": "^17.4.2"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

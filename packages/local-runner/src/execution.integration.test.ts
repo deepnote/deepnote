@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
   createToolkitLeakGuard,
@@ -40,6 +43,40 @@ project:
 version: '1.0.0'
 `
 
+const SQL_NOTEBOOK = `metadata:
+  createdAt: '2026-01-01T00:00:00.000Z'
+project:
+  id: p1
+  name: Integration
+  notebooks:
+    - id: nb1
+      name: NB
+      blocks:
+        - blockGroup: g1
+          content: |-
+            import pandas as pd
+            orders = pd.DataFrame({'amount': [10, 20, 12]})
+          id: c1
+          metadata: {}
+          sortingKey: a0
+          type: code
+        - blockGroup: g2
+          content: SELECT SUM(amount) AS total FROM orders
+          id: s1
+          metadata:
+            sql_integration_id: deepnote-dataframe-sql
+            deepnote_variable_name: totals
+          sortingKey: a1
+          type: sql
+        - blockGroup: g3
+          content: print(f"total = {int(totals['total'].sum())}")
+          id: c2
+          metadata: {}
+          sortingKey: a2
+          type: code
+version: '1.0.0'
+`
+
 describe('runWithInputs against a real deepnote-toolkit server', () => {
   let leakGuard: ToolkitLeakGuard
 
@@ -62,5 +99,29 @@ describe('runWithInputs against a real deepnote-toolkit server', () => {
 
     expect(stdout).toContain('count = 7')
     expect(result.summary.failedBlocks).toBe(0)
+  })
+  it('runs a SQL block against an integration declared in .deepnote.env.yaml', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lr-integration-'))
+    try {
+      writeFileSync(join(dir, 'nb.deepnote'), SQL_NOTEBOOK)
+      writeFileSync(
+        join(dir, '.deepnote.env.yaml'),
+        `integrations:
+  - id: deepnote-dataframe-sql
+    name: DataFrame SQL
+    type: pandas-dataframe
+    metadata: {}
+`
+      )
+
+      const result = await runWithInputs(join(dir, 'nb.deepnote'), {}, { pythonEnv: python, persistSnapshot: false })
+
+      expect(result.summary.failedBlocks).toBe(0)
+      expect(result.outputs.find(o => o.blockId === 'c2')?.outputs).toEqual([
+        expect.objectContaining({ text: 'total = 42\n' }),
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

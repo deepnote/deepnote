@@ -238,10 +238,12 @@ describe('serveStatic', () => {
   })
 
   it('defaults POST /api/run to runInCloud, forwarding the cloud token', async () => {
+    const onWarning = vi.fn()
     const server = await serveStatic({
       dir,
       notebookPath: join(dir, 'notebook.deepnote'),
       cloudToken: 'default-token',
+      onWarning,
     })
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/api/run`, {
@@ -250,7 +252,11 @@ describe('serveStatic', () => {
         body: JSON.stringify({ inputs: { count: 1 } }),
       })
       expect(((await res.json()) as { target: string }).target).toBe('cloud')
-      expect(runInCloud).toHaveBeenCalledWith(join(dir, 'notebook.deepnote'), { count: 1 }, { token: 'default-token' })
+      expect(runInCloud).toHaveBeenCalledWith(
+        join(dir, 'notebook.deepnote'),
+        { count: 1 },
+        { token: 'default-token', onWarning }
+      )
       expect(runWithInputs).not.toHaveBeenCalled()
     } finally {
       await server.close()
@@ -258,12 +264,14 @@ describe('serveStatic', () => {
   })
 
   it('defaults a local run target to runWithInputs, forwarding the kernel options', async () => {
+    const onWarning = vi.fn()
     const server = await serveStatic({
       dir,
       notebookPath: join(dir, 'notebook.deepnote'),
       runTarget: 'local',
       pythonEnv: '/venv/bin/python',
       persistSnapshot: false,
+      onWarning,
     })
     try {
       const res = await fetch(`http://127.0.0.1:${server.port}/api/run`, {
@@ -275,7 +283,7 @@ describe('serveStatic', () => {
       expect(runWithInputs).toHaveBeenCalledWith(
         join(dir, 'notebook.deepnote'),
         { count: 2 },
-        { pythonEnv: '/venv/bin/python', persistSnapshot: false }
+        { pythonEnv: '/venv/bin/python', persistSnapshot: false, onWarning }
       )
       expect(runInCloud).not.toHaveBeenCalled()
     } finally {

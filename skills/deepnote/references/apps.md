@@ -128,7 +128,8 @@ const { port, close } = await serveStatic({
 
 Choose `runTarget: "cloud"` (the default) to run in Deepnote using `DEEPNOTE_TOKEN`, or `"local"`
 to use a local Python environment with `deepnote-toolkit[server]`. Cloud mode creates the notebook
-if it does not exist; local mode writes snapshots beside the notebook and returns no cloud run ID.
+if it does not exist; local mode writes snapshots beside the notebook and returns no cloud run ID. In local mode, SQL blocks
+use the integrations in `.deepnote.env.yaml` beside the notebook, as `deepnote run` does.
 
 Open the page at `127.0.0.1` or `localhost`: the server answers `403` to a request addressed to a
 host name that is not a loopback name.

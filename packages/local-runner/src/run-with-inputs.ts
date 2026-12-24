@@ -8,11 +8,15 @@ import { detectDefaultPython, ExecutionEngine } from '@deepnote/runtime-core'
 import { applyInputOverrides } from './apply-input-overrides'
 import type { DeepnoteInput } from './load-file'
 import { loadDeepnoteFile } from './load-file'
+import { loadIntegrationEnv } from './load-integration-env'
 
 export interface RunWithInputsOptions {
   /** Python venv directory or executable. Defaults to `detectDefaultPython()`. */
   pythonEnv?: string
-  /** Working directory for execution. Defaults to the source file's directory, else `process.cwd()`. */
+  /**
+   * Working directory for execution. Defaults to the source file's directory, else `process.cwd()`.
+   * Integrations are loaded from `.deepnote.env.yaml` in this directory, like `deepnote run`.
+   */
   workingDirectory?: string
   /** Run only this notebook (by name). */
   notebook?: string
@@ -34,6 +38,8 @@ export interface RunWithInputsOptions {
    * agent block's incremental activity; the agent's final text still lands in the snapshot outputs.
    */
   onAgentEvent?: (event: AgentStreamEvent) => void | Promise<void>
+  /** Called for problems that don't stop the run, such as an integration that could not be loaded. */
+  onWarning?: (message: string) => void
 }
 
 export interface RunBlockOutput {
@@ -98,7 +104,8 @@ export async function runWithInputs(
   const pythonEnv = options.pythonEnv ?? detectDefaultPython()
   const workingDirectory = options.workingDirectory ?? (sourcePath ? dirname(sourcePath) : process.cwd())
 
-  const engine = new ExecutionEngine({ pythonEnv, workingDirectory })
+  const env = await loadIntegrationEnv(workingDirectory, options.onWarning)
+  const engine = new ExecutionEngine({ pythonEnv, workingDirectory, env })
   const blockResults: BlockExecutionResult[] = []
   const startedAt = new Date().toISOString()
   let started = false
@@ -117,6 +124,7 @@ export async function runWithInputs(
       },
       onOutput: options.onOutput,
       onAgentEvent: options.onAgentEvent,
+      onWarning: options.onWarning,
     })
 
     const timing = { startedAt, finishedAt: new Date().toISOString() }
