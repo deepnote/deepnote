@@ -821,6 +821,50 @@ with app.setup:
     expect(app.cells[0].content).toBe('# setup imports\nimport math')
   })
 
+  it('takes the cell indentation from the first statement, not from a comment', () => {
+    const app = parseMarimoFormat(`import marimo
+app = marimo.App()
+
+@app.cell
+async def one():
+# load the data
+    x = await load()
+    return (x,)
+`)
+
+    expect(app.cells[0].content).toBe('# load the data\nx = await load()')
+    expect(app.cells[0].exports).toEqual(['x'])
+  })
+
+  it.each([
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ])('keeps cells apart after a string continued over an escaped %s', (_name, newline) => {
+    const source = `import marimo
+app = marimo.App()
+
+@app.cell
+def one():
+    text = 'start\\
+"""'
+    return (text,)
+
+@app.cell
+def two():
+    x = 2
+    return (x,)
+
+@app.cell
+def three():
+    doc = """hello"""
+    return (doc,)
+`
+
+    const app = parseMarimoFormat(source.replaceAll('\n', newline))
+
+    expect(app.cells.map(cell => cell.functionName)).toEqual(['one', 'two', 'three'])
+  })
+
   it.each(['with app.setup:', '@app.class_definition', '@app.cell'])(
     'does not split a cell at %s inside a string',
     construct => {

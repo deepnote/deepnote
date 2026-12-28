@@ -153,7 +153,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
   // `if __name__` block becomes its own segment, which matches nothing below and is skipped.
   // Comments and strings are matched too, and dropped, so a construct inside one is not a boundary.
   const boundaryRegex =
-    /#[^\n]*|("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|(^(?:@app\.(?:cell|function|class_definition)\b|with[ \t]+app\.setup\b|if[ \t]+__name__\b))/gm
+    /#[^\n]*|("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|"(?:\\(?:\r\n|[\s\S])|[^"\\\n])*"|'(?:\\(?:\r\n|[\s\S])|[^'\\\n])*'|(^(?:@app\.(?:cell|function|class_definition)\b|with[ \t]+app\.setup\b|if[ \t]+__name__\b))/gm
   const segmentStarts = Array.from(content.matchAll(boundaryRegex))
     .filter(m => m[2] !== undefined)
     .map(m => m.index)
@@ -259,11 +259,11 @@ export function parseMarimoFormat(content: string): MarimoApp {
     const hidden = /hide_code\s*=\s*True/.test(decoratorArgs)
     const disabled = /disabled\s*=\s*True/.test(decoratorArgs)
 
-    // Find the base indentation level (the indent of the first non-empty line)
+    // Find the base indentation level (the indent of the first statement, as a comment can have any)
     // This is the cell's top-level code indent - we only strip returns at this level
     const lines = body.split('\n')
-    const firstNonEmptyLine = lines.find(l => l.trim().length > 0)
-    const baseIndentMatch = firstNonEmptyLine ? /^(\s*)/.exec(firstNonEmptyLine) : null
+    const firstStatementLine = lines.find(l => /^\s*[^\s#]/.test(l)) ?? lines.find(l => l.trim().length > 0)
+    const baseIndentMatch = firstStatementLine ? /^(\s*)/.exec(firstStatementLine) : null
     const baseIndent = baseIndentMatch?.[1] || ''
 
     // Parse exports from the cell-level return statement (only at base indentation)
