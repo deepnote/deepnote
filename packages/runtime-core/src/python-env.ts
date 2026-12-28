@@ -17,7 +17,7 @@ const BARE_PYTHON_COMMAND = /^python[0-9.]*$/
  * - '/path/to/venv' (venv root with bin/python) → uses bin/python
  *
  * @param pythonPath - Path to Python executable, bin directory, or venv root
- * @returns The resolved path to the Python executable
+ * @returns The absolute path to the Python executable, or the bare command name when given one
  * @throws Error if the path doesn't exist or no Python executable is found
  */
 export async function resolvePythonExecutable(pythonPath: string): Promise<string> {
@@ -40,7 +40,7 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
   if (fileStat.isFile()) {
     const name = basename(pythonPath).toLowerCase()
     if (name.startsWith('python')) {
-      return pythonPath
+      return resolve(pythonPath)
     }
     throw new Error(
       `Path is a file but doesn't appear to be a Python executable: ${pythonPath}\n` +
@@ -90,7 +90,7 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
  */
 async function findPythonInDirectory(dir: string, candidates: string[]): Promise<string | null> {
   for (const candidate of candidates) {
-    const pythonPath = join(dir, candidate)
+    const pythonPath = resolve(dir, candidate)
     const pythonStat = await stat(pythonPath).catch(() => null)
     if (pythonStat?.isFile()) {
       return pythonPath

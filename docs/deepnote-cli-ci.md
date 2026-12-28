@@ -94,7 +94,12 @@ A few things this relies on:
   folder above it, and
   finally the system Python. The workflow passes `--python` so the run always uses the interpreter
   `actions/setup-python` provided, the one the dependencies were installed into, even if the
-  repository also contains a `.venv` or an editor's interpreter setting.
+  repository also contains a `.venv` or an editor's interpreter setting. On Linux and macOS, the CLI
+  uses an editor's `deepnote.json` (including its folder), a `.venv`, or a `venv` only if it belongs
+  to the current user, root, or the owner of a folder the search starts from, such as the notebook's.
+  One that belongs to any other user is skipped with a warning (with `-o json`, shown only under
+  `--debug`), and the search goes on. `--python` and `DEEPNOTE_PYTHON` accept any interpreter,
+  whoever owns it.
 - **Timeouts.** `--block-timeout` interrupts any single block that runs longer than it allows. Set
   it and `--startup-timeout` in CI so a stuck notebook fails in minutes instead of running until the
   job's own timeout.

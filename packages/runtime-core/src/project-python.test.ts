@@ -1,10 +1,16 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import type { Stats } from 'node:fs'
+import { chmod, lstat, mkdir, mkdtemp, open, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BARE_PYTHON_HINT, findIdePythonEnvironment, findLocalVenvPython, resolveProjectPython } from './project-python'
 
+vi.mock('node:fs/promises', { spy: true })
+
+const actualFs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+
 const PROJECT_ID = 'project-123'
+const OTHER_USER_ID = 4242
 /** Project id used by the sidecar fixtures in test-fixtures/ide-sidecar (matches test-fixtures/simple.deepnote). */
 const FIXTURE_PROJECT_ID = '00000000-0000-0000-0000-000000000001'
 const SIDECAR_FIXTURES_DIR = join(__dirname, '../../../test-fixtures/ide-sidecar')
@@ -50,6 +56,23 @@ async function writeSidecar(
   return sidecarPath
 }
 
+/** Matches files by inode, so that `stat` on a symlink still reports the owner of its target. */
+async function reportOwners(ownerByPath: Record<string, number>): Promise<void> {
+  const ownerByInode = new Map<number, number>()
+  for (const [path, uid] of Object.entries(ownerByPath)) {
+    ownerByInode.set((await actualFs.lstat(path)).ino, uid)
+  }
+  const withOwner = (stats: Stats) => Object.assign(stats, { uid: ownerByInode.get(stats.ino) ?? stats.uid })
+
+  vi.mocked(stat).mockImplementation(async path => withOwner(await actualFs.stat(path)))
+  vi.mocked(lstat).mockImplementation(async path => withOwner(await actualFs.lstat(path)))
+  vi.mocked(open).mockImplementation(async path => {
+    const handle = await actualFs.open(path)
+    vi.spyOn(handle, 'stat').mockResolvedValue(withOwner(await handle.stat()))
+    return handle
+  })
+}
+
 describe('resolveProjectPython', () => {
   let tempDir: string
   let workspace: string
@@ -63,6 +86,8 @@ describe('resolveProjectPython', () => {
   })
 
   afterEach(async () => {
+    vi.resetAllMocks()
+    vi.restoreAllMocks()
     await rm(tempDir, { recursive: true, force: true })
   })
 
@@ -264,6 +289,88 @@ describe('resolveProjectPython', () => {
 
       expect(result.source).toBe('default')
     })
+
+    it('skips a sidecar that belongs to another user with a warning and keeps searching', async () => {
+      const { interpreter } = await makeVenv(tempDir)
+      const otherSidecar = await writeSidecar(projectDir, '.vscode', {
+        [PROJECT_ID]: { pythonInterpreter: interpreter },
+      })
+      const ownSidecar = await writeSidecar(workspace, '.vscode', { [PROJECT_ID]: { pythonInterpreter: interpreter } })
+      await reportOwners({ [otherSidecar]: OTHER_USER_ID })
+
+      const result = await resolveProjectPython({ projectId: PROJECT_ID, searchDirs: [projectDir], env: {} })
+
+      expect(result.ide?.sidecarPath).toBe(ownSidecar)
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toContain(otherSidecar)
+      expect(result.warnings[0]).toContain('belongs to another user')
+    })
+
+    it("skips a link to the current user's sidecar when its settings folder belongs to another user", async () => {
+      const { interpreter } = await makeVenv(tempDir)
+      const ownSidecar = await writeSidecar(workspace, '.vscode', { [PROJECT_ID]: { pythonInterpreter: interpreter } })
+      const otherFolder = join(projectDir, '.vscode')
+      const link = join(otherFolder, 'deepnote.json')
+      await mkdir(otherFolder)
+      await symlink(ownSidecar, link)
+      await reportOwners({ [otherFolder]: OTHER_USER_ID, [link]: OTHER_USER_ID })
+
+      const result = await resolveProjectPython({ projectId: PROJECT_ID, searchDirs: [projectDir], env: {} })
+
+      expect(result.ide?.sidecarPath).toBe(ownSidecar)
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toContain(link)
+      expect(result.warnings[0]).toContain('belongs to another user')
+    })
+
+    it('does not warn about a sidecar of another user that has no entry for the project', async () => {
+      const { interpreter } = await makeVenv(tempDir)
+      const otherSidecar = await writeSidecar(projectDir, '.vscode', {
+        'other-project': { pythonInterpreter: interpreter },
+      })
+      await reportOwners({ [otherSidecar]: OTHER_USER_ID })
+
+      const result = await resolveProjectPython({
+        projectId: PROJECT_ID,
+        searchDirs: [projectDir],
+        env: {},
+        fallback: () => 'python',
+      })
+
+      expect(result.source).toBe('default')
+      expect(result.warnings).toEqual([])
+    })
+
+    it.each([
+      { platform: 'win32', searchDir: '/notebooks', source: 'default' },
+      { platform: 'win32', searchDir: '/', source: 'ide' },
+      { platform: 'linux', searchDir: '/notebooks', source: 'ide' },
+    ] as const)(
+      'resolves to $source on $platform when only the root has an entry and $searchDir is searched',
+      async ({ platform, searchDir, source }) => {
+        const { interpreter } = await makeVenv(tempDir)
+        const sidecarPath = await writeSidecar(workspace, '.vscode', {
+          [PROJECT_ID]: { pythonInterpreter: interpreter },
+        })
+        vi.mocked(open).mockImplementation(path =>
+          actualFs.open(path === '/.vscode/deepnote.json' ? sidecarPath : path)
+        )
+        vi.mocked(lstat).mockImplementation(path =>
+          actualFs.lstat(path === '/.vscode' ? join(workspace, '.vscode') : path)
+        )
+        vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
+
+        const result = await resolveProjectPython({
+          projectId: PROJECT_ID,
+          searchDirs: [searchDir],
+          env: {},
+          localVenv: false,
+          fallback: () => 'python',
+        })
+
+        expect(result.source).toBe(source)
+      }
+    )
   })
 
   describe('sidecar fixtures (the contract with the Deepnote extension)', () => {
@@ -451,6 +558,78 @@ describe('resolveProjectPython', () => {
 
       expect(result.source).toBe('default')
       expect(hasToolkit).not.toHaveBeenCalled()
+    })
+
+    it('skips a venv that belongs to another user with a warning, without probing it, and keeps searching', async () => {
+      const otherFolder = join(workspace, 'notebooks')
+      const other = await makeLocalVenv(otherFolder)
+      const own = await makeLocalVenv(workspace)
+      await reportOwners({ [otherFolder]: OTHER_USER_ID, [other.venvPath]: OTHER_USER_ID })
+      const hasToolkit = vi.fn(withToolkit)
+
+      const result = await resolveProjectPython({ searchDirs: [projectDir], env: {}, hasToolkit })
+
+      expect(result.venvPath).toBe(own.venvPath)
+      expect(hasToolkit).toHaveBeenCalledExactlyOnceWith(own.interpreter)
+      expect(result.warnings).toHaveLength(1)
+      expect(result.warnings[0]).toContain(other.venvPath)
+      expect(result.warnings[0]).toContain('belongs to another user')
+    })
+
+    it('judges a symlinked .venv by the owner of the link', async () => {
+      const { venvPath: target } = await makeVenv(tempDir)
+      const link = join(projectDir, '.venv')
+      await symlink(target, link)
+      await reportOwners({ [link]: OTHER_USER_ID })
+
+      const result = await resolveProjectPython({
+        searchDirs: [projectDir],
+        env: {},
+        hasToolkit: withToolkit,
+        fallback: () => 'python',
+      })
+
+      expect(result.source).toBe('default')
+    })
+
+    it.each([
+      { owner: 'root', venvOwner: 0, folderOwner: 1000, currentUser: 1000, source: 'venv' },
+      { owner: 'the search folder owner', venvOwner: 4242, folderOwner: 4242, currentUser: 1000, source: 'venv' },
+      { owner: 'an unmapped user', venvOwner: 65534, folderOwner: 65534, currentUser: 1000, source: 'default' },
+      { owner: 'the unmapped current user', venvOwner: 65534, folderOwner: 65534, currentUser: 65534, source: 'venv' },
+    ])(
+      'resolves to $source when the .venv belongs to $owner',
+      async ({ venvOwner, folderOwner, currentUser, source }) => {
+        const { venvPath } = await makeLocalVenv(projectDir)
+        await reportOwners({ [venvPath]: venvOwner, [projectDir]: folderOwner })
+        vi.spyOn(process, 'getuid').mockReturnValue(currentUser)
+
+        const result = await resolveProjectPython({
+          searchDirs: [projectDir],
+          env: {},
+          hasToolkit: withToolkit,
+          fallback: () => 'python',
+        })
+
+        expect(result.source).toBe(source)
+      }
+    )
+
+    it('keeps searching when the owner of a search folder cannot be read', async () => {
+      const { venvPath } = await makeLocalVenv(workspace)
+      const unreadable = join(tempDir, 'unreadable')
+      vi.mocked(stat).mockImplementation(async path => {
+        if (path === unreadable) throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
+        return actualFs.stat(path)
+      })
+
+      const result = await resolveProjectPython({
+        searchDirs: [unreadable, projectDir],
+        env: {},
+        hasToolkit: withToolkit,
+      })
+
+      expect(result.venvPath).toBe(venvPath)
     })
   })
 

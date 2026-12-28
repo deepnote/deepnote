@@ -6,7 +6,6 @@ import { debug, getChalk, log } from '../output'
 /**
  * Directories the CLI searches for the Deepnote extension's `deepnote.json` sidecar:
  * the notebook file's directory first, then any extra roots (working directory, `DEEPNOTE_WORKSPACE`).
- * Each is walked up to the filesystem root by the resolver.
  */
 function projectPythonSearchDirs(filePath: string, ...extraRoots: Array<string | undefined>): string[] {
   const dirs = [dirname(filePath), process.env.DEEPNOTE_WORKSPACE, ...extraRoots]

@@ -250,7 +250,7 @@ Pass `--python` only to override that choice. To install `deepnote-cli` into the
 <resolved-python> -m pip install deepnote-cli
 ```
 
-At run time the full order is: `--python` / `pythonPath`, then `DEEPNOTE_PYTHON`, then the IDE environment above, then a `.venv` or `venv` directory from the notebook's directory upward that has `deepnote-toolkit` installed (`source: venv`; one without the toolkit is skipped with a warning rather than picked), then the system Python. The installation checklist earlier in this section is only about where to install `deepnote-cli`; it does not affect which interpreter a run uses.
+At run time the full order is: `--python` / `pythonPath`, then `DEEPNOTE_PYTHON`, then the IDE environment above, then a `.venv` or `venv` directory from the notebook's directory upward that has `deepnote-toolkit` installed (`source: venv`; one without the toolkit is skipped with a warning rather than picked), then the system Python. On Linux and macOS, a `deepnote.json` (including its folder), `.venv`, or `venv` is used only if it belongs to the current user, root, or the owner of a directory the search starts from, such as the notebook's; one that belongs to any other user is skipped with a warning, and the search goes on. `--python` / `pythonPath` and `DEEPNOTE_PYTHON` accept any interpreter, whoever owns it. The installation checklist earlier in this section is only about where to install `deepnote-cli`; it does not affect which interpreter a run uses.
 
 ### Running
 

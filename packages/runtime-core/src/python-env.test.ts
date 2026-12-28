@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process'
-import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join, resolve } from 'node:path'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildPythonEnv, detectDefaultPython, resolvePythonExecutable } from './python-env'
 
 vi.mock('node:child_process', () => ({
@@ -129,6 +129,36 @@ describe('resolvePythonExecutable', () => {
 
       const result = await resolvePythonExecutable(python3OnlyVenv)
       expect(result).toBe(python3Path)
+    })
+  })
+
+  describe('relative paths', () => {
+    let originalCwd: string
+    let linkedBinDir: string
+
+    beforeAll(async () => {
+      originalCwd = process.cwd()
+      linkedBinDir = join(await realpath(tempDir), 'linked-venv', 'bin')
+      await mkdir(linkedBinDir, { recursive: true })
+      // A venv's python is a symlink to its base interpreter, and following it would leave the venv.
+      await symlink(pythonPath, join(linkedBinDir, 'python'))
+    })
+
+    beforeEach(() => {
+      process.chdir(linkedBinDir)
+    })
+
+    afterEach(() => {
+      process.chdir(originalCwd)
+    })
+
+    it.each([
+      { kind: 'executable', relativePath: './python' },
+      { kind: 'bin directory', relativePath: '.' },
+      { kind: 'venv root', relativePath: '..' },
+    ])('returns an absolute path for a relative $kind and keeps a symlinked python', async ({ relativePath }) => {
+      const result = await resolvePythonExecutable(relativePath)
+      expect(result).toBe(join(linkedBinDir, 'python'))
     })
   })
 
