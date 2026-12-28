@@ -700,6 +700,177 @@ if __name__ == "__main__":
     expect(app.cells[0].content).toBe('SELECT id, name FROM products')
     expect(app.cells[0].exports).toEqual(['data'])
   })
+
+  it('parses async cells with dependencies and exports', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def _():
+    import asyncio
+    return (asyncio,)
+
+@app.cell
+async def _(asyncio):
+    await asyncio.sleep(0)
+    result = 42
+    return (result,)
+
+@app.cell
+def _(result):
+    print(result)
+    return
+
+if __name__ == "__main__":
+    app.run()
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(3)
+    expect(app.cells[1]).toEqual({
+      cellType: 'code',
+      content: 'await asyncio.sleep(0)\nresult = 42',
+      functionName: '_',
+      dependencies: ['asyncio'],
+      exports: ['result'],
+    })
+    expect(app.cells[2].content).toBe('print(result)')
+  })
+
+  it('keeps async def for async @app.function', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.function
+async def fetch(url):
+    return url
+
+if __name__ == "__main__":
+    app.run()
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(1)
+    expect(app.cells[0].cellType).toBe('code')
+    expect(app.cells[0].functionName).toBe('fetch')
+    expect(app.cells[0].content).toBe('async def fetch(url):\n    return url')
+  })
+
+  it('parses a with app.setup block as an unindented code cell in its place', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+with app.setup:
+    import numpy as np
+    if True:
+        SCALE = 2
+
+@app.cell
+def _():
+    x = np.ones(3) * SCALE
+    return (x,)
+
+if __name__ == "__main__":
+    app.run()
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(2)
+    expect(app.cells[0].cellType).toBe('code')
+    expect(app.cells[0].content).toBe('import numpy as np\nif True:\n    SCALE = 2')
+    expect(app.cells[0].hidden).toBeUndefined()
+    expect(app.cells[1].content).toBe('x = np.ones(3) * SCALE')
+  })
+
+  it('parses a with app.setup block with arguments', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+with app.setup(hide_code=True):
+    import pandas as pd
+
+@app.cell
+def _():
+    df = pd.DataFrame()
+    return (df,)
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(2)
+    expect(app.cells[0]).toEqual({ cellType: 'code', content: 'import pandas as pd', hidden: true })
+    expect(app.cells[1].content).toBe('df = pd.DataFrame()')
+  })
+
+  it('parses an @app.class_definition cell as its own code cell', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def _():
+    x = 1
+    return (x,)
+
+@app.class_definition
+class Point:
+    def __init__(self, x):
+        self.x = x
+
+@app.cell
+def _(x):
+    p = Point(x)
+    return
+
+if __name__ == "__main__":
+    app.run()
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(3)
+    expect(app.cells[0].content).toBe('x = 1')
+    expect(app.cells[0].exports).toEqual(['x'])
+    expect(app.cells[1]).toEqual({
+      cellType: 'code',
+      content: 'class Point:\n    def __init__(self, x):\n        self.x = x',
+      functionName: 'Point',
+    })
+    expect(app.cells[2].content).toBe('p = Point(x)')
+  })
+
+  it('ends a cell only at the next top level marimo construct', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+@app.cell
+def _():
+    template = "@app.cell"
+    if __name__ == "__main__":
+        print(template)
+    done = True
+    return (done,)
+
+@app.cell
+def _(done):
+    print(done)
+    return
+
+if __name__ == "__main__":
+    app.run()
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(2)
+    expect(app.cells[0].content).toBe(
+      'template = "@app.cell"\nif __name__ == "__main__":\n    print(template)\ndone = True'
+    )
+    expect(app.cells[0].exports).toEqual(['done'])
+    expect(app.cells[1].content).toBe('print(done)')
+  })
 })
 
 describe('convertMarimoAppToBlocks', () => {

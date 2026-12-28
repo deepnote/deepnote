@@ -147,38 +147,88 @@ export function parseMarimoFormat(content: string): MarimoApp {
   const titleMatch = /(?:marimo|mo)\.App\([^)]*title\s*=\s*["']([^"']+)["']/.exec(content)
   const title = titleMatch?.[1]
 
-  // Parse cells - look for @app.cell and @app.function decorated functions
-  // This regex matches @app.cell or @app.function (with optional parameters) followed by def
+  // Split the file into segments at top level marimo constructs. A construct only counts
+  // at the start of a line, so indented code (such as an `if __name__` inside a cell) or
+  // an indented string mentioning `@app.cell` does not end a cell. The final
+  // `if __name__` block becomes its own segment, which matches nothing below and is skipped.
+  const boundaryRegex = /^(?:@app\.(?:cell|function|class_definition)\b|with[ \t]+app\.setup\b|if[ \t]+__name__\b)/gm
+  const segmentStarts = Array.from(content.matchAll(boundaryRegex), m => m.index)
+
+  // Matches a segment that is an @app.cell or @app.function (with optional parameters) followed by def
   // Capture group 1: decorator type ('cell' or 'function')
   // Capture group 2: decorator arguments (if any)
-  // Capture group 3: function name
-  // Capture group 4: function parameters
-  // Capture group 5: function body
+  // Capture group 3: 'async' prefix (if any)
+  // Capture group 4: function name
+  // Capture group 5: function parameters
+  // Capture group 6: return type annotation (if any)
+  // Capture group 7: function body
   const cellRegex =
-    /@app\.(cell|function)(?:\(([^)]*)\))?\s*\n\s*def\s+(\w+)\s*\(([^)]*)\)\s*(?:->.*?)?\s*:\s*\n([\s\S]*?)(?=@app\.cell|@app\.function|if\s+__name__|$)/g
+    /^@app\.(cell|function)(?:\(([^)]*)\))?\s*\n\s*(async\s+)?def\s+(\w+)\s*\(([^)]*)\)\s*(->.*?)?\s*:\s*\n([\s\S]*)$/
+  // @app.class_definition: group 1 decorator arguments, group 2 the class (kept as written)
+  const classRegex = /^@app\.class_definition(?:\(([^)]*)\))?\s*\n([\s\S]*)$/
+  // with app.setup: group 1 arguments, group 2 the indented block
+  const setupRegex = /^with\s+app\.setup(?:\(([^)]*)\))?\s*:\s*\n([\s\S]*)$/
 
-  let match: RegExpExecArray | null = cellRegex.exec(content)
+  for (let segmentIndex = 0; segmentIndex < segmentStarts.length; segmentIndex++) {
+    const segment = content.slice(segmentStarts[segmentIndex], segmentStarts[segmentIndex + 1] ?? content.length)
 
-  while (match !== null) {
+    const classMatch = classRegex.exec(segment)
+    if (classMatch) {
+      const classArgs = classMatch[1] || ''
+      const classBody = classMatch[2].trim()
+      if (classBody) {
+        const className = /^class\s+(\w+)/.exec(classBody)?.[1]
+        cells.push({
+          cellType: 'code',
+          content: classBody,
+          ...(className ? { functionName: className } : {}),
+          ...(/hide_code\s*=\s*True/.test(classArgs) ? { hidden: true } : {}),
+          ...(/disabled\s*=\s*True/.test(classArgs) ? { disabled: true } : {}),
+        })
+      }
+      continue
+    }
+
+    const setupMatch = setupRegex.exec(segment)
+    if (setupMatch) {
+      const setupArgs = setupMatch[1] || ''
+      const setupLines = setupMatch[2].split('\n')
+      const firstSetupLine = setupLines.find(l => l.trim().length > 0)
+      const setupIndent = firstSetupLine ? (/^(\s*)/.exec(firstSetupLine)?.[1] ?? '') : ''
+      const setupBody = setupLines
+        .map(l => (l.startsWith(setupIndent) ? l.slice(setupIndent.length) : l))
+        .join('\n')
+        .trim()
+      if (setupBody) {
+        cells.push({
+          cellType: 'code',
+          content: setupBody,
+          ...(/hide_code\s*=\s*True/.test(setupArgs) ? { hidden: true } : {}),
+        })
+      }
+      continue
+    }
+
+    const match = cellRegex.exec(segment)
+    if (!match) {
+      continue
+    }
+
     const decoratorType = match[1] // 'cell' or 'function'
     const decoratorArgs = match[2] || ''
-    const functionName = match[3]
-    const params = match[4].trim()
-    let body = match[5]
+    const asyncPrefix = match[3] ? 'async ' : ''
+    const functionName = match[4]
+    const params = match[5].trim()
+    const returnType = match[6] || ''
+    let body = match[7]
 
     // @app.function creates a reusable function, convert to code cell
     const isAppFunction = decoratorType === 'function'
 
     // For @app.function, reconstruct the full function definition
     if (isAppFunction) {
-      // Get the return type if present (captured separately)
-      const returnTypeMatch = /@app\.function(?:\([^)]*\))?\s*\n\s*def\s+\w+\s*\([^)]*\)\s*(->.*?)?\s*:/.exec(
-        content.slice(match.index)
-      )
-      const returnType = returnTypeMatch?.[1] || ''
-
       // Reconstruct the function definition
-      const funcDef = `def ${functionName}(${params})${returnType}:\n${body}`
+      const funcDef = `${asyncPrefix}def ${functionName}(${params})${returnType}:\n${body}`
 
       cells.push({
         cellType: 'code',
@@ -188,7 +238,6 @@ export function parseMarimoFormat(content: string): MarimoApp {
         disabled: /disabled\s*=\s*True/.test(decoratorArgs),
       })
 
-      match = cellRegex.exec(content)
       continue
     }
 
@@ -324,8 +373,6 @@ export function parseMarimoFormat(content: string): MarimoApp {
         ...(disabled ? { disabled } : {}),
       })
     }
-
-    match = cellRegex.exec(content)
   }
 
   return {
