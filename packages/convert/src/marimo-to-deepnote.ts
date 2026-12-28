@@ -151,8 +151,12 @@ export function parseMarimoFormat(content: string): MarimoApp {
   // at the start of a line, so indented code (such as an `if __name__` inside a cell) or
   // an indented string mentioning `@app.cell` does not end a cell. The final
   // `if __name__` block becomes its own segment, which matches nothing below and is skipped.
-  const boundaryRegex = /^(?:@app\.(?:cell|function|class_definition)\b|with[ \t]+app\.setup\b|if[ \t]+__name__\b)/gm
-  const segmentStarts = Array.from(content.matchAll(boundaryRegex), m => m.index)
+  // Comments and strings are matched too, and dropped, so a construct inside one is not a boundary.
+  const boundaryRegex =
+    /#[^\n]*|("""|''')(?:\\[\s\S]|(?!\1)[^\\])*\1|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|(^(?:@app\.(?:cell|function|class_definition)\b|with[ \t]+app\.setup\b|if[ \t]+__name__\b))/gm
+  const segmentStarts = Array.from(content.matchAll(boundaryRegex))
+    .filter(m => m[2] !== undefined)
+    .map(m => m.index)
 
   // Matches a segment that is an @app.cell or @app.function (with optional parameters) followed by def
   // Capture group 1: decorator type ('cell' or 'function')
@@ -193,7 +197,8 @@ export function parseMarimoFormat(content: string): MarimoApp {
     if (setupMatch) {
       const setupArgs = setupMatch[1] || ''
       const setupLines = setupMatch[2].split('\n')
-      const firstSetupLine = setupLines.find(l => l.trim().length > 0)
+      // A comment can have any indentation, so take it from the first statement
+      const firstSetupLine = setupLines.find(l => /^\s*[^\s#]/.test(l)) ?? setupLines.find(l => l.trim().length > 0)
       const setupIndent = firstSetupLine ? (/^(\s*)/.exec(firstSetupLine)?.[1] ?? '') : ''
       const setupBody = setupLines
         .map(l => (l.startsWith(setupIndent) ? l.slice(setupIndent.length) : l))
@@ -216,7 +221,8 @@ export function parseMarimoFormat(content: string): MarimoApp {
 
     const decoratorType = match[1] // 'cell' or 'function'
     const decoratorArgs = match[2] || ''
-    const asyncPrefix = match[3] ? 'async ' : ''
+    const isAsync = Boolean(match[3])
+    const asyncPrefix = isAsync ? 'async ' : ''
     const functionName = match[4]
     const params = match[5].trim()
     const returnType = match[6] || ''
@@ -341,6 +347,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
           ...(dependencies && dependencies.length > 0 ? { dependencies } : {}),
           ...(hidden ? { hidden } : {}),
           ...(disabled ? { disabled } : {}),
+          ...(isAsync ? { isAsync } : {}),
         })
       }
     } else if (isSql) {
@@ -360,6 +367,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
           ...(exports && exports.length > 0 ? { exports } : {}),
           ...(hidden ? { hidden } : {}),
           ...(disabled ? { disabled } : {}),
+          ...(isAsync ? { isAsync } : {}),
         })
       }
     } else {
@@ -371,6 +379,7 @@ export function parseMarimoFormat(content: string): MarimoApp {
         ...(exports && exports.length > 0 ? { exports } : {}),
         ...(hidden ? { hidden } : {}),
         ...(disabled ? { disabled } : {}),
+        ...(isAsync ? { isAsync } : {}),
       })
     }
   }
@@ -576,6 +585,9 @@ function convertCellToBlock(
   }
   if (cell.disabled) {
     metadata.marimo_disabled = true
+  }
+  if (cell.isAsync) {
+    metadata.marimo_is_async = true
   }
   if (cell.functionName && cell.functionName !== '__') {
     metadata.marimo_function_name = cell.functionName

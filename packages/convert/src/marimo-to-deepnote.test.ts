@@ -734,6 +734,7 @@ if __name__ == "__main__":
       functionName: '_',
       dependencies: ['asyncio'],
       exports: ['result'],
+      isAsync: true,
     })
     expect(app.cells[2].content).toBe('print(result)')
   })
@@ -804,6 +805,51 @@ def _():
     expect(app.cells[0]).toEqual({ cellType: 'code', content: 'import pandas as pd', hidden: true })
     expect(app.cells[1].content).toBe('df = pd.DataFrame()')
   })
+
+  it('takes the setup indentation from the first statement, not from a comment', () => {
+    const content = `import marimo
+
+app = marimo.App()
+
+with app.setup:
+# setup imports
+    import math
+`
+    const app = parseMarimoFormat(content)
+
+    expect(app.cells).toHaveLength(1)
+    expect(app.cells[0].content).toBe('# setup imports\nimport math')
+  })
+
+  it.each(['with app.setup:', '@app.class_definition', '@app.cell'])(
+    'does not split a cell at %s inside a string',
+    construct => {
+      const content = `import marimo
+
+app = marimo.App()
+
+# it's a comment with a lone quote
+@app.cell
+def _(mo):
+    mo.md("""
+${construct}
+text
+""")
+    return
+
+@app.cell
+def _():
+    x = 1
+    return (x,)
+`
+      const app = parseMarimoFormat(content)
+
+      expect(app.cells).toHaveLength(2)
+      expect(app.cells[0].cellType).toBe('markdown')
+      expect(app.cells[0].content).toBe(`${construct}\ntext`)
+      expect(app.cells[1].content).toBe('x = 1')
+    }
+  )
 
   it('parses an @app.class_definition cell as its own code cell', () => {
     const content = `import marimo
