@@ -63,6 +63,17 @@ describe('resolvePythonExecutable', () => {
       expect(result).toBe(python3Path)
     })
 
+    it('keeps an absolute path that goes up from a linked folder', async () => {
+      const linkParent = join(tempDir, 'link-parent')
+      await mkdir(linkParent)
+      await symlink(venvDir, join(linkParent, 'link'))
+      const throughLink = `${linkParent}/link/../venv/bin/python`
+
+      const result = await resolvePythonExecutable(throughLink)
+
+      expect(result).toBe(throughLink)
+    })
+
     it('throws error for non-python executable', async () => {
       const otherExe = join(tempDir, 'node')
       await writeFile(otherExe, '#!/bin/bash\necho "mock node"')

@@ -125,7 +125,7 @@ Scopes:
 
 Two rules narrow the search in steps 3 and 4. On Linux and macOS, a `deepnote.json` (including its folder), `.venv`, or `venv` is used only if it belongs to the current user, root, or the owner of a directory the search starts from (the notebook's directory or the workspace root, unless a container shows that owner as `65534`, `nobody`); one that belongs to any other user is skipped with a warning on stderr, and the search goes on. On Windows, the root of a drive (`C:\.venv`, `C:\.vscode\deepnote.json`) is not searched unless the search starts there. `pythonPath` and `DEEPNOTE_PYTHON` accept any interpreter, whoever owns it.
 
-On Windows, programs are looked up on `PATH` without trying the current directory first, both when the server starts Python and in the notebooks it runs. A cell that runs a script from the current directory by bare name (`!build.bat`) has to write `!.\build.bat`.
+On Windows, a program started by bare name is looked up on `PATH` without trying the current directory first, both when the server starts Python and in the notebooks it runs. A cell has to write `!.\build.bat` instead of `!build.bat`.
 
 If execution fails while only a system Python was available, the error includes a hint on how to point the server at a venv that has `deepnote-toolkit` installed.
 

@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
 import { stat } from 'node:fs/promises'
-import { basename, delimiter, dirname, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 
 const IS_WINDOWS = process.platform === 'win32'
 const PYTHON_EXECUTABLES = IS_WINDOWS ? ['python.exe', 'python3.exe'] : ['python', 'python3']
@@ -40,7 +40,8 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
   if (fileStat.isFile()) {
     const name = basename(pythonPath).toLowerCase()
     if (name.startsWith('python')) {
-      return resolve(pythonPath)
+      // `resolve` drops a `..` without following the link before it, so it can name another file.
+      return isAbsolute(pythonPath) ? pythonPath : resolve(pythonPath)
     }
     throw new Error(
       `Path is a file but doesn't appear to be a Python executable: ${pythonPath}\n` +
