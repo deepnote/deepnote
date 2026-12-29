@@ -2,7 +2,8 @@ import type { DeepnoteBlock, DeepnoteFile, DeepnoteSnapshot } from '@deepnote/bl
 import type { DeepnoteNotebook, MergeOptions } from './types'
 
 function withSnapshotWidgetState(notebook: DeepnoteNotebook, snapshot: DeepnoteSnapshot): DeepnoteNotebook {
-  const widgets = snapshot.project.notebooks.find(candidate => candidate.id === notebook.id)?.jupyterMetadata?.widgets
+  const snapshotNotebook = snapshot.project.notebooks.find(candidate => candidate.id === notebook.id)
+  const widgets = snapshotNotebook?.jupyterMetadata?.widgets
   return widgets === undefined ? notebook : { ...notebook, jupyterMetadata: { ...notebook.jupyterMetadata, widgets } }
 }
 
