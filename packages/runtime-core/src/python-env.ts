@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process'
-import { stat } from 'node:fs/promises'
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
+import { realpath, stat } from 'node:fs/promises'
+import { basename, delimiter, dirname, join, resolve, sep } from 'node:path'
 
 const IS_WINDOWS = process.platform === 'win32'
 const PYTHON_EXECUTABLES = IS_WINDOWS ? ['python.exe', 'python3.exe'] : ['python', 'python3']
@@ -25,9 +25,11 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
     return pythonPath
   }
 
+  let absolutePath: string
   let fileStat: Awaited<ReturnType<typeof stat>>
   try {
     fileStat = await stat(pythonPath)
+    absolutePath = await toAbsolutePath(pythonPath)
   } catch (err) {
     const error = err as NodeJS.ErrnoException
     if (error.code === 'ENOENT') {
@@ -38,10 +40,9 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
 
   // Case 1: Direct path to Python executable
   if (fileStat.isFile()) {
-    const name = basename(pythonPath).toLowerCase()
+    const name = basename(absolutePath).toLowerCase()
     if (name.startsWith('python')) {
-      // `resolve` drops a `..` without following the link before it, so it can name another file.
-      return isAbsolute(pythonPath) ? pythonPath : resolve(pythonPath)
+      return absolutePath
     }
     throw new Error(
       `Path is a file but doesn't appear to be a Python executable: ${pythonPath}\n` +
@@ -54,13 +55,13 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
   }
 
   // Case 2: Directory containing python directly (bin/ or Scripts/ folder)
-  const directPython = await findPythonInDirectory(pythonPath, PYTHON_EXECUTABLES)
+  const directPython = await findPythonInDirectory(absolutePath, PYTHON_EXECUTABLES)
   if (directPython) {
     return directPython
   }
 
   // Case 3: Venv root directory (look in bin/ or Scripts/)
-  const binDir = join(pythonPath, VENV_BIN_DIR)
+  const binDir = join(absolutePath, VENV_BIN_DIR)
   const binDirStat = await stat(binDir).catch(() => null)
 
   if (binDirStat?.isDirectory()) {
@@ -72,7 +73,7 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
 
   // No Python found - provide helpful error message
   const searchedPaths = [
-    ...PYTHON_EXECUTABLES.map(c => join(pythonPath, c)),
+    ...PYTHON_EXECUTABLES.map(c => join(absolutePath, c)),
     ...PYTHON_EXECUTABLES.map(c => join(binDir, c)),
   ]
 
@@ -86,12 +87,22 @@ export async function resolvePythonExecutable(pythonPath: string): Promise<strin
   )
 }
 
+/** `resolve` drops a `..` without following a link before it, so it can name a different file than the OS opens. */
+async function toAbsolutePath(path: string): Promise<string> {
+  const segments = path.split(sep)
+  const parentEnd = segments.lastIndexOf('..') + 1
+  if (parentEnd === 0) {
+    return resolve(path)
+  }
+  return resolve(await realpath(segments.slice(0, parentEnd).join(sep)), ...segments.slice(parentEnd))
+}
+
 /**
  * Finds a Python executable in the given directory.
  */
 async function findPythonInDirectory(dir: string, candidates: string[]): Promise<string | null> {
   for (const candidate of candidates) {
-    const pythonPath = resolve(dir, candidate)
+    const pythonPath = join(dir, candidate)
     const pythonStat = await stat(pythonPath).catch(() => null)
     if (pythonStat?.isFile()) {
       return pythonPath
