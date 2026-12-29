@@ -1,9 +1,7 @@
 import type { DeepnoteBlock, DeepnoteFile, DeepnoteSnapshot } from '@deepnote/blocks'
 import { isExecutableBlockType } from '@deepnote/blocks'
 import { addContentHashes, computeSnapshotHash } from './hash'
-import type { NotebookSplitEntry, SplitResult } from './types'
-
-type DeepnoteNotebook = DeepnoteFile['project']['notebooks'][number]
+import type { DeepnoteNotebook, NotebookSplitEntry, SplitResult } from './types'
 
 /**
  * Creates a slug from a project name.
