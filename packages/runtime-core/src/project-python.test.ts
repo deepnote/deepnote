@@ -619,7 +619,9 @@ describe('resolveProjectPython', () => {
       const { venvPath } = await makeLocalVenv(workspace)
       const unreadable = join(tempDir, 'unreadable')
       vi.mocked(stat).mockImplementation(async path => {
-        if (path === unreadable) throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
+        if (path === unreadable) {
+          throw Object.assign(new Error('permission denied'), { code: 'EACCES' })
+        }
         return actualFs.stat(path)
       })
 

@@ -177,7 +177,7 @@ export async function findIdePythonEnvironment(
   searchDirs: string[],
   warnings: string[] = []
 ): Promise<IdePythonEnvironment | null> {
-  const acceptedOwners = await findAcceptedOwners(searchDirs)
+  const allowedOwnerIds = await getAllowedOwnerIds(searchDirs)
 
   for (const sidecarPath of candidateSidecarPaths(searchDirs)) {
     const sidecar = await readSidecar(sidecarPath)
@@ -186,9 +186,9 @@ export async function findIdePythonEnvironment(
     const entry = sidecar.mappings?.[projectId]
     if (!entry || typeof entry !== 'object') continue
 
-    // The file's owner is the target's when the file is a link, so the folder's owner has to be accepted too.
+    // The file's owner is the target's when the file is a link, so the folder's owner has to be allowed too.
     const folderStat = await lstat(dirname(sidecarPath)).catch(() => null)
-    if (!folderStat || !acceptedOwners.has(folderStat.uid) || !acceptedOwners.has(sidecar.ownerId)) {
+    if (!folderStat || !allowedOwnerIds.has(folderStat.uid) || !allowedOwnerIds.has(sidecar.ownerId)) {
       warnings.push(
         `Ignoring the interpreter recorded in ${sidecarPath} for project ${projectId}: ` +
           'the file or its folder belongs to another user. ' +
@@ -240,16 +240,20 @@ export async function findLocalVenvPython(
   warnings: string[] = [],
   hasToolkit: (pythonPath: string) => Promise<boolean> = hasDeepnoteToolkit
 ): Promise<{ pythonPath: string; venvPath: string } | null> {
-  const acceptedOwners = await findAcceptedOwners(searchDirs)
+  const allowedOwnerIds = await getAllowedOwnerIds(searchDirs)
 
   for (const dir of directoriesUpward(searchDirs)) {
     for (const venvDir of LOCAL_VENV_DIRS) {
       const venvPath = join(dir, venvDir)
-      if (!(await isFile(join(venvPath, 'pyvenv.cfg')))) continue
+      if (!(await isFile(join(venvPath, 'pyvenv.cfg')))) {
+        continue
+      }
 
       const venvStat = await lstat(venvPath).catch(() => null)
-      if (!venvStat) continue
-      if (!acceptedOwners.has(venvStat.uid)) {
+      if (!venvStat) {
+        continue
+      }
+      if (!allowedOwnerIds.has(venvStat.uid)) {
         warnings.push(
           `Ignoring the virtual environment at ${venvPath}: it belongs to another user. ` +
             `To use it anyway, pass the interpreter with --python / pythonPath or set ${DEEPNOTE_PYTHON_ENV_VAR}.`
@@ -287,18 +291,23 @@ export async function hasDeepnoteToolkit(pythonPath: string): Promise<boolean> {
   }
 }
 
-async function findAcceptedOwners(searchDirs: string[]): Promise<Set<number>> {
-  const owners = new Set([ROOT_OWNER_ID])
+async function getAllowedOwnerIds(startDirs: string[]): Promise<Set<number>> {
+  const ownerIds = new Set([ROOT_OWNER_ID])
 
   const currentUserId = process.getuid?.()
-  if (currentUserId !== undefined) owners.add(currentUserId)
-
-  for (const dir of searchDirs) {
-    const dirStat = await stat(resolve(dir)).catch(() => null)
-    if (dirStat && dirStat.uid !== UNMAPPED_OWNER_ID) owners.add(dirStat.uid)
+  if (currentUserId !== undefined) {
+    ownerIds.add(currentUserId)
   }
 
-  return owners
+  // A project mounted into a container often belongs to a different user than the one running.
+  for (const dir of startDirs) {
+    const dirStat = await stat(resolve(dir)).catch(() => null)
+    if (dirStat && dirStat.uid !== UNMAPPED_OWNER_ID) {
+      ownerIds.add(dirStat.uid)
+    }
+  }
+
+  return ownerIds
 }
 
 function candidateSidecarPaths(searchDirs: string[]): string[] {
@@ -321,7 +330,9 @@ function directoriesUpward(searchDirs: string[]): string[] {
       const parent = dirname(dir)
       if (parent === dir) break
       // Node reports no real owner on Windows, where any user can create folders in a drive root.
-      if (process.platform === 'win32' && dirname(parent) === parent) break
+      if (process.platform === 'win32' && dirname(parent) === parent) {
+        break
+      }
       dir = parent
     }
   }
