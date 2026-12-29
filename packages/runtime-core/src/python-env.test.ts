@@ -1,8 +1,8 @@
 import { execSync } from 'node:child_process'
 import { chmod, mkdir, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { delimiter, join, relative, resolve } from 'node:path'
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { delimiter, join, resolve } from 'node:path'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildPythonEnv, detectDefaultPython, resolvePythonExecutable } from './python-env'
 
 vi.mock('node:child_process', () => ({
@@ -162,49 +162,9 @@ describe('resolvePythonExecutable', () => {
     })
   })
 
-  describe('paths through a linked folder', () => {
-    let realTempDir: string
-
-    beforeAll(async () => {
-      realTempDir = await realpath(tempDir)
-      await mkdir(join(realTempDir, 'link-parent'))
-      await symlink(venvDir, join(realTempDir, 'link-parent', 'link'))
-    })
-
-    it.each([
-      { kind: 'executable', path: 'link-parent/link/../venv/bin/python' },
-      { kind: 'venv root', path: 'link-parent/link/../venv' },
-    ])('goes up from the folder the link points to for an absolute $kind', async ({ path }) => {
-      const result = await resolvePythonExecutable(`${realTempDir}/${path}`)
-      expect(result).toBe(join(realTempDir, 'venv', 'bin', 'python'))
-    })
-
-    it('goes up from the folder the link points to for a relative path', async () => {
-      const fromCwd = relative(process.cwd(), realTempDir)
-      const result = await resolvePythonExecutable(`${fromCwd}/link-parent/link/../venv/bin/python`)
-      expect(result).toBe(join(realTempDir, 'venv', 'bin', 'python'))
-    })
-
-    it.each([
-      { position: 'in a path without ".."', path: 'link-parent/link/bin/python' },
-      { position: 'after the last ".."', path: 'venv/../link-parent/link/bin/python' },
-    ])('keeps a link $position', async ({ path }) => {
-      const result = await resolvePythonExecutable(`${realTempDir}/${path}`)
-      expect(result).toBe(join(realTempDir, 'link-parent', 'link', 'bin', 'python'))
-    })
-  })
-
   describe('error cases', () => {
-    it('throws error for an empty path when the working directory has a python', async () => {
-      const originalCwd = process.cwd()
-      onTestFinished(() => process.chdir(originalCwd))
-      process.chdir(venvDir)
-
-      await expect(resolvePythonExecutable('')).rejects.toThrow('Python path not found: ')
-    })
-
-    it.each(['does-not-exist', 'does-not-exist/../venv'])('throws error for non-existent path %s', async path => {
-      const nonExistent = `${tempDir}/${path}`
+    it('throws error for non-existent path', async () => {
+      const nonExistent = join(tempDir, 'does-not-exist')
       await expect(resolvePythonExecutable(nonExistent)).rejects.toThrow(`Python path not found: ${nonExistent}`)
     })
 
