@@ -10,7 +10,7 @@ import {
   serializeMarimoFormat,
 } from './deepnote-to-marimo'
 import { FileWriteError } from './errors'
-import { parseMarimoFormat } from './marimo-to-deepnote'
+import { convertMarimoAppToBlocks, parseMarimoFormat } from './marimo-to-deepnote'
 
 describe('serializeMarimoFormat', () => {
   it('serializes app settings', () => {
@@ -734,6 +734,28 @@ if __name__ == "__main__":
       expect(reparsed.cells[i].dependencies).toEqual(app.cells[i].dependencies)
       expect(reparsed.cells[i].exports).toEqual(app.cells[i].exports)
     }
+  })
+
+  it('keeps async cells async through Marimo → Deepnote → Marimo', () => {
+    const original = `import marimo
+
+app = marimo.App()
+
+@app.cell
+async def load():
+    await fetch_data()
+    return
+
+@app.cell
+def show():
+    print("done")
+    return
+`
+    const blocks = convertMarimoAppToBlocks(parseMarimoFormat(original))
+    const serialized = serializeMarimoFormat(convertBlocksToMarimoApp(blocks, 'notebook'))
+
+    expect(serialized).toContain('async def load():\n    await fetch_data()')
+    expect(serialized).toContain('\ndef show():')
   })
 
   it('preserves Deepnote → Marimo → Deepnote content', async () => {

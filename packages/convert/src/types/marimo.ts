@@ -45,6 +45,8 @@ export interface MarimoCell {
   hidden?: boolean
   /** Whether this cell is disabled */
   disabled?: boolean
+  /** Whether this cell is an async function, so that its body can use top-level await */
+  isAsync?: boolean
 }
 
 export interface MarimoApp {

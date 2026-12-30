@@ -104,7 +104,7 @@ export function serializeMarimoFormat(app: MarimoApp): string {
     // Build function signature
     const funcName = cell.functionName || '__'
     const params = cell.dependencies?.join(', ') || ''
-    lines.push(`def ${funcName}(${params}):`)
+    lines.push(`${cell.isAsync ? 'async ' : ''}def ${funcName}(${params}):`)
 
     // Add cell content
     if (cell.cellType === 'markdown') {
@@ -251,6 +251,7 @@ function convertBlockToCell(block: DeepnoteBlock): MarimoCell {
   const hidden = metadata.is_code_hidden as boolean | undefined
   const disabled = metadata.marimo_disabled as boolean | undefined
   const functionName = metadata.marimo_function_name as string | undefined
+  const isAsync = metadata.marimo_is_async as boolean | undefined
 
   return {
     cellType,
@@ -260,6 +261,7 @@ function convertBlockToCell(block: DeepnoteBlock): MarimoCell {
     ...(exports && exports.length > 0 ? { exports } : {}),
     ...(hidden ? { hidden } : {}),
     ...(disabled ? { disabled } : {}),
+    ...(isAsync ? { isAsync } : {}),
   }
 }
 
