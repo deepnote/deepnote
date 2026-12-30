@@ -77,6 +77,18 @@ describe('mergeSnapshotIntoSource', () => {
     },
   })
 
+  it('restores saved widget state to the notebook with the same id', () => {
+    const source = createSource()
+    source.project.notebooks.push({ id: 'nb-2', name: 'Second', blocks: [] })
+    const snapshot = createSnapshot()
+    const widgets = { 'application/vnd.jupyter.widget-state+json': {} }
+    snapshot.project.notebooks.push({ id: 'nb-2', name: 'Second', blocks: [], jupyterMetadata: { widgets } })
+
+    const merged = mergeSnapshotIntoSource(source, snapshot)
+
+    expect(merged.project.notebooks.map(notebook => notebook.jupyterMetadata)).toEqual([undefined, { widgets }])
+  })
+
   it('should merge outputs from snapshot into source', () => {
     const source = createSource()
     const snapshot = createSnapshot()

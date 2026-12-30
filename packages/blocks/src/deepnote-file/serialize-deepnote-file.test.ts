@@ -353,5 +353,17 @@ describe('serializeDeepnoteFile', () => {
 
       expect(parsed.project.notebooks[0].blocks[0].content).toBe(multilineContent)
     })
+
+    it('keeps a literal << key, which plain YAML would read as a merge key', () => {
+      const file = createMinimalFile()
+      file.project.notebooks = [
+        { id: 'notebook-1', name: 'Test', jupyterMetadata: { plugin: { '<<': 'default' } }, blocks: [] },
+      ]
+
+      const yaml = serializeDeepnoteFile(file)
+      const parsed = deserializeDeepnoteFile(yaml)
+
+      expect(parsed.project.notebooks[0].jupyterMetadata).toEqual({ plugin: { '<<': 'default' } })
+    })
   })
 })

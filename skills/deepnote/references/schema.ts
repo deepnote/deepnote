@@ -1017,6 +1017,9 @@ export interface DeepnoteFile {
       executionMode?: 'block' | 'downstream';
       id: string;
       isModule?: boolean;
+      jupyterMetadata?: {
+        [k: string]: any;
+      };
       name: string;
       workingDirectory?: string;
     }[];

@@ -98,6 +98,7 @@ Each notebook in the project contains:
 - **`executionMode`**: Either `'block'` (execute individual blocks) or `'downstream'` (execute dependent blocks)
 - **`isModule`**: Boolean indicating if the notebook is a reusable module
 - **`workingDirectory`**: Optional working directory path (defaults to `/work`)
+- **`jupyterMetadata`**: Optional notebook-level metadata from the source Jupyter notebook, other than keys starting with `deepnote_` (for example `kernelspec`, Colab's `accelerator` and `colab`, or Kaggle's `kaggle`). It is written when converting from `.ipynb` and restored as notebook metadata when `deepnote convert` or `deepnote-convert` converts the file back to `.ipynb`. When outputs are split into a snapshot file, saved widget state (`widgets`) moves to the snapshot with them
 
 #### Integrations array
 

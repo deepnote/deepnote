@@ -563,6 +563,16 @@ describe('convertBlocksToJupyterNotebook', () => {
     expect(notebook.metadata.deepnote_working_directory).toBe('/custom/path')
   })
 
+  it('lets notebook settings override deepnote_ keys in jupyterMetadata', () => {
+    const notebook = convertBlocksToJupyterNotebook([], {
+      notebookId: 'nb-1',
+      notebookName: 'Test',
+      jupyterMetadata: { deepnote_notebook_id: 'stale-id' },
+    })
+
+    expect(notebook.metadata.deepnote_notebook_id).toBe('nb-1')
+  })
+
   it('preserves original content in deepnote_source metadata', () => {
     const blocks: DeepnoteBlock[] = [
       {
