@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, assert, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   STATIC_FILES_API_TOKEN_EMBEDDED_HEADER,
   STATIC_FILES_API_TOKEN_PATH,
@@ -7,6 +7,7 @@ import {
   STATIC_FILES_API_TOKEN_RESPONSE_MESSAGE,
   STATIC_FILES_APP_PICK_MESSAGE,
   STATIC_FILES_APP_PICK_START_MESSAGE,
+  STATIC_FILES_APP_PICK_STOP_MESSAGE,
 } from './protocol'
 
 const API_ORIGIN = 'https://api.deepnote.test'
@@ -15,8 +16,7 @@ const POLL_INTERVAL_MS = 2_000
 const HANDSHAKE_TIMEOUT_MS = 8_000
 const ORIGIN_TOKEN_TIMEOUT_MS = 30_000
 
-const jsonResponse = (status: number, body: unknown) =>
-  ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response
+const jsonResponse = (status: number, body: unknown) => Response.json(body, { status })
 
 const stallUntilAborted = <T>(signal?: AbortSignal | null) =>
   new Promise<T>((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason)))
@@ -36,7 +36,7 @@ function answerHandshake(reply: Record<string, unknown>, options: Partial<{ sour
         0
       )
     }
-  }) as typeof window.postMessage
+  }) satisfies typeof window.postMessage
 }
 
 const tokenReply = (secondsUntilExpiry: number) => ({
@@ -51,12 +51,10 @@ const runPoll = (status: string, snapshotBlocks: unknown = null) => ({
 })
 
 const busyResponse = (retryAfter: string | null) =>
-  ({
-    ok: false,
-    status: 429,
-    headers: { get: (name: string) => (name === 'Retry-After' ? retryAfter : null) },
-    json: () => Promise.resolve({ message: 'The server is busy reading other dataframe pages. Retry in a second.' }),
-  }) as unknown as Response
+  Response.json(
+    { message: 'The server is busy reading other dataframe pages. Retry in a second.' },
+    { status: 429, headers: retryAfter === null ? {} : { 'Retry-After': retryAfter } }
+  )
 
 const dataframePage = {
   referenceId: '3f2b8c1e-6d4a-4e9b-9a7c-0d5e1f2a3b4c',
@@ -69,9 +67,8 @@ const dataframePage = {
   rows: [['10'], ['11']],
 }
 
-const inputsResponse = jsonResponse(200, {
-  notebook: { inputs: [{ blockId: 'i1', name: 'region', type: 'input-text', value: 'emea' }] },
-})
+const inputsResponse = () =>
+  jsonResponse(200, { notebook: { inputs: [{ blockId: 'i1', name: 'region', type: 'input-text', value: 'emea' }] } })
 
 describe('static-files-app-client', () => {
   const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>()
@@ -94,10 +91,10 @@ describe('static-files-app-client', () => {
     vi.useFakeTimers()
     fetchMock.mockReset()
     // The app's own origin has no token for an app that is not public, so the client goes on to the shell.
-    window.fetch = ((url: string, init?: RequestInit) =>
+    window.fetch = (url, init) =>
       url === STATIC_FILES_API_TOKEN_PATH
-        ? Promise.resolve(jsonResponse(204, null))
-        : fetchMock(url, init)) as typeof window.fetch
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : fetchMock(String(url), init)
   })
 
   afterEach(() => {
@@ -110,13 +107,18 @@ describe('static-files-app-client', () => {
       runPoll('running'),
       runPoll('success'),
       runPoll('success', [
-        { outputs: [{ data: { 'application/json': { schema: 'other/v1' } } }] },
-        { outputs: [{ data: { 'application/json': { schema: 'app/v1', answer: 42 } } }] },
+        { id: 'b1', type: 'code', metadata: {}, outputs: [{ data: { 'application/json': { schema: 'other/v1' } } }] },
+        {
+          id: 'b2',
+          type: 'code',
+          metadata: {},
+          outputs: [{ data: { 'application/json': { schema: 'app/v1', answer: 42 } } }],
+        },
       ]),
     ]
     fetchMock.mockImplementation((url, init) => {
       if (url === `${API_ORIGIN}/v2/notebooks/nb-1`) {
-        return Promise.resolve(inputsResponse)
+        return Promise.resolve(inputsResponse())
       }
       if (url === `${API_ORIGIN}/v2/runs` && init?.method === 'POST') {
         return Promise.resolve(jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' }))
@@ -155,7 +157,7 @@ describe('static-files-app-client', () => {
 
   it('renews the token ahead of its expiry', async () => {
     answerHandshake(tokenReply(30))
-    fetchMock.mockResolvedValue(inputsResponse)
+    fetchMock.mockImplementation(() => Promise.resolve(inputsResponse()))
     const notebook = window.Deepnote.connect().notebook('nb-1')
 
     const first = notebook.inputs()
@@ -171,12 +173,13 @@ describe('static-files-app-client', () => {
   it('renews through the app origin when the Deepnote shell is itself framed', async () => {
     const shellWindow = document.createElement('iframe')
     document.body.append(shellWindow)
-    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue(shellWindow.contentWindow as Window)
+    assert(shellWindow.contentWindow)
+    const parent = vi.spyOn(window, 'parent', 'get').mockReturnValue(shellWindow.contentWindow)
     Object.defineProperty(window.location, 'ancestorOrigins', { configurable: true, value: [SHELL_ORIGIN] })
     fetchMock.mockImplementation(url =>
-      Promise.resolve(url === STATIC_FILES_API_TOKEN_PATH ? jsonResponse(200, tokenReply(30)) : inputsResponse)
+      Promise.resolve(url === STATIC_FILES_API_TOKEN_PATH ? jsonResponse(200, tokenReply(30)) : inputsResponse())
     )
-    window.fetch = fetchMock as typeof window.fetch
+    window.fetch = (url, init) => fetchMock(String(url), init)
 
     try {
       const notebook = window.Deepnote.connect().notebook('nb-1')
@@ -205,19 +208,25 @@ describe('static-files-app-client', () => {
     [
       'its body',
       (signal?: AbortSignal | null) =>
-        Promise.resolve({ status: 200, json: () => stallUntilAborted(signal) } as Response),
+        Promise.resolve(
+          new Response(
+            new ReadableStream({ start: body => signal?.addEventListener('abort', () => body.error(signal.reason)) })
+          )
+        ),
     ],
-  ])('stops waiting for an app origin that stalls on %s and asks the shell', async (_, stall) => {
-    window.postMessage = vi.fn()
-    window.fetch = ((url: string, init?: RequestInit) =>
-      url === STATIC_FILES_API_TOKEN_PATH ? stall(init?.signal) : fetchMock(url, init)) as typeof window.fetch
+  ])('stops waiting for an app origin that stalls on %s and asks the shell', async (_case, stall) => {
+    window.postMessage = vi.fn<typeof window.postMessage>()
+    window.fetch = (url, init) =>
+      url === STATIC_FILES_API_TOKEN_PATH ? stall(init?.signal) : fetchMock(String(url), init)
     const onAuthExpired = vi.fn()
 
     const settled = window.Deepnote.connect({ onAuthExpired })
       .notebook('nb-1')
       .inputs()
       .catch(error => error)
-    await vi.advanceTimersByTimeAsync(ORIGIN_TOKEN_TIMEOUT_MS)
+    await vi.advanceTimersByTimeAsync(ORIGIN_TOKEN_TIMEOUT_MS - 1)
+    expect(window.postMessage).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
     expect(window.postMessage).toHaveBeenCalledTimes(1)
     await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
@@ -226,14 +235,14 @@ describe('static-files-app-client', () => {
   })
 
   it('renews through the app origin once the timeout of the first token request has passed', async () => {
-    window.postMessage = vi.fn()
-    window.fetch = ((url: string, init?: RequestInit) =>
+    window.postMessage = vi.fn<typeof window.postMessage>()
+    window.fetch = (url, init) =>
       url !== STATIC_FILES_API_TOKEN_PATH
-        ? fetchMock(url, init)
+        ? fetchMock(String(url), init)
         : init?.signal?.aborted
           ? Promise.reject(init.signal.reason)
-          : Promise.resolve(jsonResponse(200, tokenReply(30)))) as typeof window.fetch
-    fetchMock.mockResolvedValue(inputsResponse)
+          : Promise.resolve(jsonResponse(200, tokenReply(30)))
+    fetchMock.mockImplementation(() => Promise.resolve(inputsResponse()))
     const notebook = window.Deepnote.connect().notebook('nb-1')
     await notebook.inputs()
     await vi.advanceTimersByTimeAsync(ORIGIN_TOKEN_TIMEOUT_MS)
@@ -246,7 +255,9 @@ describe('static-files-app-client', () => {
 
   it('re-handshakes after the API reports the token expired', async () => {
     answerHandshake(tokenReply(900))
-    fetchMock.mockResolvedValueOnce(jsonResponse(401, { message: 'Unauthorized' })).mockResolvedValue(inputsResponse)
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(401, { message: 'Unauthorized' }))
+      .mockImplementation(() => Promise.resolve(inputsResponse()))
     const notebook = window.Deepnote.connect().notebook('nb-1')
 
     const refused = notebook.inputs().catch(error => error)
@@ -263,7 +274,7 @@ describe('static-files-app-client', () => {
     answerHandshake(tokenReply(900))
     fetchMock
       .mockResolvedValueOnce(jsonResponse(403, { message: 'Insufficient permissions' }))
-      .mockResolvedValue(inputsResponse)
+      .mockImplementation(() => Promise.resolve(inputsResponse()))
     const notebook = window.Deepnote.connect().notebook('nb-1')
 
     const refused = notebook.inputs().catch(error => error)
@@ -276,9 +287,117 @@ describe('static-files-app-client', () => {
     expect(window.postMessage).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['is not JSON', new Response('<html>Bad Gateway</html>', { status: 502 })],
+    ['has no string message', jsonResponse(502, { message: 42 })],
+  ])('fails with the status when the error body %s', async (_case, response) => {
+    answerHandshake(tokenReply(900))
+    fetchMock.mockResolvedValueOnce(response)
+
+    const refused = window.Deepnote.connect()
+      .notebook('nb-1')
+      .inputs()
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await refused).toEqual(new Error('Request failed with status 502'))
+  })
+
+  it.each([
+    [
+      "doesn't match its schema",
+      jsonResponse(202, { status: 'pending', createdAt: 't' }),
+      expect.objectContaining({ issues: [expect.objectContaining({ path: ['runId'] })] }),
+    ],
+    ["isn't JSON", new Response('<html>Bad Gateway</html>', { status: 200 }), expect.any(SyntaxError)],
+  ])('fails with its error as the cause when a successful response body %s', async (_case, response, cause) => {
+    answerHandshake(tokenReply(900))
+    fetchMock.mockResolvedValueOnce(response)
+
+    const refused = window.Deepnote.connect()
+      .notebook('nb-1')
+      .run({})
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await refused).toEqual(new Error('Deepnote returned an unexpected response for /v2/runs.', { cause }))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects with the read error when a successful response body cannot be read', async () => {
+    answerHandshake(tokenReply(900))
+    const timeout = new DOMException('The operation timed out.', 'TimeoutError')
+    fetchMock.mockResolvedValueOnce(new Response(new ReadableStream({ start: body => body.error(timeout) })))
+
+    const refused = window.Deepnote.connect()
+      .notebook('nb-1')
+      .inputs()
+      .catch(error => error)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await refused).toBe(timeout)
+  })
+
+  it('finishes a run whose snapshot status this client does not know', async () => {
+    answerHandshake(tokenReply(900))
+    fetchMock.mockImplementation((url, init) =>
+      Promise.resolve(
+        url.endsWith('/v2/runs') && init?.method === 'POST'
+          ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
+          : jsonResponse(200, { run: { ...runPoll('success', []).run, snapshotStatus: 'expired' } })
+      )
+    )
+
+    const runPromise = window.Deepnote.connect().notebook('nb-1').run({})
+    await vi.advanceTimersByTimeAsync(0)
+    const { run } = await runPromise
+
+    expect(run).toEqual(expect.objectContaining({ runId: 'run-1', status: 'success', snapshotStatus: undefined }))
+  })
+
+  it('passes fields the schemas do not declare through to the page', async () => {
+    answerHandshake(tokenReply(900))
+    const block = { id: 'b1', type: 'code', metadata: {}, outputs: [], outputHead: null }
+    fetchMock.mockImplementation((url, init) =>
+      Promise.resolve(
+        url.endsWith('/v2/runs') && init?.method === 'POST'
+          ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
+          : jsonResponse(200, { run: { ...runPoll('success', [block]).run, snapshotDownloadUrl: null } })
+      )
+    )
+
+    const runPromise = window.Deepnote.connect().notebook('nb-1').run({})
+    await vi.advanceTimersByTimeAsync(0)
+    const { run } = await runPromise
+
+    expect(run).toEqual(expect.objectContaining({ snapshotDownloadUrl: null, snapshotBlocks: [block] }))
+  })
+
+  it("takes the run's result only from JSON outputs that are objects", async () => {
+    answerHandshake(tokenReply(900))
+    const outputs = [
+      { output_type: 'stream', name: 'stdout', text: 'done\n' },
+      { output_type: 'execute_result', data: { 'application/json': [1, 2] } },
+      { output_type: 'display_data', data: { 'application/json': { schema: 'app/v1', answer: 42 } } },
+    ]
+    fetchMock.mockImplementation((url, init) =>
+      Promise.resolve(
+        url.endsWith('/v2/runs') && init?.method === 'POST'
+          ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
+          : jsonResponse(200, runPoll('success', [{ id: 'b1', type: 'code', metadata: {}, outputs }]))
+      )
+    )
+
+    const runPromise = window.Deepnote.connect().notebook('nb-1').run({})
+    await vi.advanceTimersByTimeAsync(0)
+    const { result } = await runPromise
+
+    expect(result()).toEqual({ schema: 'app/v1', answer: 42 })
+  })
+
   it('reduces the shell-supplied API origin to an origin', async () => {
     answerHandshake({ ...tokenReply(900), apiOrigin: `${API_ORIGIN}/` })
-    fetchMock.mockResolvedValue(inputsResponse)
+    fetchMock.mockImplementation(() => Promise.resolve(inputsResponse()))
 
     const settled = window.Deepnote.connect().notebook('nb-1').inputs()
     await vi.advanceTimersByTimeAsync(0)
@@ -295,7 +414,7 @@ describe('static-files-app-client', () => {
           ? jsonResponse(202, { runId: 'run-1', status: 'pending', createdAt: 't' })
           : url === `${API_ORIGIN}/v2/runs/run-1`
             ? jsonResponse(200, runPoll('success', []))
-            : inputsResponse
+            : inputsResponse()
       )
     )
     const notebook = window.Deepnote.connect().notebook()
@@ -314,14 +433,17 @@ describe('static-files-app-client', () => {
     )
   })
 
-  it('asks for a notebook ID when the page names none and the app has no notebook of its own', async () => {
-    answerHandshake(tokenReply(900))
+  it.each([
+    ['the app has no notebook of its own', tokenReply(900)],
+    ['the Deepnote page sends an app notebook ID that is not a string', { ...tokenReply(900), notebookId: 42 }],
+  ])('asks for a notebook ID when the page names none and %s', async (_case, reply) => {
+    answerHandshake(reply)
 
     const settled = window.Deepnote.connect()
       .notebook()
       .appData()
       .catch(error => error)
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
     expect(await settled).toEqual(
       new Error('This app has no notebook of its own. Pass the notebook ID to Deepnote.connect().notebook().')
@@ -363,7 +485,8 @@ describe('static-files-app-client', () => {
   it('ignores a well-formed reply that does not come from the parent window', async () => {
     const iframe = document.createElement('iframe')
     document.body.appendChild(iframe)
-    answerHandshake(tokenReply(900), { source: iframe.contentWindow as Window })
+    assert(iframe.contentWindow)
+    answerHandshake(tokenReply(900), { source: iframe.contentWindow })
 
     const settled = window.Deepnote.connect()
       .notebook('nb-1')
@@ -375,7 +498,7 @@ describe('static-files-app-client', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('rejects a run that outlives its timeout', async () => {
+  it('rejects a run when its timeout passes between two polls', async () => {
     answerHandshake(tokenReply(900))
     fetchMock.mockImplementation((url, init) =>
       Promise.resolve(
@@ -387,12 +510,28 @@ describe('static-files-app-client', () => {
 
     const settled = window.Deepnote.connect()
       .notebook('nb-1')
-      .run({}, { timeoutMs: POLL_INTERVAL_MS * 2 })
+      .run({}, { timeoutMs: POLL_INTERVAL_MS * 1.5 })
       .catch(error => error)
-    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 3)
+    await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 1.5)
 
     expect(await settled).toEqual(new Error('Run run-1 did not finish in time.'))
   })
+
+  it.each([Number('invalid'), Number.POSITIVE_INFINITY, '30000'])(
+    'rejects a run whose timeout is %o without starting it',
+    async timeoutMs => {
+      answerHandshake(tokenReply(900))
+
+      const settled = window.Deepnote.connect()
+        .notebook('nb-1')
+        .run({}, { timeoutMs: timeoutMs as number })
+        .catch(error => error)
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)
+
+      expect(fetchMock).not.toHaveBeenCalled()
+      expect(await settled).toEqual(new Error('timeoutMs must be a finite number of milliseconds.'))
+    }
+  )
 
   it('returns a successful run with no result when storing the result outlives the timeout', async () => {
     answerHandshake(tokenReply(900))
@@ -436,7 +575,7 @@ describe('static-files-app-client', () => {
   })
 
   it('picks the clicked element and sends it with its direct children, collapsing deeper content', () => {
-    window.postMessage = vi.fn() as typeof window.postMessage
+    window.postMessage = vi.fn<typeof window.postMessage>()
     const card = document.createElement('div')
     card.id = 'card'
     card.innerHTML = '<h2>Revenue</h2><ul><li>EMEA</li></ul>'
@@ -461,18 +600,39 @@ describe('static-files-app-client', () => {
     expect(handleAppClick).not.toHaveBeenCalled()
   })
 
+  it('stops picking and clears the highlight when the shell says so', () => {
+    window.postMessage = vi.fn<typeof window.postMessage>()
+    const button = document.createElement('button')
+    const handleAppClick = vi.fn()
+    button.addEventListener('click', handleAppClick)
+    document.body.replaceChildren(button)
+    const fromShell = (type: string) =>
+      window.dispatchEvent(new MessageEvent('message', { data: { type }, origin: SHELL_ORIGIN, source: window }))
+
+    fromShell(STATIC_FILES_APP_PICK_START_MESSAGE)
+    button.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    fromShell(STATIC_FILES_APP_PICK_STOP_MESSAGE)
+    button.click()
+
+    expect(button.hasAttribute('style')).toBe(false)
+    expect(handleAppClick).toHaveBeenCalledTimes(1)
+    expect(window.postMessage).not.toHaveBeenCalled()
+  })
+
   it('ignores a pick start that does not come from the parent window', () => {
-    window.postMessage = vi.fn() as typeof window.postMessage
+    window.postMessage = vi.fn<typeof window.postMessage>()
     const iframe = document.createElement('iframe')
     const button = document.createElement('button')
     const handleAppClick = vi.fn()
     button.addEventListener('click', handleAppClick)
     document.body.replaceChildren(iframe, button)
+    assert(iframe.contentWindow)
 
     window.dispatchEvent(
       new MessageEvent('message', {
         data: { type: STATIC_FILES_APP_PICK_START_MESSAGE },
-        source: iframe.contentWindow as Window,
+        origin: SHELL_ORIGIN,
+        source: iframe.contentWindow,
       })
     )
     button.click()
@@ -483,7 +643,7 @@ describe('static-files-app-client', () => {
 
   it('starts a run only once when the server answers busy', async () => {
     answerHandshake(tokenReply(900))
-    fetchMock.mockResolvedValue(busyResponse('1'))
+    fetchMock.mockImplementation(() => Promise.resolve(busyResponse('1')))
 
     const settled = window.Deepnote.connect()
       .notebook('nb-1')
@@ -500,7 +660,7 @@ describe('static-files-app-client', () => {
 
     it("reads the page of the named frame from the app's project that the handshake names", async () => {
       answerHandshake({ ...tokenReply(900), projectId: 'project-1' })
-      fetchMock.mockResolvedValue(jsonResponse(200, dataframePage))
+      fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, dataframePage)))
 
       const pagePromise = window.Deepnote.connect().dataframe('customers', { pageIndex: 2, pageSize: 5 })
       await vi.advanceTimersByTimeAsync(0)
@@ -516,7 +676,7 @@ describe('static-files-app-client', () => {
 
     it('leaves the page and its size to the server when the call names neither', async () => {
       answerHandshake({ ...tokenReply(900), projectId: 'project-1' })
-      fetchMock.mockResolvedValue(jsonResponse(200, dataframePage))
+      fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, dataframePage)))
 
       const pagePromise = window.Deepnote.connect().dataframe('customers')
       await vi.advanceTimersByTimeAsync(0)
@@ -532,7 +692,7 @@ describe('static-files-app-client', () => {
       fetchMock
         .mockResolvedValueOnce(busyResponse('2'))
         .mockResolvedValueOnce(busyResponse('2'))
-        .mockResolvedValue(jsonResponse(200, dataframePage))
+        .mockImplementation(() => Promise.resolve(jsonResponse(200, dataframePage)))
 
       const pagePromise = window.Deepnote.connect().dataframe('customers', { pageIndex: 2, pageSize: 5 })
       await vi.advanceTimersByTimeAsync(1_999)
@@ -546,7 +706,7 @@ describe('static-files-app-client', () => {
 
     it("fails with the server's message when it is still busy after three retries", async () => {
       answerHandshake({ ...tokenReply(900), projectId: 'project-1' })
-      fetchMock.mockResolvedValue(busyResponse('1'))
+      fetchMock.mockImplementation(() => Promise.resolve(busyResponse('1')))
 
       const settled = window.Deepnote.connect()
         .dataframe('customers')
@@ -559,17 +719,17 @@ describe('static-files-app-client', () => {
 
     it("fails at once with the server's message when the rate limit asks to wait longer than a busy read", async () => {
       answerHandshake({ ...tokenReply(900), projectId: 'project-1' })
-      fetchMock.mockResolvedValue({
-        ok: false,
-        status: 429,
-        headers: { get: (name: string) => (name === 'Retry-After' ? '60' : null) },
-        json: () => Promise.resolve({ message: 'Rate limit exceeded. Please retry later.' }),
-      } as unknown as Response)
+      fetchMock.mockResolvedValueOnce(
+        Response.json(
+          { message: 'Rate limit exceeded. Please retry later.' },
+          { status: 429, headers: { 'Retry-After': '60' } }
+        )
+      )
 
       const settled = window.Deepnote.connect()
         .dataframe('customers')
         .catch(error => error)
-      await vi.advanceTimersByTimeAsync(300_000)
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(await settled).toEqual(new Error('Rate limit exceeded. Please retry later.'))
       expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -577,12 +737,12 @@ describe('static-files-app-client', () => {
 
     it('fails at once when Retry-After is a date further away than a busy read', async () => {
       answerHandshake({ ...tokenReply(900), projectId: 'project-1' })
-      fetchMock.mockResolvedValue(busyResponse(new Date(Date.now() + 30_000).toUTCString()))
+      fetchMock.mockImplementation(() => Promise.resolve(busyResponse(new Date(Date.now() + 30_000).toUTCString())))
 
       const settled = window.Deepnote.connect()
         .dataframe('customers')
         .catch(error => error)
-      await vi.advanceTimersByTimeAsync(10_000)
+      await vi.advanceTimersByTimeAsync(0)
 
       expect(await settled).toEqual(new Error('The server is busy reading other dataframe pages. Retry in a second.'))
       expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -590,7 +750,9 @@ describe('static-files-app-client', () => {
 
     it('retries a busy server after a second when it names no Retry-After', async () => {
       answerHandshake({ ...tokenReply(900), projectId: 'project-1' })
-      fetchMock.mockResolvedValueOnce(busyResponse(null)).mockResolvedValue(jsonResponse(200, dataframePage))
+      fetchMock
+        .mockResolvedValueOnce(busyResponse(null))
+        .mockImplementation(() => Promise.resolve(jsonResponse(200, dataframePage)))
 
       const pagePromise = window.Deepnote.connect().dataframe('customers', { pageIndex: 2, pageSize: 5 })
       await vi.advanceTimersByTimeAsync(999)
@@ -601,13 +763,16 @@ describe('static-files-app-client', () => {
       expect(await pagePromise).toEqual(dataframePage)
     })
 
-    it('asks for a reload, without calling the API, when the Deepnote page names no project', async () => {
-      answerHandshake(tokenReply(900))
+    it.each([
+      ['names no project', tokenReply(900)],
+      ['sends a project ID that is not a string', { ...tokenReply(900), projectId: 42 }],
+    ])('asks for a reload, without calling the API, when the Deepnote page %s', async (_case, reply) => {
+      answerHandshake(reply)
 
       const settled = window.Deepnote.connect()
         .dataframe('customers')
         .catch(error => error)
-      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(HANDSHAKE_TIMEOUT_MS)
 
       expect(await settled).toEqual(new Error('Reload the page to read dataframes.'))
       expect(fetchMock).not.toHaveBeenCalled()

@@ -1,6 +1,7 @@
 import { domToBlob } from 'modern-screenshot'
 import { shellOrigin } from './error-reporting'
-import { STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE, STATIC_FILES_APP_PREVIEW_WIDTH } from './protocol'
+import { STATIC_FILES_APP_PREVIEW_WIDTH } from './protocol'
+import { DeepnotePreviewRequestMessageSchema } from './schemas'
 
 const PREVIEW_ASPECT_RATIO = 16 / 10
 
@@ -35,11 +36,11 @@ export function answerPreviewRequests() {
     return
   }
 
-  window.addEventListener('message', async event => {
+  window.addEventListener('message', async (event: MessageEvent<unknown>) => {
     if (
       event.source !== window.parent ||
       event.origin !== shellOrigin ||
-      event.data?.type !== STATIC_FILES_APP_PREVIEW_REQUEST_MESSAGE
+      !DeepnotePreviewRequestMessageSchema.safeParse(event.data).success
     ) {
       return
     }
