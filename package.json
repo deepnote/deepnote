@@ -96,7 +96,7 @@
       "js-yaml": ">=4.3.2 <5",
       "lodash": ">=4.18.0",
       "lodash-es": ">=4.18.0",
-      "minimatch": ">=11.0.5",
+      "minimatch": ">=11.0.25",
       "nanoid": ">=3.3.17 <4",
       "path-to-regexp": ">=8.4.0",
       "picomatch": ">=4.0.4",
