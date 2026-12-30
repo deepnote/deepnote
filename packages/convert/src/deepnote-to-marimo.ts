@@ -11,7 +11,7 @@ export interface ConvertDeepnoteFileToMarimoOptions {
 }
 
 /** Current Marimo version for generated files */
-const MARIMO_VERSION = '0.10.0'
+const MARIMO_VERSION = '0.26.1'
 
 /**
  * Converts an array of Deepnote blocks into a Marimo app.
@@ -63,18 +63,13 @@ export function serializeMarimoFormat(app: MarimoApp): string {
   // Check if we have any markdown or SQL cells (both use mo.md() or mo.sql())
   const hasMarkdownOrSqlCells = app.cells.some(cell => cell.cellType === 'markdown' || cell.cellType === 'sql')
 
-  // Add import - use 'as mo' alias if there are markdown or SQL cells
-  if (hasMarkdownOrSqlCells) {
-    lines.push('import marimo as mo')
-  } else {
-    lines.push('import marimo')
-  }
+  lines.push('import marimo')
   lines.push('')
 
   // Add version marker
   lines.push(`__generated_with = "${app.generatedWith || MARIMO_VERSION}"`)
 
-  // Add app initialization - use mo or marimo based on import
+  // Add app initialization
   const appOptions: string[] = []
   if (app.width) {
     appOptions.push(`width="${app.width}"`)
@@ -82,10 +77,29 @@ export function serializeMarimoFormat(app: MarimoApp): string {
   if (app.title) {
     appOptions.push(`title="${escapeString(app.title)}"`)
   }
-  const marimoRef = hasMarkdownOrSqlCells ? 'mo' : 'marimo'
-  const optionsStr = appOptions.length > 0 ? appOptions.join(', ') : ''
-  lines.push(`app = ${marimoRef}.App(${optionsStr})`)
+  lines.push(`app = marimo.App(${appOptions.join(', ')})`)
   lines.push('')
+
+  // Cells can only see names defined in setup or by another cell.
+  const mayDefineMo = app.cells.some(cell => {
+    if (cell.cellType !== 'code') return false
+
+    // Stay conservative when a string can span multiple lines.
+    if (/"""|'''|\\\r?\n/.test(cell.content)) return /\bmo\b/.test(cell.content.normalize('NFKC'))
+
+    return cell.content.split(/\r?\n/).some(line => {
+      // Only discard unambiguous comments and simple string assignments.
+      // An f-string may itself bind mo, or precede another statement.
+      const code = line
+        .replace(/^([^'"#]*)#.*/, '$1')
+        .replace(/^([ \t]*\w+[ \t]*=)[ \t]*(?:"[^"\\]*"|'[^'\\]*')[ \t]*(?:#.*)?$/, '$1')
+      // Python normalizes identifiers, so a fullwidth alias can also bind mo.
+      return /\bmo\b/.test(code.normalize('NFKC'))
+    })
+  })
+  if (hasMarkdownOrSqlCells && !mayDefineMo) {
+    lines.push('with app.setup:', '    import marimo as mo', '')
+  }
   lines.push('')
 
   // Add cells

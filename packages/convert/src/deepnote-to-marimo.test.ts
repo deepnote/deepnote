@@ -52,7 +52,8 @@ describe('serializeMarimoFormat', () => {
     const result = serializeMarimoFormat(app)
 
     expect(result).toContain('import marimo as mo')
-    expect(result).toContain('app = mo.App()')
+    expect(result).toContain('app = marimo.App()')
+    expect(result).toContain('with app.setup:\n    import marimo as mo\n')
     expect(result).toContain('@app.cell')
     expect(result).toContain('mo.md(r"""')
     expect(result).toContain('# Hello World')
@@ -74,7 +75,8 @@ describe('serializeMarimoFormat', () => {
     const result = serializeMarimoFormat(app)
 
     expect(result).toContain('import marimo as mo')
-    expect(result).toContain('app = mo.App()')
+    expect(result).toContain('app = marimo.App()')
+    expect(result).toContain('with app.setup:\n    import marimo as mo\n')
     expect(result).toContain('@app.cell')
     expect(result).toContain('def __(engine):')
     expect(result).toContain('df = mo.sql(')
@@ -508,7 +510,7 @@ describe('convertDeepnoteFileToMarimoFiles error handling', () => {
 })
 
 describe('Marimo import handling', () => {
-  it('uses "import marimo as mo" when there are markdown cells', () => {
+  it('imports marimo as mo in a setup block when there are markdown cells', () => {
     const app = {
       cells: [
         { cellType: 'code' as const, content: 'x = 1' },
@@ -519,8 +521,56 @@ describe('Marimo import handling', () => {
     const result = serializeMarimoFormat(app)
 
     expect(result).toContain('import marimo as mo')
-    expect(result).toContain('app = mo.App()')
+    expect(result).toContain('app = marimo.App()')
+    expect(result).toContain('with app.setup:\n    import marimo as mo\n')
     expect(result).toContain('mo.md(r"""')
+    expect(parseMarimoFormat(result).cells.length).toBe(app.cells.length)
+  })
+
+  it('does not redefine mo when a code cell already imports it', () => {
+    const result = serializeMarimoFormat({
+      cells: [
+        { cellType: 'code', content: 'import pandas as pd\nimport marimo as mo' },
+        { cellType: 'markdown', content: '# Title' },
+      ],
+    })
+
+    expect(result).not.toContain('with app.setup:')
+    expect(result).toContain('    import marimo as mo')
+  })
+
+  it('adds setup when mo only occurs in comments or string literals', () => {
+    for (const content of ['# mo', "s = 'mo'", 's = "mo"', 'x = 1 # mo']) {
+      const result = serializeMarimoFormat({
+        cells: [
+          { cellType: 'code', content },
+          { cellType: 'markdown', content: 'hi' },
+        ],
+      })
+      expect(result).toContain('with app.setup:\n    import marimo as mo')
+    }
+  })
+
+  it('avoids setup conflicts with existing bindings', () => {
+    for (const content of [
+      'import math, marimo as mo',
+      'import marimo as ｍｏ',
+      's = """demo\n#"""; import marimo as mo',
+      's = f"{"#"}"; import marimo as mo',
+      'import marimo\ns = f"{(mo := marimo)}"',
+      's = "#"; import marimo as mo',
+      'if True:\n    import marimo as mo',
+      'import marimo\nmo = marimo',
+      'start = \'"""\'\nimport marimo as mo\nend = \'"""\'',
+    ]) {
+      const result = serializeMarimoFormat({
+        cells: [
+          { cellType: 'code', content },
+          { cellType: 'markdown', content: 'hi' },
+        ],
+      })
+      expect(result).not.toContain('with app.setup:')
+    }
   })
 
   it('uses "import marimo" when there are only code cells', () => {
