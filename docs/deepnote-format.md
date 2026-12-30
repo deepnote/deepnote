@@ -98,6 +98,7 @@ Each notebook in the project contains:
 - **`executionMode`**: Either `'block'` (execute individual blocks) or `'downstream'` (execute dependent blocks)
 - **`isModule`**: Boolean indicating if the notebook is a reusable module
 - **`workingDirectory`**: Optional working directory path (defaults to `/work`)
+- **`jupyterMetadata`**: Optional notebook metadata restored on Jupyter export. The converter uses it to preserve Colab accelerator settings and Kaggle notebook metadata.
 
 #### Integrations array
 

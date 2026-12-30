@@ -20,6 +20,8 @@ export interface ConvertBlocksToJupyterOptions {
   isModule?: boolean
   /** Working directory for the notebook */
   workingDirectory?: string
+  /** Notebook metadata to restore when exporting to Jupyter */
+  jupyterMetadata?: Record<string, unknown>
   /** Environment snapshot metadata */
   environment?: Environment
   /** Execution snapshot metadata */
@@ -54,6 +56,7 @@ export function convertBlocksToJupyterNotebook(
   return {
     cells,
     metadata: {
+      ...options.jupyterMetadata,
       deepnote_notebook_id: options.notebookId,
       deepnote_notebook_name: options.notebookName,
       deepnote_execution_mode: options.executionMode,
@@ -213,6 +216,7 @@ function convertNotebookToJupyter(
     executionMode: notebook.executionMode as 'block' | 'downstream' | undefined,
     isModule: notebook.isModule,
     workingDirectory: notebook.workingDirectory,
+    jupyterMetadata: notebook.jupyterMetadata,
     environment: deepnoteFile.environment,
     execution: deepnoteFile.execution,
   })
