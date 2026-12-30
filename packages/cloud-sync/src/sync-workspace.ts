@@ -1007,7 +1007,8 @@ async function syncOneProject(
   plan: PlannedProjectPaths,
   record: ManifestProjectRecord | undefined,
   manifestProjects: Record<string, ManifestProjectRecord>,
-  persistManifest: () => Promise<void>
+  persistManifest: () => Promise<void>,
+  precomputedMoveNote?: string
 ): Promise<ProjectSyncOutcome> {
   const base: Pick<ProjectSyncOutcome, 'projectId' | 'name' | 'path'> = {
     projectId: project.id,
@@ -1017,18 +1018,22 @@ async function syncOneProject(
 
   try {
     await assertNoSymbolicLinkAncestors(ctx.rootDir, plan.projectDir)
-    // A missing tracked source does not make an occupied destination part of this project. Treat
-    // it as untracked so unrelated local files cannot be pushed through the old manifest record.
-    const destinationIsUntracked =
-      record !== undefined &&
-      record.dir !== plan.projectDir &&
-      !(await pathExists(toAbsolute(ctx, record.dir))) &&
-      (await pathExists(toAbsolute(ctx, plan.projectDir)))
-    const syncRecord = destinationIsUntracked ? undefined : record
-    const moveNote = syncRecord ? await moveTrackedProjectDir(ctx, syncRecord, plan) : undefined
+    const matchesOtherRecord = Object.entries(manifestProjects).some(
+      ([otherId, otherRecord]) =>
+        otherId !== project.id && pathsOverlap(plan.projectDir.toLowerCase(), otherRecord.dir.toLowerCase())
+    )
+    if (matchesOtherRecord) {
+      return {
+        ...base,
+        action: 'error',
+        detail: `planned directory "${plan.projectDir}" matches another project's directory`,
+      }
+    }
+    const syncRecord = record
+    const moveNote = precomputedMoveNote ?? (syncRecord ? await moveTrackedProjectDir(ctx, syncRecord, plan) : undefined)
 
     // In a dry run the move above did not happen, so the directory is still at its manifest path.
-    const localReadDir = ctx.dryRun && syncRecord ? syncRecord.dir : plan.projectDir
+    const localReadDir = ctx.dryRun && syncRecord && syncRecord.dir !== plan.projectDir ? syncRecord.dir : plan.projectDir
     const localFiles = await readLocalNotebookFiles(toAbsolute(ctx, localReadDir))
     const exportFiles = await exportProject(ctx.baseUrl, ctx.token, project.id)
     const exportHash = canonicalProjectHash(exportFiles)
@@ -1232,7 +1237,6 @@ export async function syncWorkspace(options: WorkspaceSyncOptions): Promise<Work
   }
   const plans = planProjectPaths(cloudProjects)
 
-  const outcomes: ProjectSyncOutcome[] = []
   const sortedProjects = [...cloudProjects].sort((a, b) => {
     const pathA = plans.get(a.id)?.projectDir ?? ''
     const pathB = plans.get(b.id)?.projectDir ?? ''
@@ -1245,12 +1249,159 @@ export async function syncWorkspace(options: WorkspaceSyncOptions): Promise<Work
     manifestSave = manifestSave.catch(() => undefined).then(() => saveSyncManifest(rootDir, manifest))
     return manifestSave
   }
-  // A directory move can free or take a path another project uses, so a run with one stays sequential.
+
+  const pendingMoves: {
+    project: SyncProject
+    plan: PlannedProjectPaths
+    record: ManifestProjectRecord
+    source: string
+    dest: string
+  }[] = []
+
+  for (const project of sortedProjects) {
+    const plan = plans.get(project.id)
+    const record = manifest.projects[project.id]
+    if (plan && record && record.dir !== plan.projectDir) {
+      pendingMoves.push({
+        project,
+        plan,
+        record,
+        source: record.dir,
+        dest: plan.projectDir,
+      })
+    }
+  }
+
+  const failedMoveOutcomes = new Map<string, ProjectSyncOutcome>()
+  const failedMoveIds = new Set<string>()
+  const moveNotes = new Map<string, string>()
+
+  for (const move of pendingMoves) {
+    const destLower = move.dest.toLowerCase()
+    const srcLower = move.source.toLowerCase()
+
+    const matchesOtherRecord = Object.entries(manifest.projects).some(
+      ([otherId, otherRecord]) => otherId !== move.project.id && pathsOverlap(destLower, otherRecord.dir.toLowerCase())
+    )
+
+    let destExists = false
+    if (srcLower !== destLower) {
+      try {
+        await fs.lstat(toAbsolute(ctx, move.dest))
+        destExists = true
+      } catch (error) {
+        if (!isErrnoENOENT(error)) {
+          throw error
+        }
+      }
+    }
+
+    const sourceContainsOtherDest = pendingMoves.some(
+      other => other.project.id !== move.project.id && pathsOverlap(srcLower, other.dest.toLowerCase())
+    )
+
+    if (matchesOtherRecord || destExists || sourceContainsOtherDest) {
+      let detail = `Cannot move "${move.source}" to "${move.dest}": `
+      if (matchesOtherRecord) {
+        detail += `destination matches another project's directory`
+      } else if (destExists) {
+        detail += `destination directory already exists`
+      } else {
+        detail += `source directory contains another pending move's destination`
+      }
+      failedMoveIds.add(move.project.id)
+      failedMoveOutcomes.set(move.project.id, {
+        projectId: move.project.id,
+        name: move.project.name,
+        path: move.dest,
+        action: 'error',
+        detail,
+      })
+    }
+  }
+
+  let newlyFailed = true
+  while (newlyFailed) {
+    newlyFailed = false
+    for (const move of pendingMoves) {
+      if (failedMoveIds.has(move.project.id)) {
+        continue
+      }
+      const destLower = move.dest.toLowerCase()
+      for (const failedId of failedMoveIds) {
+        const failedMove = pendingMoves.find(pm => pm.project.id === failedId)
+        const failedSource = failedMove ? failedMove.source : manifest.projects[failedId]?.dir
+        if (failedSource && pathsOverlap(failedSource.toLowerCase(), destLower)) {
+          failedMoveIds.add(move.project.id)
+          failedMoveOutcomes.set(move.project.id, {
+            projectId: move.project.id,
+            name: move.project.name,
+            path: move.dest,
+            action: 'error',
+            detail: `Cannot move "${move.source}" to "${move.dest}": destination is under failed move source "${failedSource}"`,
+          })
+          newlyFailed = true
+          break
+        }
+      }
+    }
+  }
+
+  const validMoves = pendingMoves.filter(m => !failedMoveIds.has(m.project.id))
+  validMoves.sort((a, b) => {
+    if (pathsOverlap(a.source.toLowerCase(), b.dest.toLowerCase())) return -1
+    if (pathsOverlap(b.source.toLowerCase(), a.dest.toLowerCase())) return 1
+    return 0
+  })
+
+  for (const move of validMoves) {
+    try {
+      const note = await moveTrackedProjectDir(ctx, move.record, move.plan)
+      if (note) {
+        moveNotes.set(move.project.id, note)
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      failedMoveIds.add(move.project.id)
+      failedMoveOutcomes.set(move.project.id, {
+        projectId: move.project.id,
+        name: move.project.name,
+        path: move.dest,
+        action: 'error',
+        detail: message,
+      })
+
+      for (const remainingMove of validMoves) {
+        if (!failedMoveIds.has(remainingMove.project.id) && remainingMove.project.id !== move.project.id) {
+          if (pathsOverlap(move.source.toLowerCase(), remainingMove.dest.toLowerCase())) {
+            failedMoveIds.add(remainingMove.project.id)
+            failedMoveOutcomes.set(remainingMove.project.id, {
+              projectId: remainingMove.project.id,
+              name: remainingMove.project.name,
+              path: remainingMove.dest,
+              action: 'error',
+              detail: `Cannot move "${remainingMove.source}" to "${remainingMove.dest}": destination is under failed move source "${move.source}"`,
+            })
+          }
+        }
+      }
+    }
+  }
+
+  const outcomes: ProjectSyncOutcome[] = []
+  for (const project of sortedProjects) {
+    const failedOutcome = failedMoveOutcomes.get(project.id)
+    if (failedOutcome) {
+      outcomes.push(failedOutcome)
+      emit(ctx, { kind: 'project-outcome', outcome: failedOutcome })
+    }
+  }
+
   const movesDirectory = sortedProjects.some(project => {
     const record = manifest.projects[project.id]
     return record !== undefined && record.dir !== plans.get(project.id)?.projectDir
   })
-  const queue = [...sortedProjects]
+  const queue = sortedProjects.filter(project => !failedMoveIds.has(project.id))
   const worker = async (): Promise<void> => {
     for (let project = queue.shift(); project && !ctx.cancelled; project = queue.shift()) {
       const plan = plans.get(project.id)
@@ -1263,7 +1414,8 @@ export async function syncWorkspace(options: WorkspaceSyncOptions): Promise<Work
         plan,
         manifest.projects[project.id],
         manifest.projects,
-        persistManifest
+        persistManifest,
+        moveNotes.get(project.id)
       ).catch((error: unknown) => {
         if (error instanceof SyncCancelledError) {
           return undefined
