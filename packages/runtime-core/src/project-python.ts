@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
+import { lstat, open, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { detectDefaultPython, isBareSystemPython, resolvePythonExecutable } from './python-env'
@@ -21,6 +21,11 @@ const IDE_SIDECAR_DIRS = ['.vscode', '.cursor', '.antigravity', '.agent'] as con
 
 /** Virtual environment directory names looked for next to (and above) the notebook. */
 export const LOCAL_VENV_DIRS = ['.venv', 'venv'] as const
+
+const ROOT_OWNER_ID = 0
+
+/** Linux user namespaces report this ID for every user they cannot map, so it identifies no owner. */
+const UNMAPPED_OWNER_ID = 65534
 
 /** Where a resolved Python came from, in precedence order. */
 export type ProjectPythonSource = 'explicit' | 'env' | 'ide' | 'venv' | 'default'
@@ -59,7 +64,8 @@ export interface ResolveProjectPythonOptions {
   /** `project.id` of the `.deepnote` file, used to look up the IDE sidecar mapping. */
   projectId?: string
   /**
-   * Directories to search for an IDE sidecar, each walked up to the filesystem root.
+   * Directories to search for an IDE sidecar and a local venv, each walked up to the filesystem root
+   * (on Windows, a drive root is searched only when it is listed here itself).
    * Usually the `.deepnote` file's directory, plus the working directory or `DEEPNOTE_WORKSPACE`.
    */
   searchDirs?: string[]
@@ -86,6 +92,7 @@ interface SidecarEntry {
 }
 
 interface SidecarFile {
+  ownerId: number
   mappings?: Record<string, SidecarEntry>
 }
 
@@ -108,6 +115,9 @@ export const BARE_PYTHON_HINT =
  *    (`.vscode/deepnote.json` etc.) matched by `projectId`
  * 4. A `.venv` / `venv` found from `searchDirs` upward that has deepnote-toolkit installed
  * 5. `fallback()` (system Python by default)
+ *
+ * Steps 3 and 4 use only sidecars and venvs that belong to the current user, root, or the owner of
+ * one of `searchDirs`; any other match is skipped with a warning.
  *
  * The returned `pythonPath` is a spec, not yet passed through `resolvePythonExecutable`, so
  * callers keep their existing error handling for bad paths.
@@ -154,8 +164,9 @@ export async function resolveProjectPython(options: ResolveProjectPythonOptions 
 
 /**
  * Finds the interpreter the Deepnote extension recorded for `projectId` by searching for sidecar
- * files from each of `searchDirs` up to the filesystem root. Returns null when no usable mapping
- * exists; stale mappings (interpreter gone) are reported through `warnings` and skipped.
+ * files from each of `searchDirs` upward. Returns null when no usable mapping exists; mappings that
+ * are stale (interpreter gone) or whose file or its folder fails the ownership rule of
+ * `resolveProjectPython` are reported through `warnings` and skipped.
  *
  * Two sidecar shapes are supported (see `test-fixtures/ide-sidecar/`): the current one records
  * `pythonInterpreter` only; older extension versions also recorded `environmentId` and `venvPath`
@@ -166,12 +177,25 @@ export async function findIdePythonEnvironment(
   searchDirs: string[],
   warnings: string[] = []
 ): Promise<IdePythonEnvironment | null> {
+  const allowedOwnerIds = await getAllowedOwnerIds(searchDirs)
+
   for (const sidecarPath of candidateSidecarPaths(searchDirs)) {
     const sidecar = await readSidecar(sidecarPath)
     if (!sidecar) continue
 
     const entry = sidecar.mappings?.[projectId]
     if (!entry || typeof entry !== 'object') continue
+
+    // The file's owner is the target's when the file is a link, so the folder's owner has to be allowed too.
+    const folderStat = await lstat(dirname(sidecarPath)).catch(() => null)
+    if (!folderStat || !allowedOwnerIds.has(folderStat.uid) || !allowedOwnerIds.has(sidecar.ownerId)) {
+      warnings.push(
+        `Ignoring the interpreter recorded in ${sidecarPath} for project ${projectId}: ` +
+          'the file or its folder belongs to another user. ' +
+          `To use it anyway, pass the interpreter with --python / pythonPath or set ${DEEPNOTE_PYTHON_ENV_VAR}.`
+      )
+      continue
+    }
 
     const environmentId = nonEmptyString(entry.environmentId)
     const venvPath = nonEmptyString(entry.venvPath)
@@ -206,19 +230,36 @@ export async function findIdePythonEnvironment(
 }
 
 /**
- * Finds a virtual environment (`.venv` or `venv`) from each of `searchDirs` up to the filesystem
- * root whose interpreter can import deepnote-toolkit. A venv without the toolkit is skipped with a
- * warning, so an unrelated project venv never shadows a system Python that does have it.
+ * Finds a virtual environment (`.venv` or `venv`) from each of `searchDirs` upward whose interpreter
+ * can import deepnote-toolkit. A venv without the toolkit is skipped with a warning, so an unrelated
+ * project venv never shadows a system Python that does have it. A venv that fails the ownership rule
+ * of `resolveProjectPython` is skipped with a warning too, without running its interpreter.
  */
 export async function findLocalVenvPython(
   searchDirs: string[],
   warnings: string[] = [],
   hasToolkit: (pythonPath: string) => Promise<boolean> = hasDeepnoteToolkit
 ): Promise<{ pythonPath: string; venvPath: string } | null> {
+  const allowedOwnerIds = await getAllowedOwnerIds(searchDirs)
+
   for (const dir of directoriesUpward(searchDirs)) {
     for (const venvDir of LOCAL_VENV_DIRS) {
       const venvPath = join(dir, venvDir)
-      if (!(await isFile(join(venvPath, 'pyvenv.cfg')))) continue
+      if (!(await isFile(join(venvPath, 'pyvenv.cfg')))) {
+        continue
+      }
+
+      const venvStat = await lstat(venvPath).catch(() => null)
+      if (!venvStat) {
+        continue
+      }
+      if (!allowedOwnerIds.has(venvStat.uid)) {
+        warnings.push(
+          `Ignoring the virtual environment at ${venvPath}: it belongs to another user. ` +
+            `To use it anyway, pass the interpreter with --python / pythonPath or set ${DEEPNOTE_PYTHON_ENV_VAR}.`
+        )
+        continue
+      }
 
       let pythonPath: string
       try {
@@ -250,7 +291,25 @@ export async function hasDeepnoteToolkit(pythonPath: string): Promise<boolean> {
   }
 }
 
-/** Every `<dir>/<settings-folder>/deepnote.json` from each search dir up to the root, de-duplicated, in order. */
+async function getAllowedOwnerIds(startDirs: string[]): Promise<Set<number>> {
+  const ownerIds = new Set([ROOT_OWNER_ID])
+
+  const currentUserId = process.getuid?.()
+  if (currentUserId !== undefined) {
+    ownerIds.add(currentUserId)
+  }
+
+  // A project mounted into a container often belongs to a different user than the one running.
+  for (const dir of startDirs) {
+    const dirStat = await stat(resolve(dir)).catch(() => null)
+    if (dirStat && dirStat.uid !== UNMAPPED_OWNER_ID) {
+      ownerIds.add(dirStat.uid)
+    }
+  }
+
+  return ownerIds
+}
+
 function candidateSidecarPaths(searchDirs: string[]): string[] {
   const candidates: string[] = []
   for (const dir of directoriesUpward(searchDirs)) {
@@ -261,7 +320,6 @@ function candidateSidecarPaths(searchDirs: string[]): string[] {
   return candidates
 }
 
-/** Each search dir and its ancestors up to the filesystem root, de-duplicated, in order. */
 function directoriesUpward(searchDirs: string[]): string[] {
   const dirs = new Set<string>()
 
@@ -271,6 +329,10 @@ function directoriesUpward(searchDirs: string[]): string[] {
       dirs.add(dir)
       const parent = dirname(dir)
       if (parent === dir) break
+      // Node reports no real owner on Windows, where any user can create folders in a drive root.
+      if (process.platform === 'win32' && dirname(parent) === parent) {
+        break
+      }
       dir = parent
     }
   }
@@ -280,14 +342,25 @@ function directoriesUpward(searchDirs: string[]): string[] {
 
 async function readSidecar(sidecarPath: string): Promise<SidecarFile | null> {
   try {
-    const raw = await readFile(sidecarPath, 'utf-8')
+    const { raw, ownerId } = await readFileWithOwner(sidecarPath)
     const parsed: unknown = JSON.parse(raw)
     if (typeof parsed !== 'object' || parsed === null) return null
     const mappings = Reflect.get(parsed, 'mappings')
     if (typeof mappings !== 'object' || mappings === null) return null
-    return { mappings: mappings as Record<string, SidecarEntry> }
+    return { ownerId, mappings: mappings as Record<string, SidecarEntry> }
   } catch {
     return null
+  }
+}
+
+/** Uses one handle so that the contents and the owner come from the same file. */
+async function readFileWithOwner(filePath: string): Promise<{ raw: string; ownerId: number }> {
+  const handle = await open(filePath)
+  try {
+    const { uid } = await handle.stat()
+    return { raw: await handle.readFile('utf-8'), ownerId: uid }
+  } finally {
+    await handle.close()
   }
 }
 

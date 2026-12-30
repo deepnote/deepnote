@@ -123,6 +123,10 @@ Scopes:
 4. A `.venv` or `venv` directory found upward from the notebook's directory or from the workspace root that has `deepnote-toolkit` installed (one without it is skipped with a warning on stderr)
 5. System `python` / `python3`
 
+Two rules narrow the search in steps 3 and 4. On Linux and macOS, a `deepnote.json` (including its folder), `.venv`, or `venv` is used only if it belongs to the current user, root, or the owner of a directory the search starts from (the notebook's directory or the workspace root, unless a container shows that owner as `65534`, `nobody`); one that belongs to any other user is skipped with a warning on stderr, and the search goes on. On Windows, the root of a drive (`C:\.venv`, `C:\.vscode\deepnote.json`) is not searched unless the search starts there. `pythonPath` and `DEEPNOTE_PYTHON` accept any interpreter, whoever owns it.
+
+On Windows, a program started by bare name is looked up on `PATH` without trying the current directory first, both when the server starts Python and in the notebooks it runs. A cell has to write `!.\build.bat` instead of `!build.bat`.
+
 If execution fails while only a system Python was available, the error includes a hint on how to point the server at a venv that has `deepnote-toolkit` installed.
 
 **Warm servers.** Starting the deepnote-toolkit server is the slow part of a run, so the MCP process keeps one server warm per interpreter and working directory and reuses it across tool calls for `DEEPNOTE_MCP_SERVER_IDLE_SECONDS` after the last run. Every call still gets a fresh kernel with its own Jupyter session, so no variables leak from one call to the next, and a warm server that stopped answering is replaced before it is reused. Warm servers are stopped when the MCP process exits or its transport closes, including when the client closes stdin.

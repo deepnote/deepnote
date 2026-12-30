@@ -35,11 +35,15 @@ For agent blocks, `--block-timeout` covers the whole agent loop, including model
 
 **Python resolution.** When `--python` is omitted, `deepnote run` picks the interpreter in this order:
 
-1. `--python <path>`
+1. `--python <path>` (a relative path such as `venv` is resolved against the directory the command was run from)
 2. The `DEEPNOTE_PYTHON` environment variable (a host such as an editor or agent harness can set it for every tool it spawns)
 3. The interpreter selected for the notebook in the Deepnote editor extension, read from `.vscode/deepnote.json`, `.cursor/deepnote.json`, or `.antigravity/deepnote.json` (searched from the notebook's directory upward, plus `DEEPNOTE_WORKSPACE` and `--cwd`) and matched on the file's `project.id`
 4. A `.venv` or `venv` directory found from the notebook's directory upward that has `deepnote-toolkit` installed (a venv without the toolkit is skipped with a warning, so an unrelated project venv never shadows a working system Python)
 5. System `python` / `python3`
+
+Two rules narrow the search in steps 3 and 4. On Linux and macOS, a `deepnote.json` (including its folder), `.venv`, or `venv` is used only if it belongs to the current user, root, or the owner of a directory the search starts from, such as the notebook's (unless a container shows that owner as `65534`, `nobody`); one that belongs to any other user is skipped with a warning (with `-o json` or `-o toon`, shown only under `--debug`), and the search goes on. On Windows, the root of a drive (`C:\.venv`, `C:\.vscode\deepnote.json`) is not searched unless the search starts there. `--python` and `DEEPNOTE_PYTHON` accept any interpreter, whoever owns it.
+
+On Windows, a program started by bare name is looked up on `PATH` without trying the current directory first, both when the CLI starts Python and in the notebooks it runs. A cell has to write `!.\build.bat` instead of `!build.bat`.
 
 The same order applies to `analyze`, `dag`, and `lint` of a `.deepnote` file, except that step 5 leaves the analyzer's own default in place (linting an integrations YAML file directly runs no Python, so `--python` has no effect there). A stale extension mapping (interpreter gone) is skipped with a warning. When only the system Python was available and the toolkit server fails to start, the error explains how to point the CLI at a venv.
 

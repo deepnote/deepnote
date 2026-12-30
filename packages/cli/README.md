@@ -272,7 +272,15 @@ that goes away mid-run, and a server that fails to start are all reported within
 is missing, no port is free, or `--startup-timeout` elapsed) or `kernel-launch`. When the runtime
 knows a remedy it adds `hint`; a startup failure emits `{ success: false, error, failureCategory, hint }`.
 Without `--python`, the CLI also picks up a `.venv` or `venv` next to (or above) the notebook when
-`deepnote-toolkit` is installed in it.
+`deepnote-toolkit` is installed in it. On Linux and macOS, a `.venv`, a `venv`, or the Deepnote editor
+extension's `deepnote.json` (including its folder) is used only if it belongs to the current user,
+root, or the owner of a directory the search starts from, such as the notebook's; one that belongs to
+any other user is skipped with a warning, and the search goes on. `--python` and `DEEPNOTE_PYTHON`
+accept any interpreter, whoever owns it.
+
+On Windows, a program started by bare name is looked up on `PATH` without trying the current directory
+first, both when the CLI starts Python and in the notebooks it runs. A cell has to write `!.\build.bat`
+instead of `!build.bat`.
 
 #### Agent Block (`--prompt` and agent blocks)
 
