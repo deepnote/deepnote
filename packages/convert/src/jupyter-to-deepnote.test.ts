@@ -1,3 +1,4 @@
+// cspell:ignore databundle ipython pygments
 import * as crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -8,6 +9,7 @@ import { FileReadError, JsonParseError } from './errors'
 import {
   convertIpynbFileToDeepnoteFile,
   convertJupyterNotebookToBlocks,
+  convertJupyterNotebookToDeepnote,
   readAndConvertIpynbFile,
 } from './jupyter-to-deepnote'
 
@@ -406,6 +408,15 @@ describe('convertIpynbFileToDeepnoteFile', () => {
     const block = result.project.notebooks[0].blocks[0]
     expect(block.type).toBe('markdown')
     expect('outputs' in block).toBe(false)
+  })
+
+  it('omits jupyterMetadata when the notebook has no metadata', async () => {
+    const notebookPath = path.join(tempDir, 'no-metadata.ipynb')
+    await fs.writeFile(notebookPath, JSON.stringify({ cells: [], nbformat: 4, nbformat_minor: 5 }), 'utf-8')
+
+    const result = await readAndConvertIpynbFile(notebookPath, { projectName: 'No Metadata Test' })
+
+    expect(result.project.notebooks[0].jupyterMetadata).toBeUndefined()
   })
 })
 
@@ -1111,6 +1122,32 @@ describe('snapshot tests - exact YAML output format', () => {
             executionMode: block
             id: test-uuid-031
             isModule: false
+            jupyterMetadata:
+              kaggle:
+                accelerator: none
+                dataSources:
+                  - databundleVersionId: 26502
+                    sourceId: 3136
+                    sourceType: competition
+                dockerImageVersionId: 29507
+                isGpuEnabled: false
+                isInternetEnabled: false
+                language: python
+                sourceType: notebook
+              kernelspec:
+                display_name: Python 3
+                language: python
+                name: python3
+              language_info:
+                codemirror_mode:
+                  name: ipython
+                  version: 3
+                file_extension: .py
+                mimetype: text/x-python
+                name: python
+                nbconvert_exporter: python
+                pygments_lexer: ipython3
+                version: 3.9.6
             name: titanic-tutorial
         settings: {}
       version: 1.0.0
@@ -1385,6 +1422,19 @@ describe('convertJupyterNotebookToBlocks', () => {
     const blocks = convertJupyterNotebookToBlocks(notebook)
 
     expect(blocks[0].content).toBe('import numpy as np\nimport pandas as pd')
+  })
+})
+
+describe('convertJupyterNotebookToDeepnote', () => {
+  it('keeps notebook metadata except keys starting with deepnote_', () => {
+    const metadata = { accelerator: 'GPU', deepnote_full_width: true, deepnote_notebook_id: 'notebook-id' }
+
+    const file = convertJupyterNotebookToDeepnote(
+      { filename: 'notebook.ipynb', notebook: { cells: [], metadata } },
+      { projectName: 'Project' }
+    )
+
+    expect(file.project.notebooks[0].jupyterMetadata).toEqual({ accelerator: 'GPU' })
   })
 })
 

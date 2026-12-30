@@ -4,8 +4,7 @@ import type { DeepnoteFile } from '@deepnote/blocks'
 import { decodeUtf8NoBom, deserializeDeepnoteFile } from '@deepnote/blocks'
 import type { LoadedRunnableFile } from '../load-runnable-file'
 import { stripOutputsFromBlock } from './split'
-
-type DeepnoteNotebook = DeepnoteFile['project']['notebooks'][number]
+import type { DeepnoteNotebook } from './types'
 
 /** Result of validating a sibling `.deepnote` file as an init notebook source. */
 export type SiblingInitCandidateValidation = { valid: true } | { valid: false; reason: string }

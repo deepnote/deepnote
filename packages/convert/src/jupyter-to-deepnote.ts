@@ -107,6 +107,10 @@ export function convertJupyterNotebookToDeepnote(
   // Prefer ID from metadata (for roundtrip), otherwise generate a new one
   const resolvedNotebookId = notebookId ?? randomUUID()
 
+  const jupyterMetadata = Object.fromEntries(
+    Object.entries(notebook.metadata ?? {}).filter(([key]) => !key.startsWith('deepnote_'))
+  )
+
   const deepnoteFile: DeepnoteFile = {
     environment,
     execution,
@@ -123,6 +127,7 @@ export function convertJupyterNotebookToDeepnote(
           executionMode: executionMode ?? 'block',
           id: resolvedNotebookId,
           isModule: isModule ?? false,
+          ...(Object.keys(jupyterMetadata).length > 0 ? { jupyterMetadata } : {}),
           name: notebookName ?? filenameWithoutExt,
           workingDirectory,
         },

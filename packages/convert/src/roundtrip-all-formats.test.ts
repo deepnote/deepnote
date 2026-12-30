@@ -244,7 +244,7 @@ describe('Quarto format bidirectional roundtrip', () => {
 // ============================================================================
 
 describe('Marimo format bidirectional roundtrip', () => {
-  it('Marimo → Deepnote → Marimo: preserves cell count and types', async () => {
+  it('Marimo → Deepnote → Marimo: preserves cell count, types, and content', async () => {
     const marimoContent = await fs.readFile(join(testFixturesDir, 'simple.marimo.py'), 'utf-8')
     const originalMarimo = parseMarimoFormat(marimoContent)
 
@@ -263,10 +263,7 @@ describe('Marimo format bidirectional roundtrip', () => {
     for (let i = 0; i < originalMarimo.cells.length; i++) {
       expect(roundtrippedMarimo.cells[i].cellType).toBe(originalMarimo.cells[i].cellType)
 
-      // Verify code cell content (including indentation) is preserved exactly
-      if (originalMarimo.cells[i].cellType === 'code') {
-        expect(roundtrippedMarimo.cells[i].content).toBe(originalMarimo.cells[i].content)
-      }
+      expect(roundtrippedMarimo.cells[i].content).toBe(originalMarimo.cells[i].content)
     }
   })
 
@@ -315,11 +312,89 @@ describe('Marimo format bidirectional roundtrip', () => {
         expect(roundtrippedMarimo.cells[i].dependencies).toEqual(originalMarimo.cells[i].dependencies)
       }
 
-      // Verify code cell content (including indentation) is preserved exactly
-      if (originalMarimo.cells[i].cellType === 'code') {
-        expect(roundtrippedMarimo.cells[i].content).toBe(originalMarimo.cells[i].content)
-      }
+      expect(roundtrippedMarimo.cells[i].content).toBe(originalMarimo.cells[i].content)
     }
+  })
+
+  it('Marimo → Deepnote → Marimo: preserves triple quotes and indentation however the file was formatted', () => {
+    const marimoContent = `import marimo as mo
+
+app = mo.App()
+
+@app.cell
+def __():
+    mo.md(
+        r"""
+        # Written by Marimo
+
+        - Item
+          - Nested
+        """
+    )
+    return
+
+@app.cell
+def __():
+    mo.md(
+        r"""Run:
+
+            pip install marimo
+            pip list
+
+        Then continue.
+        """
+    )
+    return
+
+@app.cell
+def __():
+    mo.md(
+        r"""
+    Older export: print("""
+        + '"'
+        + r"""hi"""
+        + '"'
+        + r""")
+    More text.
+    """
+    )
+    return
+
+@app.cell
+def __():
+    df = mo.sql(
+        """
+        SELECT '"""
+        + '"""'
+        + """' AS q,
+          1 AS x
+        """
+    )
+    return df,
+
+@app.cell
+def __():
+    df = mo.sql("""SELECT 'first
+      second' AS value""")
+    return df,
+`
+
+    const deepnote = convertMarimoAppToDeepnote(
+      { filename: 'test.py', app: parseMarimoFormat(marimoContent) },
+      { projectName: 'Test' }
+    )
+    const marimoApps = convertDeepnoteToMarimoApps(deepnote)
+    const roundtrippedMarimo = parseMarimoFormat(serializeMarimoFormat(marimoApps[0].app))
+
+    const expectedContents = [
+      '# Written by Marimo\n\n- Item\n  - Nested',
+      'Run:\n\n    pip install marimo\n    pip list\n\nThen continue.',
+      'Older export: print("""hi""")\nMore text.',
+      'SELECT \'"""\' AS q,\n  1 AS x',
+      "SELECT 'first\n  second' AS value",
+    ]
+    expect(deepnote.project.notebooks[0].blocks.map(block => block.content)).toEqual(expectedContents)
+    expect(roundtrippedMarimo.cells.map(cell => cell.content)).toEqual(expectedContents)
   })
 
   it('Marimo → Deepnote → Marimo: SQL blocks preserve query and metadata', () => {

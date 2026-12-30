@@ -1,5 +1,7 @@
 import type { DeepnoteFile, DeepnoteSnapshot, Environment, Execution } from '@deepnote/blocks'
 
+export type DeepnoteNotebook = DeepnoteFile['project']['notebooks'][number]
+
 /**
  * Options for snapshot operations
  */
