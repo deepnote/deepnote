@@ -19,7 +19,7 @@ jobs:
         include:
           - os: ubuntu-24.04
             platform-tag: manylinux2014_x86_64
-          - os: macos-14
+          - os: macos-15
             platform-tag: macosx_11_0_arm64
           - os: windows-2022
             platform-tag: win_amd64

@@ -38,7 +38,7 @@ In order to enable the SQL blocks to work with Databricks integration, you have 
 !pip install sqlalchemy-databricks
 ```
 
-Or, alternatively, add it to local Dockerfile and it will get automatically installed and cached for faster project starts.
+Or install it in a [custom environment](/docs/custom-environment) image, so that it is already there when the project starts.
 
 ### Next steps
 

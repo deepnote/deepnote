@@ -4,7 +4,7 @@ noIndex: false
 noContent: false
 ---
 
-If [default environments](https://deepnote.com/docs/default-environment) don't meet your project's requirements, you can create **custom environments** in Deepnote. These can be either imported into your project or defined directly in Deepnote itself.
+If [default environments](https://deepnote.com/docs/default-environment) don't meet your project's requirements, you can create **custom environments** in Deepnote. You build the image outside Deepnote and add it to your project.
 
 ## How does it work?
 
@@ -41,9 +41,11 @@ This constraints file helps prevent library conflicts and ensures compatibility 
 
 ### Local Dockerfile
 
-<aside>
-Building a local Dockerfile in Deepnote is a premium feature available only on **Team** and **Enterprise** plans.
-</aside>
+<Callout status="warning">
+**Building a Dockerfile in Deepnote will stop working on January 15, 2027.** Build your image outside Deepnote and add it as a [hosted Docker image](#hosted-docker-image) instead. See [Move a Dockerfile environment to a hosted image](#move-a-dockerfile-environment-to-a-hosted-image).
+</Callout>
+
+Building a local Dockerfile in Deepnote is available only on **Team** and **Enterprise** plans.
 
 You can customize your environment by placing a `Dockerfile` in your project's root directory. Deepnote handles all the image building and hosting for you.
 
@@ -69,7 +71,7 @@ When building from a local Dockerfile, only the following Docker instructions ar
 Local Dockerfile builds are available on **Team** and **Enterprise** plans with the following constraints:
 
 - Maximum build time: 60 minutes
-- For longer builds, we recommend building outside of Deepnote (see below)
+- For longer builds, build outside of Deepnote (see below)
 
 ### Hosted docker image
 
@@ -92,6 +94,27 @@ To use private repositories:
 3. Connect the integration to projects where you need your private images
 
 ![The Add Docker environment dialog with the Name and Docker image fields and private image provider guidance.](../assets/docs/m8a18CpYRaCyRNQEF0bk.webp)
+
+### Move a Dockerfile environment to a hosted image
+
+If a project uses the **Dockerfile** environment, move it to a hosted image before January 15, 2027:
+
+1. Build the image from the same Dockerfile on your computer or in CI. Build it for the `linux/amd64` platform:
+
+   ```bash
+   docker build --platform linux/amd64 -t <registry>/<image>:<tag> .
+   ```
+
+2. Push the image to a registry, for example Docker Hub, Google Container Registry or Amazon ECR:
+
+   ```bash
+   docker push <registry>/<image>:<tag>
+   ```
+
+3. For a private registry, create an integration for it and connect the integration to the project. See [Private Repositories](#hosted-docker-image).
+4. In the project's **Environment** settings, add the image as a custom environment and select it.
+
+Packages that you install in the Dockerfile with `pip` must still use the [constraints file](#package-installation).
 
 ## Keep environment settings
 
