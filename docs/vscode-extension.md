@@ -78,6 +78,19 @@ as sibling files. Opening an older file that holds several notebooks offers to s
 per notebook. The status bar shows the active notebook; click it to copy its notebook and project
 details.
 
+**New Project** asks for the project's name and then its type:
+
+- **Project** holds any number of notebooks.
+- **Notebook** holds one notebook, named after the project.
+- **Data app** holds one notebook and an HTML page in `_deepnote_static/`. See [Data apps](/docs/data-apps).
+- **Streamlit app** holds one notebook and a Streamlit app in `app.py`. See [Streamlit app projects](/docs/streamlit-app-projects).
+- **Agent** holds one notebook that ends with an agent block.
+
+Data apps and Streamlit apps are created in a folder of their own, named after the project. Projects of
+every type except Project hold exactly one notebook: you can rename and export it, but you cannot add,
+duplicate or delete notebooks in them. The type is stored as `project.type` in each
+[`.deepnote` file](/docs/deepnote-format).
+
 ### Block execution
 
 Deepnote supports a wide variety of blocks including:
