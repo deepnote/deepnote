@@ -1,7 +1,7 @@
 import * as fs from 'node:fs/promises'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { handleReadingTool } from './reading'
 import { handleWritingTool } from './writing'
 
@@ -59,7 +59,22 @@ describe('reading tools handlers', () => {
       expect(result.stats).toBeDefined()
       const stats = result.stats as Record<string, unknown>
       expect(stats.totalLines).toBeDefined()
-      expect(stats.importCount).toBeDefined()
+      expect(stats.uniqueImports).toEqual(['pandas'])
+      expect(stats.importCount).toBe(1)
+    })
+
+    it('leaves imports out of the stats when they cannot be analyzed', async () => {
+      vi.stubEnv('PATH', tempDir)
+      try {
+        const response = await handleReadingTool('deepnote_read', {
+          path: testNotebookPath,
+          include: ['stats'],
+        })
+
+        expect(extractResult(response).stats).toEqual({ totalLines: 3 })
+      } finally {
+        vi.unstubAllEnvs()
+      }
     })
 
     it('includes lint when requested', async () => {
