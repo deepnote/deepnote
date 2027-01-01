@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import type { DeepnoteFile } from '@deepnote/blocks'
 import { decodeUtf8NoBom, deepnoteFileSchema, parseYaml } from '@deepnote/blocks'
-import { checkForIssues, computeProjectStats } from '@deepnote/cli'
+import { analyzeProject, checkForIssues, computeProjectStats } from '@deepnote/cli'
 import { getBlockDependencies } from '@deepnote/reactivity'
 import type { Tool } from '@modelcontextprotocol/sdk/types.js'
 import { type ZodIssue, z } from 'zod'
@@ -40,9 +40,18 @@ function computeStructure(file: DeepnoteFile) {
   }
 }
 
-function computeStats(file: DeepnoteFile) {
-  // Use CLI's analysis function for consistency
+/** Imported packages, or undefined when the analysis can't run: an empty list would say that there are none. */
+async function computeImports(file: DeepnoteFile): Promise<string[] | undefined> {
+  try {
+    return (await analyzeProject(file)).stats.imports
+  } catch {
+    return undefined
+  }
+}
+
+async function computeStats(file: DeepnoteFile) {
   const stats = computeProjectStats(file)
+  const imports = await computeImports(file)
 
   // Convert block type summary to simple counts object for backwards compatibility
   const blockCounts: Record<string, number> = {}
@@ -52,8 +61,8 @@ function computeStats(file: DeepnoteFile) {
 
   return {
     totalLines: stats.totalLinesOfCode,
-    uniqueImports: stats.imports,
-    importCount: stats.imports.length,
+    uniqueImports: imports,
+    importCount: imports?.length,
     blockCounts,
     totalBlocks: stats.totalBlocks,
   }
@@ -324,7 +333,7 @@ async function handleRead(args: Record<string, unknown>) {
   }
 
   if (includeAll || include.has('stats')) {
-    const stats = computeStats(file)
+    const stats = await computeStats(file)
     result.stats = {
       totalLines: stats.totalLines,
       uniqueImports: stats.uniqueImports,
